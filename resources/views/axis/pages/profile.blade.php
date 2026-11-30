@@ -7,7 +7,7 @@
                         <p class="text-xs text-slate-300/90">Your account details and sign-in access.</p>
                     </div>
 
-                    <section class="ent-card" aria-labelledby="profile-heading">
+                    <section class="ent-card axis-profile-card" aria-labelledby="profile-heading">
                         @if (session('status'))
                             <div class="border-b border-sky-400/15 px-5 py-3 text-xs text-emerald-300" role="status">
                                 {{ session('status') }}
@@ -53,11 +53,20 @@
                                         <h2 id="profile-heading" class="text-base font-bold text-white truncate">{{ $currentUser?->name }}</h2>
                                         <p class="text-xs text-slate-400 mt-1">{{ $currentUser?->job_title ?: 'Team member' }}</p>
                                     </div>
-                                    <span @class([
-                                        'inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border',
-                                        'text-emerald-300 bg-emerald-500/10 border-emerald-400/25' => $currentUser?->status?->value === 'active',
-                                        'text-amber-300 bg-amber-500/10 border-amber-400/25' => $currentUser?->status?->value !== 'active',
-                                    ])>{{ $currentUser?->status ? ucfirst($currentUser->status->value) : '—' }}</span>
+                                    @php
+                                        $presence = $currentUser?->getAttribute('presence') ?? ['state' => 'offline', 'label' => 'offline', 'lastSeenAt' => null];
+                                    @endphp
+                                    <div class="flex flex-col items-end gap-1">
+                                        <span @class([
+                                            'inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border',
+                                            'text-emerald-300 bg-emerald-500/10 border-emerald-400/25' => $currentUser?->status?->value === 'active',
+                                            'text-amber-300 bg-amber-500/10 border-amber-400/25' => $currentUser?->status?->value !== 'active',
+                                        ])>{{ $currentUser?->status ? ucfirst($currentUser->status->value) : '—' }}</span>
+                                        <span class="axis-presence axis-presence--{{ $presence['state'] }}" title="{{ $presence['lastSeenAt'] ? 'Last seen '.$presence['lastSeenAt'] : 'No sign-in recorded' }}">
+                                            <span class="axis-presence__dot" aria-hidden="true"></span>
+                                            <span>{{ $presence['label'] }}</span>
+                                        </span>
+                                    </div>
                                 </div>
 
                                 <dl class="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-sky-400/15 pt-5 sm:grid-cols-2">

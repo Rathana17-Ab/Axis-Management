@@ -100,6 +100,38 @@ function jsArg(value) {
     return escapeHtml(JSON.stringify(String(value ?? '')));
 }
 
+/** Presence is a quiet caption beneath the employee status word. */
+function presenceMarkup(member) {
+    const state = ['online', 'away', 'offline'].includes(member?.presence?.state) ? member.presence.state : 'offline';
+    const label = state === 'away' ? 'recently' : state;
+    const lastSeen = member?.presence?.lastSeenAt;
+    const title = lastSeen ? ` title="Last seen ${escapeHtml(lastSeen)}"` : '';
+    return `<span class="axis-presence axis-presence--${state}" data-presence-user="${member.id}"${title}><span class="axis-presence__dot" aria-hidden="true"></span><span>${label}</span></span>`;
+}
+
+/** Refresh only the presence captions, leaving the rendered table untouched. */
+async function refreshPresence() {
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('presence.index'), 'GET');
+        const presenceById = body?.presence || {};
+        teamMembers.forEach(member => {
+            if (presenceById[member.id]) member.presence = presenceById[member.id];
+        });
+        document.querySelectorAll('[data-presence-user]').forEach(element => {
+            const presence = presenceById[element.dataset.presenceUser];
+            const state = presence?.state;
+            if (!['online', 'away', 'offline'].includes(state)) return;
+            element.className = `axis-presence axis-presence--${state}`;
+            element.lastElementChild.textContent = state === 'away' ? 'recently' : state;
+            if (presence.lastSeenAt) {
+                element.title = `Last seen ${presence.lastSeenAt}`;
+            }
+        });
+    } catch (_) {
+        // Keep the last known state when the presence endpoint is unavailable.
+    }
+}
+
 // =====================================================================
 // 2. UNIVERSAL CSRF FETCH WRAPPER (`window.AxisAPI`)
 // =====================================================================
@@ -6661,14 +6693,17 @@ window.renderTeamTable = function() {
                 </div>` : ''}
             </td>
             <td class="py-3.5 px-3 text-center">
-                ${canManageTeam ? `
-                <button type="button" onclick="toggleEmployeeStatus(${m.id})" title="${m.status === 'inactive' ? 'Mark as active' : 'Mark as inactive'}"
-                    class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
-                    ${m.status === 'inactive' ? 'Inactive' : 'Active'}
-                </button>` : `
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
-                    ${m.status === 'inactive' ? 'Inactive' : 'Active'}
-                </span>`}
+                <div class="flex flex-col items-center gap-1">
+                    ${canManageTeam ? `
+                    <button type="button" onclick="toggleEmployeeStatus(${m.id})" title="${m.status === 'inactive' ? 'Mark as active' : 'Mark as inactive'}"
+                        class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
+                        ${m.status === 'inactive' ? 'Inactive' : 'Active'}
+                    </button>` : `
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
+                        ${m.status === 'inactive' ? 'Inactive' : 'Active'}
+                    </span>`}
+                    ${presenceMarkup(m)}
+                </div>
             </td>
             ${canManageTeam ? `
             <td class="py-3.5 px-3 text-center whitespace-nowrap space-x-1.5">
@@ -7538,6 +7573,8 @@ window.addEventListener('DOMContentLoaded', () => {
     renderTaskDetailPage();
     renderReportsPage();
     renderTeamTable();
+    refreshPresence();
+    setInterval(refreshPresence, 30000);
     initTheme();
     initSidebar();
     syncQuickModulePercentages();

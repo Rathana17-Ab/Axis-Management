@@ -94,6 +94,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
         Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
+        Route::get('/presence', [AxisWorkspaceController::class, 'presence'])->name('presence.index');
 
         Route::middleware('team.leader')->group(function () {
             Route::post('/team-members', [TeamAccessController::class, 'store'])->name('team.store');

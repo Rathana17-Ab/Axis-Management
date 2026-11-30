@@ -28,6 +28,8 @@ use App\Models\Role;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\WorkQueue;
+use App\Support\UserPresence;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -94,6 +96,7 @@ class AxisWorkspaceController extends Controller
         'issues.store', 'issues.update', 'issues.cycle', 'issues.destroy',
         'reports.store', 'reports.show', 'reports.update', 'reports.destroy',
         'team.store', 'team.update', 'team.toggle-login', 'team.password', 'team.destroy', 'user-roles.update',
+        'presence.index',
         'roles.index',
         'departments.index', 'departments.store', 'departments.update', 'departments.destroy',
         'positions.index', 'positions.store', 'positions.update', 'positions.destroy',
@@ -182,6 +185,10 @@ class AxisWorkspaceController extends Controller
             $memberQuery->with(['roles', 'teams']);
         }
         $teamMembers = $memberQuery->orderBy('id')->get();
+        app(UserPresence::class)->applyToUsers($teamMembers);
+        if ($currentUser !== null) {
+            $currentUser->setAttribute('presence', app(UserPresence::class)->forUser($currentUser));
+        }
         $activeEmployees = $teamMembers->filter(fn (User $member): bool => $member->status === EmployeeStatus::Active);
         $leaders = $activeEmployees->filter(fn (User $member): bool => $member->isLeader())->values();
         $assignees = $activeEmployees->sortBy('name')->values();
@@ -297,6 +304,22 @@ class AxisWorkspaceController extends Controller
                 'featureUpgrades' => FeatureUpgradeResource::collection($featureUpgrades)->resolve($request),
             ],
         ]);
+    }
+
+    /**
+     * Return current presence for every team member.
+     */
+    public function presence(): JsonResponse
+    {
+        $presenceService = app(UserPresence::class);
+        $teamMembers = User::query()->orderBy('id')->get();
+        $presenceService->applyToUsers($teamMembers);
+
+        $presence = $teamMembers->mapWithKeys(fn (User $member): array => [
+            $member->id => $member->getAttribute('presence'),
+        ]);
+
+        return response()->json(['presence' => $presence]);
     }
 
     /**

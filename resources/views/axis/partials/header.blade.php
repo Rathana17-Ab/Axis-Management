@@ -90,7 +90,7 @@
                                 <i class="fa-solid fa-chevron-down text-[10px] text-slate-300 shrink-0" aria-hidden="true"></i>
                             </button>
 
-                            <div id="header-profile-menu" class="hidden ent-card absolute right-0 z-40 mt-2 w-48 overflow-hidden" role="menu" aria-labelledby="header-profile-btn">
+                            <div id="header-profile-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-48 overflow-hidden" role="menu" aria-labelledby="header-profile-btn">
                                 <button type="button" role="menuitem" data-profile-menu-item onclick="switchPage('profile')" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-slate-100 transition-colors hover:bg-white/10 hover:text-white">
                                     <i class="fa-regular fa-user text-[11px] text-slate-300" aria-hidden="true"></i>
                                     <span>Profile</span>

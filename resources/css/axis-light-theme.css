@@ -240,6 +240,42 @@ html:not(.dark) .axis-topbar-pill--status[data-state="error"] {
 html:not(.dark) .axis-topbar-pill--status[data-state="error"] > i:first-child { color: var(--light-danger); }
 html:not(.dark) .axis-topbar-pill--timer { color: var(--light-primary-dark); }
 
+html:not(.dark) .sticky-filter-dock {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 249, 253, 0.97) 100%);
+    box-shadow: 0 14px 34px -12px rgba(15, 35, 70, 0.18), 0 0 0 1px rgba(47, 111, 214, 0.06) inset;
+}
+html:not(.dark) .axis-profile-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 250, 254, 0.97) 100%);
+}
+html:not(.dark) .axis-account-menu {
+    background: #FFFFFF;
+    border-color: var(--light-border);
+    box-shadow: 0 14px 34px -12px rgba(15, 35, 70, 0.24);
+}
+html:not(.dark) .axis-account-menu [role='menuitem'] {
+    color: var(--light-text) !important;
+}
+html:not(.dark) .axis-account-menu [role='menuitem']:hover {
+    color: var(--light-primary-dark) !important;
+    background-color: var(--light-surface-soft);
+}
+html:not(.dark) .axis-account-menu [id$='sign-out'] {
+    color: var(--light-danger) !important;
+}
+html:not(.dark) .axis-account-menu [id$='sign-out']:hover {
+    color: var(--light-danger) !important;
+}
+html:not(.dark) .axis-account-menu i {
+    color: inherit !important;
+}
+html:not(.dark) .axis-account-menu .border-t {
+    border-top-color: var(--light-border);
+}
+
+html:not(.dark) .axis-presence--online { color: var(--light-success); }
+html:not(.dark) .axis-presence--away { color: var(--light-muted); }
+html:not(.dark) .axis-presence--offline { color: var(--light-danger); }
+
 html:not(.dark) .axis-palette__input,
 html:not(.dark) .axis-palette__title,
 html:not(.dark) .axis-palette mark { color: var(--light-text); }

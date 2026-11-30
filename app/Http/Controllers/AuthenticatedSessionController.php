@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Support\UserPresence;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,9 +41,16 @@ class AuthenticatedSessionController extends Controller
     /**
      * End the current session and return to sign-in.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, UserPresence $presence): RedirectResponse
     {
+        $user = $request->user();
+        $lastActivity = $user?->sessions()->max('last_activity');
+
         Auth::guard('web')->logout();
+
+        if ($user !== null && $lastActivity !== null) {
+            $presence->recordSignOut($user, (int) $lastActivity);
+        }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\User;
+use App\Support\UserPresence;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,6 +31,10 @@ class TeamMemberResource extends JsonResource
             'positionName' => $this->positionRecord?->name ?? ($this->position?->value === 'leader' ? 'Leader' : 'Developer'),
             'description' => $this->description,
             'status' => $this->status?->value,
+            'presence' => $this->when(
+                $this->resource->getAttribute('presence') !== null,
+                fn () => app(UserPresence::class)->forUser($this->resource, $this->resource->getAttribute('presence')),
+            ),
             'hasAccount' => filled($this->email),
             'email' => $this->email,
             'username' => $this->email,

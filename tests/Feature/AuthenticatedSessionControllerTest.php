@@ -2,6 +2,9 @@
 
 use App\Models\User;
 use App\Providers\RouteServiceProvider;
+use App\Support\UserPresence;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 test('shows the sign-in form to guests', function () {
     $this->get(route('login'))
@@ -123,4 +126,28 @@ test('logs out and requires sign-in again for workspace pages', function () {
 
     $this->assertGuest();
     $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+});
+
+test('keeps a signed out member recently active after the session is removed', function () {
+    $user = User::factory()->create();
+
+    DB::table('sessions')->insert([
+        'id' => Str::random(40),
+        'user_id' => $user->id,
+        'ip_address' => '127.0.0.1',
+        'user_agent' => 'axis-test',
+        'payload' => '',
+        'last_activity' => now()->subMinutes(2)->timestamp,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('logout'))
+        ->assertRedirect(route('login'));
+
+    DB::table('sessions')->where('user_id', $user->id)->delete();
+
+    $this->assertGuest();
+
+    expect(app(UserPresence::class)->forUser($user))
+        ->toMatchArray(['state' => 'away', 'label' => 'recently']);
 });

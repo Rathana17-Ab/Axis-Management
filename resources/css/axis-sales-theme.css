@@ -57,7 +57,40 @@ body {
     -webkit-backdrop-filter: blur(10px);
 }
 .ent-card { border-radius: 18px; }
-.sticky-filter-dock { border-radius: 17px; }
+/* Sticky filter bars overlay scrolling rows: a solid base keeps their controls readable. */
+.sticky-filter-dock {
+    border-radius: 17px;
+    background: linear-gradient(180deg, rgba(23, 55, 100, 0.98) 0%, rgba(15, 41, 76, 0.98) 100%);
+    box-shadow: 0 20px 42px -12px rgba(4, 10, 24, 0.85), 0 0 0 1px rgba(125, 211, 252, 0.08) inset;
+}
+.axis-profile-card {
+    background: linear-gradient(180deg, rgba(20, 42, 78, 0.98) 0%, rgba(13, 29, 56, 0.98) 100%);
+}
+/* Account menus overlay the top bar and page rows; keep them opaque so items are readable. */
+.axis-account-menu {
+    background: linear-gradient(180deg, #173764 0%, #10294D 100%);
+    border-color: rgba(125, 211, 252, 0.3);
+    box-shadow: 0 18px 44px -12px rgba(2, 6, 16, 0.9);
+}
+.axis-account-menu [role='menuitem'] {
+    color: #E2E8F0 !important;
+}
+.axis-account-menu [role='menuitem']:hover {
+    color: #FFFFFF !important;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+.axis-account-menu [id$='sign-out'] {
+    color: #FDA4AF !important;
+}
+.axis-account-menu [id$='sign-out']:hover {
+    color: #FFE4E6 !important;
+}
+.axis-account-menu i {
+    color: inherit !important;
+}
+.axis-account-menu .border-t {
+    border-top-color: rgba(255, 255, 255, 0.12);
+}
 /* Overlays sit above content, so they get the glass tint on a solid base for legibility */
 .axis-drawer__panel,
 .axis-palette__panel,
