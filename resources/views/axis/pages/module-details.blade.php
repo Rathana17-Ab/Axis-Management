@@ -33,14 +33,18 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
-                            <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this module">
-                                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
-                                <span>Edit</span>
-                            </button>
-                            <button type="button" onclick="openAddTaskFor(activeProjectId)" class="btn-glass axis-hero-action" title="Add a task to this module">
-                                <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                                <span>Add task</span>
-                            </button>
+                            @if ($canManageModules)
+                                <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this module">
+                                    <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                                    <span>Edit</span>
+                                </button>
+                            @endif
+                            @if ($canManageTasks)
+                                <button type="button" onclick="openAddTaskFor(activeProjectId)" class="btn-glass axis-hero-action" title="Add a task to this module">
+                                    <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+                                    <span>Add task</span>
+                                </button>
+                            @endif
                             <button type="button" onclick="openProjectTaskList(activeProjectId)" class="btn-primary-glass axis-hero-action">
                                 <i class="fa-solid fa-list-check text-xs" aria-hidden="true"></i>
                                 <span>Open task list</span>

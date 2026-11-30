@@ -5,6 +5,7 @@ use App\Enums\QueueAccess;
 use App\Enums\RecordShareAbility;
 use App\Enums\WorkspacePermission;
 use App\Enums\WorkspaceRole;
+use App\Enums\WorkStatus;
 use App\Models\FeatureUpgrade;
 use App\Models\Module;
 use App\Models\Project;
@@ -323,29 +324,24 @@ it('denies module details for an unshared module', function () {
         ->assertForbidden();
 });
 
-it('lets Sales Person start and pause the timer on a task assigned to them', function () {
+it('does not let Sales Person start or pause the timer on a task assigned to them', function () {
     $this->freezeTime();
     $sales = workspaceMemberWithRole(WorkspaceRole::SalesPerson);
-    $task = ProjectTask::factory()->create(['emp_id' => $sales->id]);
+    $task = ProjectTask::factory()->running()->create([
+        'emp_id' => $sales->id,
+        'act_seconds' => 120,
+    ]);
+    $startedAt = $task->timer_started_at->toDateTimeString();
 
     $this->actingAs($sales)
         ->postJson(route('admin.api.tasks.timer.toggle', $task))
-        ->assertOk()
-        ->assertJsonPath('data.running', true);
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can manage tasks.');
 
-    expect($task->fresh()->is_running)->toBeTrue();
-
-    $this->travel(30)->seconds();
-
-    $this->actingAs($sales)
-        ->postJson(route('admin.api.tasks.timer.toggle', $task))
-        ->assertOk()
-        ->assertJsonPath('data.running', false)
-        ->assertJsonPath('data.actSeconds', 30);
-
-    expect($task->fresh())
-        ->act_seconds->toBe(30)
-        ->timer_started_at->toBeNull();
+    $fresh = $task->fresh();
+    expect($fresh->is_running)->toBeTrue()
+        ->and($fresh->act_seconds)->toBe(120)
+        ->and($fresh->timer_started_at->toDateTimeString())->toBe($startedAt);
 });
 
 it('keeps logged time when Sales Person edits an allowed field on an assigned task', function () {
@@ -415,6 +411,25 @@ it('allows updates through an update share and persists the change', function ()
         ->assertOk();
 
     $this->assertDatabaseHas('modules', ['id' => $module->id, 'name' => 'Updated by Sales Person']);
+});
+
+it('does not let an update share change a module status', function () {
+    $sales = workspaceMemberWithRole(WorkspaceRole::SalesPerson);
+    $module = Module::factory()->create(['status' => WorkStatus::Processing]);
+
+    RecordShare::factory()->create([
+        'shareable_type' => $module->getMorphClass(),
+        'shareable_id' => $module->id,
+        'user_id' => $sales->id,
+        'ability' => RecordShareAbility::Update->value,
+    ]);
+
+    $this->actingAs($sales)
+        ->patchJson(route('admin.api.modules.update', $module), ['status' => WorkStatus::Finished->value])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can change a module status.');
+
+    expect($module->fresh()->status)->toBe(WorkStatus::Processing);
 });
 
 it('rejects duplicate record shares without creating a second row', function () {

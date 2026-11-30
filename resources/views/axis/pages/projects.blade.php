@@ -8,10 +8,12 @@
                             <h1 class="text-xl font-bold text-white tracking-tight">Projects</h1>
                             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each project groups its modules. Open one to see its modules, then a module to see its tasks.</p>
                         </div>
-                        <button type="button" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2 shrink-0 self-start">
-                            <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                            <span>New project</span>
-                        </button>
+                        @if ($canManageProjects)
+                            <button type="button" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2 shrink-0 self-start">
+                                <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
+                                <span>New project</span>
+                            </button>
+                        @endif
                     </div>
 
                     <!-- KPI strip (x-axis.kpi-card), filled by renderAxisProjectKpis() -->

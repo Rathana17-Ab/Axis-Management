@@ -37,7 +37,8 @@ const canManageP18 = () => workspaceCan('p18.manage');
 const canManageAdministration = () => workspaceCan('administration.access');
 const canManageTeam = AXIS_BOOT.canManageTeam === true;
 const canManageTasks = AXIS_BOOT.canManageTasks === true;
-const canDeleteModules = AXIS_BOOT.canDeleteModules === true;
+const canManageModules = AXIS_BOOT.canManageModules === true;
+const canManageProjects = AXIS_BOOT.canManageProjects === true;
 
 // Only active employees can be given work; `keepIds` keeps a currently assigned (now inactive) person selectable.
 const employees = (keepIds = []) => teamMembers
@@ -54,6 +55,33 @@ projects.forEach(p => (p.tasks || []).forEach(t => {
     if (!Array.isArray(t.issues)) t.issues = [];
     t._timerClientStart = t.running ? Date.now() : null;
 }));
+
+// Non-leaders may arrange modules in their own browser only; leaders save the shared order.
+const localModuleOrderKey = `axis.moduleOrder.${AXIS_BOOT.currentUserId ?? 'guest'}`;
+
+function applyLocalModuleOrder() {
+    if (canManageModules || !canReorderModules) return;
+
+    let savedOrder = null;
+    try {
+        savedOrder = JSON.parse(localStorage.getItem(localModuleOrderKey) || 'null');
+    } catch (_) {
+        return;
+    }
+
+    if (!Array.isArray(savedOrder)) return;
+
+    const byId = new Map(projects.map(p => [p.id, p]));
+    const ordered = savedOrder.map(id => byId.get(Number(id))).filter(Boolean);
+    const isComplete = ordered.length === projects.length
+        && new Set(ordered.map(p => p.id)).size === projects.length;
+    if (!isComplete) return;
+
+    projects = ordered;
+    projects.forEach((p, index) => { p.sortOrder = index + 1; });
+}
+
+applyLocalModuleOrder();
 
 // =====================================================================
 // HELPER: ESCAPE USER-SUPPLIED TEXT BEFORE INTERPOLATING INTO innerHTML
@@ -375,7 +403,10 @@ window.updateDynamicHeader = function(pageId) {
     if (createBtn) {
         createBtn.title = cfg.createLabel;
         createBtn.setAttribute('aria-label', cfg.createLabel);
-        const creatablePages = ['dashboard', 'projects', 'modules', 'task-detail', 'reports'];
+        const creatablePages = ['reports'];
+        if (canManageProjects) creatablePages.push('projects');
+        if (canManageModules) creatablePages.push('dashboard', 'modules');
+        if (canManageTasks) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
         createBtn.classList.toggle('hidden', !creatablePages.includes(activePageId));
     }
@@ -441,14 +472,19 @@ const AxisSearch = (() => {
         }));
 
         const activeProj = projects.find(p => p.id === activeProjectId);
-        const quickActions = [
-            ['new-project', 'New project', 'Create a project that groups modules', () => openModal('drawer-project-create')],
-            ['new-module', 'New module', 'Add a module to a project', () => openModal('modal-add-project')],
-            ['new-task', 'New task', activeProj ? `Add a task to ${activeProj.name}` : 'Add a task to the current project', () => {
+        const quickActions = [];
+        if (canManageProjects) {
+            quickActions.push(['new-project', 'New project', 'Create a project that groups modules', () => openModal('drawer-project-create')]);
+        }
+        if (canManageModules) {
+            quickActions.push(['new-module', 'New module', 'Add a module to a project', () => openModal('modal-add-project')]);
+        }
+        if (canManageTasks) {
+            quickActions.push(['new-task', 'New task', activeProj ? `Add a task to ${activeProj.name}` : 'Add a task to the current project', () => {
                 if (activeProj) openProjectTaskList(activeProj.id);
                 openModal('modal-create-task');
-            }],
-        ];
+            }]);
+        }
         if (canManageTeam) {
             quickActions.push(['add-person', 'Add a person', 'Invite someone to the team', () => openModal('modal-team-member')]);
         }
@@ -756,6 +792,9 @@ function focusTaskRow(projectId, taskId) {
 
 window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
+    if (activePageId === 'task-detail' && !canManageTasks) return;
+    if (['dashboard', 'modules'].includes(activePageId) && !canManageModules) return;
+    if (activePageId === 'projects' && !canManageProjects) return;
 
     // Opens the create drawer for the current page straight away (no button text swap: it is an icon button)
     const openTargetModal = () => {
@@ -1450,6 +1489,20 @@ function syncQuickModulePercentages() {
     });
 }
 
+/** Repaint every view that depends on projects, modules or tasks after a create/delete. */
+function refreshWorkspaceAfterChange({ scrollModules = false, selectedProjectId = null } = {}) {
+    syncAxisProjectOptions(selectedProjectId);
+    populateModuleDropdowns();
+    syncNewTaskModuleSelect();
+    renderProjectsTable(scrollModules);
+    renderAxisProjectsPage();
+    renderTasksTableRows();
+    // Also repaints module details and quick-module percentages when a module is active.
+    refreshDetailSummaryCards();
+    syncHeaderTimerPill();
+    updateDynamicHeader(activePageId);
+}
+
 // =====================================================================
 // LIST VIEWS (Table / Cards / Board) shared by the Projects and Modules pages
 // =====================================================================
@@ -1505,6 +1558,17 @@ const statusSelectClass = status => `${PROJECT_STATUS_STYLES[status] || PROJECT_
 function statusSelectHtml(onchange, status, label, id = '') {
     return `<select ${id ? `id="${id}"` : ''} onclick="event.stopPropagation()" onchange="${onchange}" aria-label="Status of ${label}"
         class="${statusSelectClass(status)}">${workStatusOptions(status)}</select>`;
+}
+
+/** Leaders edit status inline; everyone else sees the same value as a read-only badge. */
+function moduleStatusControlHtml(p, moduleName, onchange) {
+    if (canManageModules) {
+        return statusSelectHtml(onchange, p.status, moduleName);
+    }
+
+    const status = p.status || 'Processing';
+    const style = PROJECT_STATUS_STYLES[status] || PROJECT_STATUS_STYLES['Processing'];
+    return `<span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${style}" title="Status of ${moduleName}" aria-label="Status of ${moduleName}">${escapeHtml(status)}</span>`;
 }
 
 function progressBarHtml(pct, title = `${pct}% complete`) {
@@ -1871,9 +1935,7 @@ window.renderAxisProjectsTable = function() {
                         <span>Modules</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
                     </button>
                     <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
-                        <button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a module" aria-label="Add a module to ${name}">
-                            <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                        </button>
+                        ${projectAddModuleButtonHtml(ap)}
                         <button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}">
                             <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
                         </button>
@@ -1897,7 +1959,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
                 <span>Modules</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
             </button>
             <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
-                <button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a module" aria-label="Add a module to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>
+                ${projectAddModuleButtonHtml(ap)}
                 <button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
                 <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="Delete project" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>
             </div>
@@ -1930,6 +1992,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
 
 /** Open the New module drawer with this project already picked. */
 window.openAddModuleFor = function(projectId) {
+    if (!canManageModules) return;
     openModal('modal-add-project');
     const select = document.getElementById('add-proj-project');
     if (select) select.value = String(projectId);
@@ -2006,10 +2069,7 @@ window.deleteAxisProject = async function(id) {
     try {
         await AxisAPI.request(AxisAPI.url('projects.destroy', id), 'DELETE');
         axisProjects = axisProjects.filter(x => x.id !== id);
-        syncAxisProjectOptions();
-        renderAxisProjectsPage();
-        syncQuickModulePercentages();
-        updateDynamicHeader(activePageId);
+        refreshWorkspaceAfterChange();
         showToast(`Deleted ${ap.name}`);
     } catch (err) {
         AxisAPI.fail(err);
@@ -2698,8 +2758,6 @@ function saveModuleOrder(container, movedId, point, onFailedReorder = null) {
     const isVisible = id => Boolean(container.querySelector(`[data-module-id="${id}"]`));
     if (!isVisible(movedId) || !isVisible(targetId) || targetId === movedId) return;
 
-    const previousProjects = projects.map(p => ({ ...p }));
-    const previousSort = { ...moduleSort };
     const remainingIds = projects.map(p => p.id).filter(id => id !== movedId);
     const targetIndex = remainingIds.indexOf(targetId);
     if (targetIndex === -1) return;
@@ -2711,6 +2769,19 @@ function saveModuleOrder(container, movedId, point, onFailedReorder = null) {
     projects.forEach((p, index) => { p.sortOrder = index + 1; });
     moduleSort = { key: 'custom', dir: 'asc' };
     renderProjectsTable();
+
+    if (!canManageModules) {
+        try {
+            localStorage.setItem(localModuleOrderKey, JSON.stringify(projects.map(p => p.id)));
+        } catch (_) {
+            // Private browsing can disable storage; the in-memory order still applies for this visit.
+        }
+        showToast('Module order changed for this browser');
+        return;
+    }
+
+    const previousProjects = projects.map(p => ({ ...p }));
+    const previousSort = { ...moduleSort };
 
     AxisAPI.request(AxisAPI.url('modules.reorder'), 'POST', { ordered_ids: projects.map(p => p.id) })
         .then(() => showToast('Module order saved'))
@@ -2747,11 +2818,30 @@ function moduleStats(p) {
     };
 }
 
-function moduleDeleteButtonHtml(p) {
-    if (!canDeleteModules) return '';
+function moduleAddTaskButtonHtml(p) {
+    if (!canManageTasks) return '';
     const name = escapeHtml(p.name);
+    return `<button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>`;
+}
+
+function projectAddModuleButtonHtml(ap) {
+    if (!canManageModules) return '';
+    const name = escapeHtml(ap.name);
+    return `<button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a module" aria-label="Add a module to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>`;
+}
+
+function moduleManageButtonsHtml(p) {
+    const name = escapeHtml(p.name);
+    const detailsButton = `<button type="button" onclick="openProjectDetails(${p.id})" class="axis-row-btn" title="Module details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>`;
+
+    if (!canManageModules) {
+        return detailsButton;
+    }
+
     const hasTasks = (p.tasks || []).length > 0;
-    return `<button type="button" onclick="deleteModule(${p.id})" class="axis-row-btn axis-row-btn--danger" title="${hasTasks ? 'Remove its tasks before deleting' : 'Delete module'}" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>`;
+    return `${detailsButton}
+        <button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit module" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
+        <button type="button" onclick="deleteModule(${p.id})" class="axis-row-btn axis-row-btn--danger" title="${hasTasks ? 'Remove its tasks before deleting' : 'Delete module'}" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>`;
 }
 
 /** One module as a card (Cards view) or a compact card (Board view). */
@@ -2766,10 +2856,8 @@ function renderModuleCard(p, compact = false, showProject = false) {
                 <span>Tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
             </button>
             <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
-                <button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>
-                <button type="button" onclick="openProjectDetails(${p.id})" class="axis-row-btn" title="Module details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
-                <button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit module" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
-                ${moduleDeleteButtonHtml(p)}
+                ${moduleAddTaskButtonHtml(p)}
+                ${moduleManageButtonsHtml(p)}
             </div>
         </div>`;
     return `
@@ -2783,7 +2871,7 @@ function renderModuleCard(p, compact = false, showProject = false) {
                     <p class="text-xs text-slate-400 truncate mt-0.5">${showProject && p.projectName ? `${escapeHtml(p.projectName)} · ` : ''}<span class="font-mono">${escapeHtml(p.code)}</span> · ${escapeHtml((p.product || '').replace(/^Axis\s+/, '') || 'No product')}</p>
                 </div>
             </div>
-            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${statusSelectHtml(`updateProjectStatus(${p.id}, this.value); renderProjectsTable();`, p.status, name)}${statusMismatchHtml(statusMismatchText(p.status, Math.round(computeProjectCompletion(p)), (p.tasks || []).length, 'task'))}</div>`}
+            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}${statusMismatchHtml(statusMismatchText(p.status, Math.round(computeProjectCompletion(p)), (p.tasks || []).length, 'task'))}</div>`}
         </div>
         <div class="mt-3">${progressBarHtml(Math.round(computeProjectCompletion(p)), moduleProgressExplain(p))}</div>
         <dl class="grid grid-cols-3 gap-x-4 gap-y-2 mt-3 text-xs">
@@ -2798,18 +2886,19 @@ function renderModuleCard(p, compact = false, showProject = false) {
                 <div class="${due.cls}">${escapeHtml(due.text)}</div>
             </div>
         </div>
-        ${compact ? `<div class="mt-3" onclick="event.stopPropagation()">${statusSelectHtml(`updateProjectStatus(${p.id}, this.value); renderProjectsTable();`, p.status, name)}</div>` : actions}
+        ${compact ? `<div class="mt-3" onclick="event.stopPropagation()">${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}</div>` : actions}
     </article>`;
 }
 
 /** Open a module's task list with the New task drawer ready. */
 window.openAddTaskFor = function(moduleId) {
+    if (!canManageTasks) return;
     openProjectTaskList(moduleId);
     openModal('modal-create-task');
 };
 
 window.deleteModule = async function(moduleId) {
-    if (!canDeleteModules) return;
+    if (!canManageModules) return;
     const p = projects.find(x => x.id === moduleId);
     if (!p) return;
     const taskCount = (p.tasks || []).length;
@@ -2826,15 +2915,9 @@ window.deleteModule = async function(moduleId) {
     if (!confirmed) return;
     try {
         await AxisAPI.request(AxisAPI.url('modules.destroy', moduleId), 'DELETE');
-        const parent = axisProjects.find(ap => ap.id === p.projectId);
-        if (parent && typeof parent.moduleCount === 'number') parent.moduleCount = Math.max(0, parent.moduleCount - 1);
         projects = projects.filter(x => x.id !== moduleId);
         if (activeProjectId === moduleId) activeProjectId = projects[0]?.id ?? null;
-        populateModuleDropdowns();
-        renderProjectsTable(true);
-        renderAxisProjectsPage();
-        syncQuickModulePercentages();
-        updateDynamicHeader(activePageId);
+        refreshWorkspaceAfterChange();
         showToast(`Deleted ${p.name}`);
     } catch (err) {
         AxisAPI.fail(err);
@@ -2849,7 +2932,6 @@ function renderProjectRow(p, showProject = false) {
     const team = p.team || [];
     const shown = team.slice(0, 3);
     const extra = team.length - shown.length;
-    const statusCls = PROJECT_STATUS_STYLES[p.status] || PROJECT_STATUS_STYLES['Processing'];
     const name = escapeHtml(p.name);
     const fmt = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -2886,10 +2968,7 @@ function renderProjectRow(p, showProject = false) {
             </td>
             <td class="py-3 px-3" onclick="event.stopPropagation()">
                 <div class="flex items-center gap-1.5">
-                    <select onchange="updateProjectStatus(${p.id}, this.value); renderProjectsTable();" aria-label="Status of ${name}"
-                        class="axis-status-select ${statusCls} border text-xs font-medium pl-2.5 pr-6 py-1 rounded-full cursor-pointer focus:outline-none">
-                        ${workStatusOptions(p.status)}
-                    </select>
+                    ${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}
                     ${statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task'))}
                 </div>
             </td>
@@ -2931,16 +3010,8 @@ function renderProjectRow(p, showProject = false) {
                         <span>Tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
                     </button>
                     <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
-                        <button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}">
-                            <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" onclick="openProjectDetails(${p.id})" class="axis-row-btn" title="Module details" aria-label="Details of ${name}">
-                            <i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit module" aria-label="Edit ${name}">
-                            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
-                        </button>
-                        ${moduleDeleteButtonHtml(p)}
+                        ${moduleAddTaskButtonHtml(p)}
+                        ${moduleManageButtonsHtml(p)}
                     </div>
                 </div>
             </td>
@@ -2949,6 +3020,7 @@ function renderProjectRow(p, showProject = false) {
 }
 
 window.updateProjectStatus = function(projId, newStatus) {
+    if (!canManageModules) return;
     const p = projects.find(x => x.id === projId);
     if (p) {
         const prevStatus = p.status;
@@ -2966,6 +3038,7 @@ window.updateProjectStatus = function(projId, newStatus) {
 };
 
 window.handleAddProject = function(e) {
+    if (!canManageModules) return;
     e.preventDefault();
     const projectSelect = document.getElementById('add-proj-project');
     const name = document.getElementById('add-proj-name').value.trim();
@@ -2995,8 +3068,6 @@ window.handleAddProject = function(e) {
         const created = res.data;
         projects.unshift(created);
         projects.forEach((p, index) => { p.sortOrder = index + 1; });
-        const parent = axisProjects.find(ap => ap.id === created.projectId);
-        if (parent && typeof parent.moduleCount === 'number') parent.moduleCount++;
 
         // A just-created module must be visible on the Modules page. If the current
         // filters would hide it, clear them so the new row is not silently lost.
@@ -3009,11 +3080,7 @@ window.handleAddProject = function(e) {
             if (search) search.value = '';
         }
 
-        populateModuleDropdowns();
-        renderProjectsTable(true);
-        renderAxisProjectsPage();
-        syncQuickModulePercentages();
-        updateDynamicHeader(activePageId);
+        refreshWorkspaceAfterChange({ scrollModules: true });
         e.target.reset();
         closeModal('modal-add-project');
         showToast(`Created ${res.data.name}`);
@@ -3022,6 +3089,7 @@ window.handleAddProject = function(e) {
 
 /** Create a top-level project (e.g. "EOT Axis") that modules belong to. */
 window.handleCreateAxisProject = function(e) {
+    if (!canManageProjects) return;
     e.preventDefault();
     AxisDrawer.submit('drawer-project-create', async () => {
         const res = await AxisAPI.request(AxisAPI.url('projects.store'), 'POST', {
@@ -3033,10 +3101,7 @@ window.handleCreateAxisProject = function(e) {
         });
         axisProjects.push(res.data);
         axisProjects.sort((a, b) => a.name.localeCompare(b.name));
-        syncAxisProjectOptions(res.data.id);
-        renderAxisProjectsPage();
-        syncQuickModulePercentages();
-        updateDynamicHeader(activePageId);
+        refreshWorkspaceAfterChange({ selectedProjectId: res.data.id });
         e.target.reset();
         closeModal('drawer-project-create');
         showToast(`Created project ${res.data.name}`);
@@ -3409,10 +3474,10 @@ window.renderModuleDetailsPage = function() {
     const productDot = document.getElementById('md-product-dot');
     if (productDot) productDot.className = `w-1.5 h-1.5 rounded-full ${PRODUCT_DOTS[p.product] || 'bg-slate-400'} shrink-0`;
 
-    setHtml('md-status-field', statusSelectHtml(
-        `updateProjectStatus(${p.id}, this.value); renderModuleDetailsPage();`,
-        p.status,
-        name
+    setHtml('md-status-field', moduleStatusControlHtml(
+        p,
+        name,
+        `updateProjectStatus(${p.id}, this.value); renderModuleDetailsPage();`
     ) + statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task')));
 
     setHtml('md-progress', progressBarHtml(pct, moduleProgressExplain(p)));
@@ -3538,6 +3603,7 @@ window.openProjectDetails = function(projectId) {
 };
 
 window.openProjectEdit = function(projectId) {
+    if (!canManageModules) return;
     const p = projects.find(x => x.id === projectId);
     if (!p) return;
     viewingProjectId = p.id;
@@ -4271,13 +4337,14 @@ function renderTasksTableRows(flashCard = false) {
                             <button type="button" onclick="openDevIssueDrawer(${t.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${openIss > 0 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40' : 'bg-sky-500/15 text-sky-200 border-sky-400/30'}">
                                 <i class="fa-solid fa-bug mr-1"></i>${issues.length} notes (${openIss} open)
                             </button>
+                            ${canManageTasks ? `
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="toggleTaskStopwatch(${t.id})" ${timerDisabled ? 'disabled aria-disabled="true"' : ''} title="${timerDisabled ? 'Finished tasks cannot be timed' : (t.running ? 'Pause timer' : 'Start timer')}"
                                     class="btn-glass px-2.5 py-1 text-xs font-semibold ${timerDisabled ? 'text-slate-400 opacity-40 cursor-not-allowed' : (t.running ? 'text-amber-300' : 'text-sky-300')}" aria-label="${t.running ? 'Pause timer' : 'Start timer'}">
                                     <i class="fa-solid ${t.running ? 'fa-pause' : 'fa-play'} mr-1" aria-hidden="true"></i>${t.running ? 'Pause' : 'Start'}
                                 </button>
                                 ${taskActionsHtml(t)}
-                            </div>
+                            </div>` : ''}
                         </div>
                     </div>
                 </div>
@@ -4291,9 +4358,9 @@ function renderTasksTableRows(flashCard = false) {
 
 
 const TASK_PRIORITY_STYLES = {
-    High: { cls: 'text-rose-300', dot: 'bg-rose-400' },
-    Medium: { cls: 'text-amber-300', dot: 'bg-amber-400' },
-    Low: { cls: 'text-sky-300', dot: 'bg-sky-400' },
+    High: 'axis-priority axis-priority--high',
+    Medium: 'axis-priority axis-priority--medium',
+    Low: 'axis-priority axis-priority--low',
 };
 
 const TASK_STATUS_STYLES = {
@@ -4635,7 +4702,7 @@ function readOnlyTaskAssigneeHtml(t) {
 }
 
 function readOnlyTaskPriorityHtml(t, priority) {
-    return `<span class="inline-flex items-center gap-1.5 text-sm font-medium ${priority.cls}"><span class="w-1.5 h-1.5 rounded-full ${priority.dot}" aria-hidden="true"></span>${escapeHtml(t.priority)}</span>`;
+    return `<span class="inline-flex items-center gap-1.5 text-sm font-medium ${priority}"><span class="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true"></span>${escapeHtml(t.priority)}</span>`;
 }
 
 function readOnlyTaskNameHtml(name) {
@@ -4743,9 +4810,9 @@ function renderTaskRow(t) {
             <td class="py-3 px-3">
                 ${canManageTasks ? `
                 <div class="relative inline-flex items-center">
-                    <span class="w-1.5 h-1.5 rounded-full ${priority.dot} absolute left-2 pointer-events-none" aria-hidden="true"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-current absolute left-2 pointer-events-none" aria-hidden="true"></span>
                     <select onchange="updateTaskField(${t.id}, 'priority', this.value); renderTasksTableRows();" aria-label="Priority"
-                        class="${GHOST_FIELD} appearance-none pl-5 pr-5 py-1 text-sm font-medium ${priority.cls} cursor-pointer">
+                        class="${GHOST_FIELD} axis-priority-select appearance-none pl-5 pr-5 py-1 text-sm font-medium ${priority} cursor-pointer">
                         <option value="High" ${t.priority === 'High' ? 'selected' : ''}>High</option>
                         <option value="Medium" ${t.priority === 'Medium' ? 'selected' : ''}>Medium</option>
                         <option value="Low" ${t.priority === 'Low' ? 'selected' : ''}>Low</option>
@@ -4755,10 +4822,11 @@ function renderTaskRow(t) {
             </td>
             <td class="py-3 px-3">
                 <div class="flex items-center gap-2.5 w-[200px]">
+                    ${canManageTasks ? `
                     <button type="button" onclick="toggleTaskStopwatch(${t.id})" aria-label="${t.running ? 'Pause timer' : 'Start timer'}" title="${timerDisabled ? 'Finished tasks cannot be timed' : (t.running ? 'Pause timer' : 'Start timer')}" ${timerDisabled ? 'disabled aria-disabled="true"' : ''}
                         class="w-8 h-8 rounded-full shrink-0 inline-flex items-center justify-center transition-colors ${timerDisabled ? 'bg-white/5 text-slate-500 cursor-not-allowed opacity-50' : (t.running ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30' : 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25')}">
                         <i class="fa-solid ${t.running ? 'fa-pause' : 'fa-play'} text-[10px]" aria-hidden="true"></i>
-                    </button>
+                    </button>` : ''}
                     <div class="min-w-0 flex-1">
                         <div id="task-main-act-${t.id}" class="font-mono text-sm font-semibold ${t.running ? 'text-emerald-300' : 'text-slate-100'}">${hms}</div>
                         <div class="flex items-center text-xs text-slate-400">
@@ -5099,6 +5167,7 @@ window.updateTaskEst = function(taskId, val) {
 };
 
 window.toggleTaskStopwatch = function(taskId) {
+    if (!canManageTasks) return;
     const p = projects.find(x => x.id === activeProjectId);
     if (!p) return;
     const t = p.tasks.find(x => x.id === taskId);
@@ -5202,18 +5271,14 @@ window.deleteTaskRow = async function(taskId) {
     if (!p.tasks.includes(removed)) return;
 
     p.tasks = p.tasks.filter(x => x.id !== taskId);
-    renderTasksTableRows();
-    refreshDetailSummaryCards();
-    syncHeaderTimerPill();
+    refreshWorkspaceAfterChange();
     showToast('Task deleted');
 
     AxisAPI.idOf(removed)
         .then(id => AxisAPI.request(AxisAPI.url('tasks.destroy', id), 'DELETE'))
         .catch(err => AxisAPI.fail(err, () => {
             p.tasks.splice(idx, 0, removed);
-            renderTasksTableRows();
-            refreshDetailSummaryCards();
-            syncHeaderTimerPill();
+            refreshWorkspaceAfterChange();
         }));
 };
 
@@ -5369,11 +5434,8 @@ window.handleCreateTask = function(e) {
         closeModal('modal-create-task');
         if (p.id !== activeProjectId || activePageId !== 'task-detail') {
             openProjectTaskList(p.id); // show the task in the module it was added to
-        } else {
-            renderTasksTableRows();
-            refreshDetailSummaryCards();
-            updateDynamicHeader(activePageId);
         }
+        refreshWorkspaceAfterChange();
         showToast(`Task created in ${p.name}`);
     });
 };
@@ -5717,14 +5779,99 @@ window.loadSampleTelegramReport = function() {
     parseTelegramText();
 };
 
+/**
+ * Parses Telegram report text into the structured builder sections.
+ * Shared by paste parsing and manual edits to the formatted summary so both
+ * entry points produce the same roles, test cases and percentages.
+ */
+function parseReportSectionsFromText(text) {
+    const lines = text.split('\n').map(l => l.trim());
+    reportBuilderSections = [];
+    let currentSection = null;
+    let currentItem = null;
+
+    lines.forEach((line, lineIndex) => {
+        if (!line) return;
+
+        // Check for Section Header: e.g. "1. Tested and Fixed on Team Lead Role:" or "2.Tested and fixed on Sales Manager role"
+        const sectionMatch = line.match(/^(\d+[\.\)]\s*.+)/);
+        if (sectionMatch) {
+            currentSection = {
+                title: sectionMatch[1].replace(/:$/, '').trim(),
+                items: []
+            };
+            reportBuilderSections.push(currentSection);
+            currentItem = null;
+            return;
+        }
+
+        // Check for Test Item: starts with "+" e.g. "+ TL 04 — Watch the team on the Team Sales Dashboard... : (100% | 0%)"
+        if (line.startsWith('+')) {
+            if (!currentSection) {
+                currentSection = { title: 'General Tasks & Verification', items: [] };
+                reportBuilderSections.push(currentSection);
+            }
+
+            const cleanLine = line.substring(1).trim();
+            // Match pattern: "CODE — TITLE : (DONE% | ISSUE%)"
+            const itemMatch = cleanLine.match(/^([A-Z0-9\s-]+?)\s*[—\-–]\s*(.+?)(?:\s*:\s*\((.+?)\))?$/);
+
+            let code = '';
+            let title = cleanLine;
+            let donePct = 100;
+            let issuePct = 0;
+
+            if (itemMatch) {
+                code = itemMatch[1].trim();
+                title = itemMatch[2].trim();
+                if (itemMatch[3]) {
+                    const pMatch = itemMatch[3].match(/(\d+)%\s*\|\s*(\d+)%/);
+                    if (pMatch) {
+                        donePct = parseInt(pMatch[1], 10);
+                        issuePct = parseInt(pMatch[2], 10);
+                    }
+                }
+            }
+
+            currentItem = {
+                code: code,
+                title: title,
+                done_percent: donePct,
+                issue_percent: issuePct,
+                sub_items: [],
+                sourceLine: lineIndex
+            };
+            currentSection.items.push(currentItem);
+            return;
+        }
+
+        // Check for Sub-item / Page: starts with "-" e.g. "- P58 · Team Sales Dashboard" or "- P62 · Branch Pipeline View : (100% | 0%)"
+        if (line.startsWith('-') && currentItem) {
+            const cleanSub = line.substring(1).trim();
+            const subMatch = cleanSub.match(/^([A-Z0-9]+)\s*[·\-\–]\s*(.+?)(?:\s*:\s*\((.+?)\))?$/);
+            if (subMatch) {
+                currentItem.sub_items.push({
+                    code: subMatch[1].trim(),
+                    title: subMatch[2].trim()
+                });
+            } else {
+                currentItem.sub_items.push({
+                    code: '',
+                    title: cleanSub
+                });
+            }
+        }
+    });
+
+    return reportBuilderSections.reduce((sum, s) => sum + (s.items || []).length, 0);
+}
+
 window.parseTelegramText = function() {
     const text = document.getElementById('rep-telegram-paste-text')?.value || '';
     if (!text.trim()) {
         showToast('Paste telegram message text first');
         return;
     }
-
-    const lines = text.split('\n').map(l => l.trim());
 
     // 1. Recipient
     const recipientMatch = text.match(/(Dear\s+[^,\n]+),?/i);
@@ -5793,89 +5940,13 @@ window.parseTelegramText = function() {
     }
 
     // 6. Parse Hierarchical Sections & Items
-    reportBuilderSections = [];
-    let currentSection = null;
-    let currentItem = null;
-
-    lines.forEach(line => {
-        if (!line) return;
-
-        // Check for Section Header: e.g. "1. Tested and Fixed on Team Lead Role:" or "2.Tested and fixed on Sales Manager role"
-        const sectionMatch = line.match(/^(\d+[\.\)]\s*.+)/);
-        if (sectionMatch) {
-            currentSection = {
-                title: sectionMatch[1].replace(/:$/, '').trim(),
-                items: []
-            };
-            reportBuilderSections.push(currentSection);
-            currentItem = null;
-            return;
-        }
-
-        // Check for Test Item: starts with "+" e.g. "+ TL 04 — Watch the team on the Team Sales Dashboard... : (100% | 0%)"
-        if (line.startsWith('+')) {
-            if (!currentSection) {
-                currentSection = { title: 'General Tasks & Verification', items: [] };
-                reportBuilderSections.push(currentSection);
-            }
-
-            const cleanLine = line.substring(1).trim();
-            // Match pattern: "CODE — TITLE : (DONE% | ISSUE%)"
-            const itemMatch = cleanLine.match(/^([A-Z0-9\s-]+?)\s*[—\-–]\s*(.+?)(?:\s*:\s*\((.+?)\))?$/);
-
-            let code = '';
-            let title = cleanLine;
-            let donePct = 100;
-            let issuePct = 0;
-
-            if (itemMatch) {
-                code = itemMatch[1].trim();
-                title = itemMatch[2].trim();
-                if (itemMatch[3]) {
-                    const pMatch = itemMatch[3].match(/(\d+)%\s*\|\s*(\d+)%/);
-                    if (pMatch) {
-                        donePct = parseInt(pMatch[1], 10);
-                        issuePct = parseInt(pMatch[2], 10);
-                    }
-                }
-            }
-
-            currentItem = {
-                code: code,
-                title: title,
-                done_percent: donePct,
-                issue_percent: issuePct,
-                sub_items: []
-            };
-            currentSection.items.push(currentItem);
-            return;
-        }
-
-        // Check for Sub-item / Page: starts with "-" e.g. "- P58 · Team Sales Dashboard" or "- P62 · Branch Pipeline View : (100% | 0%)"
-        if (line.startsWith('-') && currentItem) {
-            const cleanSub = line.substring(1).trim();
-            const subMatch = cleanSub.match(/^([A-Z0-9]+)\s*[·\-\–]\s*(.+?)(?:\s*:\s*\((.+?)\))?$/);
-            if (subMatch) {
-                currentItem.sub_items.push({
-                    code: subMatch[1].trim(),
-                    title: subMatch[2].trim()
-                });
-            } else {
-                currentItem.sub_items.push({
-                    code: '',
-                    title: cleanSub
-                });
-            }
-        }
-    });
-
+    const totalItems = parseReportSectionsFromText(text);
     renderReportBuilderSections();
 
     // Sync formatted Telegram summary
     const summaryEl = document.getElementById('rep-modal-summary');
     if (summaryEl) summaryEl.value = text;
 
-    const totalItems = reportBuilderSections.reduce((sum, s) => sum + s.items.length, 0);
     const statusEl = document.getElementById('rep-parse-status');
     if (statusEl) {
         statusEl.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Parsed ${reportBuilderSections.length} roles, ${totalItems} test items</span>`;
@@ -5915,8 +5986,18 @@ window.renderReportBuilderSections = function() {
                         <div class="flex items-center gap-2">
                             <input type="text" value="${escapeHtml(item.code || '')}" oninput="reportBuilderSections[${sIdx}].items[${iIdx}].code = this.value; syncReportFromBuilder();" placeholder="TL 04" class="axis-input text-xs font-mono w-20 py-1 text-center">
                             <input type="text" value="${escapeHtml(item.title || '')}" oninput="reportBuilderSections[${sIdx}].items[${iIdx}].title = this.value; syncReportFromBuilder();" placeholder="Task description..." class="axis-input text-xs flex-1 py-1">
-                            <span class="text-[11px] font-mono text-emerald-300 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/20 whitespace-nowrap">
-                                (${item.done_percent || 100}% | ${item.issue_percent || 0}%)
+                            <span class="inline-flex items-center gap-0.5 text-[11px] font-mono text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/20 whitespace-nowrap">
+                                (
+                                <input type="number" min="0" max="100" inputmode="numeric" aria-label="Done percentage"
+                                    value="${Number(item.done_percent ?? 100)}"
+                                    oninput="updateReportItemPercent(${sIdx}, ${iIdx}, 'done_percent', this.value)"
+                                    class="axis-report-percent w-8 bg-transparent text-center outline-none text-emerald-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                                %&nbsp;|&nbsp;
+                                <input type="number" min="0" max="100" inputmode="numeric" aria-label="Issue percentage"
+                                    value="${Number(item.issue_percent ?? 0)}"
+                                    oninput="updateReportItemPercent(${sIdx}, ${iIdx}, 'issue_percent', this.value)"
+                                    class="axis-report-percent w-8 bg-transparent text-center outline-none text-emerald-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                                %)
                             </span>
                             <button type="button" onclick="removeReportItem(${sIdx}, ${iIdx})" class="text-slate-500 hover:text-rose-400 p-1 text-xs">
                                 <i class="fa-solid fa-times"></i>
@@ -6035,7 +6116,7 @@ window.syncReportFromBuilder = function() {
         out += `${s.title}\n`;
         (s.items || []).forEach(it => {
             const codePart = it.code ? `${it.code} — ` : '';
-            out += `+ ${codePart}${it.title} : (${it.done_percent || 100}% | ${it.issue_percent || 0}%)\n`;
+            out += `+ ${codePart}${it.title} : (${it.done_percent ?? 100}% | ${it.issue_percent ?? 0}%)\n`;
             (it.sub_items || []).forEach(sub => {
                 const subCode = sub.code ? `${sub.code} · ` : '';
                 out += `- ${subCode}${sub.title}\n`;
@@ -6047,12 +6128,145 @@ window.syncReportFromBuilder = function() {
     summaryEl.value = out;
 };
 
+/**
+ * Writes the structured percentages back into the pasted Telegram text.
+ * Parsed items remember their source line; otherwise the first unused item
+ * line with a matching code (or just the first unused item line) is used.
+ * Only the percentage is rewritten so the original wording is preserved.
+ */
+window.syncReportRawTelegram = function() {
+    const rawEl = document.getElementById('rep-telegram-paste-text');
+    if (!rawEl || !rawEl.value.trim()) return;
+
+    const lines = rawEl.value.split('\n');
+    const itemLineIndexes = [];
+    lines.forEach((line, index) => {
+        if (line.trim().startsWith('+')) itemLineIndexes.push(index);
+    });
+
+    const usedIndexes = new Set();
+
+    reportBuilderSections.forEach(section => {
+        (section.items || []).forEach(item => {
+            let lineIndex = -1;
+            const code = (item.code || '').trim().toUpperCase();
+
+            for (const index of itemLineIndexes) {
+                if (usedIndexes.has(index)) continue;
+                if (code && lines[index].toUpperCase().includes(code)) {
+                    lineIndex = index;
+                    break;
+                }
+            }
+
+            if (lineIndex < 0) {
+                const parsedLine = item.sourceLine;
+                if (Number.isInteger(parsedLine) &&
+                    parsedLine >= 0 && parsedLine < lines.length &&
+                    lines[parsedLine].trim().startsWith('+') &&
+                    !usedIndexes.has(parsedLine)) {
+                    lineIndex = parsedLine;
+                }
+            }
+
+            if (lineIndex < 0) {
+                for (const index of itemLineIndexes) {
+                    if (!usedIndexes.has(index)) {
+                        lineIndex = index;
+                        break;
+                    }
+                }
+            }
+
+            if (lineIndex < 0) return;
+            usedIndexes.add(lineIndex);
+
+            const percent = `(${item.done_percent}% | ${item.issue_percent}%)`;
+            const percentPattern = /\(?\d+%\s*\|\s*\d+%\)?/;
+            lines[lineIndex] = percentPattern.test(lines[lineIndex])
+                ? lines[lineIndex].replace(percentPattern, percent)
+                : `${lines[lineIndex].replace(/\s+$/, '')} : ${percent}`;
+        });
+    });
+
+    rawEl.value = lines.join('\n');
+};
+
+/**
+ * Keeps both Telegram outputs aligned with the structured builder so either
+ * one can be copied or saved after a percentage edit.
+ */
+window.syncReportTelegramFields = function() {
+    syncReportFromBuilder();
+
+    const summaryEl = document.getElementById('rep-modal-summary');
+    const rawEl = document.getElementById('rep-telegram-paste-text');
+    if (rawEl && !rawEl.value.trim() && summaryEl) {
+        rawEl.value = summaryEl.value;
+        return;
+    }
+
+    syncReportRawTelegram();
+};
+
+/**
+ * Updates a test case percentage for any role and reflects it in both the
+ * raw Telegram message and the formatted Telegram summary.
+ */
+window.updateReportItemPercent = function(sIdx, iIdx, key, value) {
+    const item = reportBuilderSections[sIdx]?.items?.[iIdx];
+    if (!item) return;
+
+    const numeric = Number(value);
+    item[key] = Number.isFinite(numeric) ? Math.min(100, Math.max(0, numeric)) : 0;
+
+    syncReportTelegramFields();
+};
+
+let summarySyncTimer = null;
+
+/**
+ * Keeps the structured builder and the raw Telegram message in step when the
+ * formatted summary is edited by hand. Programmatic writes to the textarea do
+ * not fire `input`, so this never loops back into the builder sync.
+ */
+window.syncBuilderFromFormattedSummary = function() {
+    const summaryEl = document.getElementById('rep-modal-summary');
+    if (!summaryEl) return;
+
+    const text = summaryEl.value;
+    const totalItems = parseReportSectionsFromText(text);
+    renderReportBuilderSections();
+
+    const rawEl = document.getElementById('rep-telegram-paste-text');
+    if (rawEl && rawEl.value !== text) rawEl.value = text;
+
+    const statusEl = document.getElementById('rep-parse-status');
+    if (statusEl) {
+        statusEl.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-link mr-1"></i>Linked ${reportBuilderSections.length} roles, ${totalItems} test items from summary</span>`;
+    }
+};
+
+window.handleFormattedSummaryChange = function() {
+    clearTimeout(summarySyncTimer);
+    summarySyncTimer = setTimeout(() => {
+        summarySyncTimer = null;
+        syncBuilderFromFormattedSummary();
+    }, 200);
+};
+
 // =====================================================================
 // REPORT PERSISTENCE & ACTIONS
 // =====================================================================
 window.handleSaveReport = function(e) {
     e.preventDefault();
     AxisDrawer.submit('modal-report', async () => {
+        if (summarySyncTimer !== null) {
+            clearTimeout(summarySyncTimer);
+            summarySyncTimer = null;
+            syncBuilderFromFormattedSummary();
+        }
+
         const id = document.getElementById('rep-modal-id')?.value;
         const existingReport = id ? ctoReports.find(r => r.id == id) : null;
         if (existingReport && existingReport.canEdit !== true) {
@@ -6155,7 +6369,7 @@ window.openReportDetail = function(id) {
                                         <div class="text-xs text-slate-200 font-medium leading-relaxed">${escapeHtml(it.title)}</div>
                                     </div>
                                     <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
-                                        ${it.done_percent || 100}% | ${it.issue_percent || 0}%
+                                        ${it.done_percent ?? 100}% | ${it.issue_percent ?? 0}%
                                     </span>
                                 </div>
                                 ${(it.sub_items || []).length > 0 ? `

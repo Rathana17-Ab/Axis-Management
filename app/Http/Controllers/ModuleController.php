@@ -28,6 +28,7 @@ class ModuleController extends Controller
      */
     public function store(StoreModuleRequest $request): JsonResponse
     {
+        $this->authorizeTeamLeader('Only team leaders can add modules.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();
@@ -82,9 +83,15 @@ class ModuleController extends Controller
 
     /**
      * Update a module's details: project, name, customer, lead, status, dates, description or team.
+     * Status is leader-only; other fields still honour explicit record shares.
      */
     public function update(UpdateModuleRequest $request, Module $module): ModuleResource
     {
+        // Status is the only module-list mutation; explicit update shares still work for other fields.
+        if ($request->has('status')) {
+            $this->authorizeTeamLeader('Only team leaders can change a module status.');
+        }
+
         $this->authorizeWorkspaceRecord('update-record', $module);
 
         $module->fill($request->validated());
@@ -131,6 +138,8 @@ class ModuleController extends Controller
      */
     public function reorder(ReorderModulesRequest $request): JsonResponse
     {
+        $this->authorizeTeamLeader('Only team leaders can save the module order.');
+
         $visibleIds = collect($request->validated()['ordered_ids'])
             ->map(fn (mixed $id): int => (int) $id)
             ->values()

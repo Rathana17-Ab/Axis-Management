@@ -83,6 +83,21 @@ describe('store', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'emp_id']);
     });
+
+    it('does not let a non-leader add a task', function () {
+        $this->actingAs(User::factory()->create());
+        $module = Module::factory()->create();
+        $employee = User::factory()->create();
+
+        $this->postJson(route('admin.api.tasks.store', $module), [
+            'name' => 'Not allowed',
+            'emp_id' => $employee->id,
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
+
+        expect($module->tasks()->count())->toBe(0);
+    });
 });
 
 describe('assignment', function () {
@@ -408,16 +423,24 @@ describe('leader-only task controls', function () {
         expect($task->fresh()->act_seconds)->toBe(120);
     });
 
-    it('lets a non-leader keep using the task timer', function () {
-        $this->freezeTime();
+    it('refuses timer start and pause from a non-leader', function (bool $running) {
         $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->pending()->create();
+        $task = ProjectTask::factory()->create([
+            'is_running' => $running,
+            'timer_started_at' => $running ? now() : null,
+            'act_seconds' => 90,
+        ]);
+        $startedAt = $task->timer_started_at?->toDateTimeString();
 
         $this->postJson(route('admin.api.tasks.timer.toggle', $task))
-            ->assertOk()
-            ->assertJsonPath('data.running', true)
-            ->assertJsonPath('data.actSeconds', 0);
-    });
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
+
+        $fresh = $task->fresh();
+        expect($fresh->is_running)->toBe($running)
+            ->and($fresh->act_seconds)->toBe(90)
+            ->and($fresh->timer_started_at?->toDateTimeString())->toBe($startedAt);
+    })->with([false, true]);
 });
 
 describe('timer', function () {

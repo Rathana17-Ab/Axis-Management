@@ -114,7 +114,8 @@ class AxisWorkspaceController extends Controller
         $isSignedIn = Auth::check();
         $canManageTeam = $currentUser?->isLeader() ?? false;
         $canManageTasks = $canManageTeam;
-        $canDeleteModules = $canManageTeam;
+        $canManageModules = $canManageTeam;
+        $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
         $restrictRecords = $hasWorkspaceRole
             && ! $currentUser->hasWorkspacePermission(WorkspacePermission::RecordsViewAll);
@@ -226,7 +227,8 @@ class AxisWorkspaceController extends Controller
             'currentUser' => $currentUser,
             'canManageTeam' => $canManageTeam,
             'canManageTasks' => $canManageTasks,
-            'canDeleteModules' => $canDeleteModules,
+            'canManageModules' => $canManageModules,
+            'canManageProjects' => $canManageProjects,
             'canAccessAdministration' => $canAccessAdministration,
             'canViewWorkQueues' => $canViewWorkQueues,
             'canViewSharing' => $canViewSharing,
@@ -243,7 +245,8 @@ class AxisWorkspaceController extends Controller
                 'isSignedIn' => $isSignedIn,
                 'canManageTeam' => $canManageTeam,
                 'canManageTasks' => $canManageTasks,
-                'canDeleteModules' => $canDeleteModules,
+                'canManageModules' => $canManageModules,
+                'canManageProjects' => $canManageProjects,
                 'roleKeys' => $isSignedIn ? ($currentUser?->roles->pluck('slug')->all() ?? []) : [],
                 'permissionLabels' => collect(WorkspacePermission::cases())
                     ->mapWithKeys(fn (WorkspacePermission $permission): array => [$permission->value => $permission->label()])

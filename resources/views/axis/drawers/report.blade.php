@@ -99,7 +99,7 @@
     </x-axis.drawer.section>
 
     {{-- Structured Section Builder / Item Manager --}}
-    <x-axis.drawer.section title="Structured Verification &amp; Test Cases" id="rep-section-builder-box">
+    <x-axis.drawer.section title="Structured Verification and Test Cases" id="rep-section-builder-box">
         <div class="sm:col-span-2 space-y-3">
             <div class="flex items-center justify-between">
                 <span class="text-xs text-slate-400">Roles, test cases, and progress breakdown</span>
@@ -118,7 +118,7 @@
     {{-- Text Summary (Always synchronized for fallback and instant Telegram copy) --}}
     <x-axis.drawer.section title="Formatted Telegram Summary">
         <x-axis.drawer.field label="Telegram Message Content" for="rep-modal-summary" name="summary" required span="full">
-            <textarea id="rep-modal-summary" rows="8" placeholder="Formatted report text will be generated here..." class="axis-input font-mono text-xs leading-relaxed" required></textarea>
+            <textarea id="rep-modal-summary" rows="8" oninput="handleFormattedSummaryChange()" placeholder="Formatted report text will be generated here..." class="axis-input font-mono text-xs leading-relaxed" required></textarea>
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 

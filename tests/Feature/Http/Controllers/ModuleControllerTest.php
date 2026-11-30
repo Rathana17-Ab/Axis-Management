@@ -16,9 +16,13 @@ beforeEach(function () {
 });
 
 describe('store', function () {
+    beforeEach(function () {
+        $this->actingAs(User::factory()->leader()->create());
+    });
+
     it('creates a module at the top of the custom order with the next code and no tasks', function () {
         $this->freezeTime();
-        $kong = User::factory()->create(['name' => 'Kong Rathana']);
+        $kong = User::factory()->leader()->create(['name' => 'Kong Rathana']);
         $this->actingAs($kong);
         $existing = Module::factory()->create(['code' => 'PROJ-1888', 'sort_order' => 1]);
         $project = Project::factory()->create(['name' => 'EOT Axis']);
@@ -116,9 +120,30 @@ describe('store', function () {
 
         expect(Module::count())->toBe(0);
     });
+
+    it('does not let a non-leader create a module', function () {
+        $this->actingAs(User::factory()->create());
+        $project = Project::factory()->create();
+
+        $this->postJson(route('admin.api.modules.store'), [
+            'project_id' => $project->id,
+            'name' => 'Not allowed',
+            'customer_name' => 'Ms. Dara',
+            'manager_name' => 'Ti Tong',
+            'deadline' => now()->addDays(10)->toDateString(),
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can add modules.');
+
+        expect(Module::count())->toBe(0);
+    });
 });
 
 describe('update', function () {
+    beforeEach(function () {
+        $this->actingAs(User::factory()->leader()->create());
+    });
+
     it('updates the project status', function () {
         $module = Module::factory()->create();
 
@@ -127,6 +152,17 @@ describe('update', function () {
             ->assertJsonPath('data.status', 'Finished');
 
         expect($module->fresh()->status)->toBe(WorkStatus::Finished);
+    });
+
+    it('does not let a non-leader update a module', function () {
+        $this->actingAs(User::factory()->create());
+        $module = Module::factory()->create(['status' => WorkStatus::Processing]);
+
+        $this->patchJson(route('admin.api.modules.update', $module), ['status' => 'Finished'])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can change a module status.');
+
+        expect($module->fresh()->status)->toBe(WorkStatus::Processing);
     });
 
     it('recalculates the overdue label when the deadline moves into the past', function () {
@@ -239,6 +275,10 @@ describe('destroy', function () {
 });
 
 describe('reorder', function () {
+    beforeEach(function () {
+        $this->actingAs(User::factory()->leader()->create());
+    });
+
     it('persists the submitted custom order', function () {
         $modules = collect([1, 2, 3])->map(fn (int $order): Module => Module::factory()->create(['sort_order' => $order]));
         $orderedIds = [$modules[2]->id, $modules[0]->id, $modules[1]->id];
@@ -255,17 +295,17 @@ describe('reorder', function () {
             ->and($modules[1]->fresh()->sort_order)->toBe(3);
     });
 
-    it('lets a signed-in legacy member reorder the modules they can see', function () {
+    it('does not let a non-leader save module order', function () {
         $member = User::factory()->create(['can_login' => true]);
         $this->actingAs($member);
         $modules = collect([1, 2])->map(fn (int $order): Module => Module::factory()->create(['sort_order' => $order]));
 
         $this->postJson(route('admin.api.modules.reorder'), ['ordered_ids' => [$modules[1]->id, $modules[0]->id]])
-            ->assertOk()
-            ->assertJsonPath('data.0.id', $modules[1]->id);
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can save the module order.');
 
-        expect($modules[1]->fresh()->sort_order)->toBe(1)
-            ->and($modules[0]->fresh()->sort_order)->toBe(2);
+        expect($modules[0]->fresh()->sort_order)->toBe(1)
+            ->and($modules[1]->fresh()->sort_order)->toBe(2);
     });
 
     it('rejects an incomplete order without changing the saved order', function () {
@@ -305,7 +345,7 @@ describe('reorder access', function () {
         $user->roles()->attach(Role::query()->where('slug', WorkspaceRole::SalesPerson->value)->firstOrFail());
     });
 
-    it('lets a Sales Person reorder the modules they can see', function () use ($salesPerson) {
+    it('does not let a Sales Person save module order', function () use ($salesPerson) {
         $sales = $salesPerson();
         $visible = collect([
             Module::factory()->create(['name' => 'Alpha visible', 'sort_order' => 1, 'team_members' => []]),
@@ -324,18 +364,15 @@ describe('reorder access', function () {
 
         $this->actingAs($sales)
             ->postJson(route('admin.api.modules.reorder'), ['ordered_ids' => [$visible[1]->id, $visible[0]->id]])
-            ->assertOk()
-            ->assertJsonPath('data.0.id', $visible[1]->id)
-            ->assertJsonPath('data.0.sortOrder', 1)
-            ->assertJsonPath('data.1.id', $visible[0]->id)
-            ->assertJsonPath('data.1.sortOrder', 2);
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only team leaders can save the module order.');
 
-        expect($visible[1]->fresh()->sort_order)->toBe(1)
-            ->and($visible[0]->fresh()->sort_order)->toBe(2)
+        expect($visible[0]->fresh()->sort_order)->toBe(1)
+            ->and($visible[1]->fresh()->sort_order)->toBe(2)
             ->and($hidden->fresh()->sort_order)->toBe(3);
     });
 
-    it('rejects a Sales Person order that includes a module they cannot see', function () use ($salesPerson) {
+    it('does not let a Sales Person save an order that includes a module they cannot see', function () use ($salesPerson) {
         $sales = $salesPerson();
         $visible = Module::factory()->create(['name' => 'Alpha visible', 'sort_order' => 1, 'team_members' => []]);
         $hidden = Module::factory()->create(['name' => 'Gamma hidden', 'sort_order' => 2, 'team_members' => []]);

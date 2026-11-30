@@ -1,6 +1,6 @@
 <x-axis.drawer id="drawer-project-view" mode="view" icon="fa-folder-open"
                breadcrumb="PROJ-0000" title="Project details" description=""
-               primary-action="openProjectEdit(viewingProjectId)" submit-label="Edit">
+               :primary-action="$canManageModules ? 'openProjectEdit(viewingProjectId)' : null" submit-label="Edit">
     <x-axis.drawer.section title="Overview">
         <dl class="contents">
             <x-axis.drawer.detail label="Customer"><span data-project-view="customer">—</span></x-axis.drawer.detail>

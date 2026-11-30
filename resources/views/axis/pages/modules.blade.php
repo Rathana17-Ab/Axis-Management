@@ -27,10 +27,12 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0 self-start">
-                            <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
-                                <span>New module</span>
-                            </button>
+                            @if ($canManageModules)
+                                <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+                                    <span>New module</span>
+                                </button>
+                            @endif
                         </div>
                     </div>
 
@@ -131,10 +133,12 @@
                                     <i class="fa-solid fa-file-export text-sky-300 text-[10px]"></i>
                                     <span>Export CSV</span>
                                 </button>
-                                <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-plus text-[10px]"></i>
-                                    <span>Add module</span>
-                                </button>
+                                @if ($canManageModules)
+                                    <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-plus text-[10px]"></i>
+                                        <span>Add module</span>
+                                    </button>
+                                @endif
                             </div>
                         </div>
 

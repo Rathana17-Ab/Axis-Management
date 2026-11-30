@@ -104,10 +104,11 @@ class ProjectTaskController extends Controller
     }
 
     /**
-     * Start or pause the server-accurate live stopwatch.
+     * Start or pause the server-accurate live stopwatch. Leaders only.
      */
     public function toggleTimer(ProjectTask $task): ProjectTaskResource
     {
+        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspaceRecord('update-record', $task);
 
         $task = DB::transaction(function () use ($task): ProjectTask {

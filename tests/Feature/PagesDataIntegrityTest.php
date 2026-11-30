@@ -95,7 +95,11 @@ it('verifies Task Detail page loads with project tasks, live timers, and issue n
 
     $response->assertSee('id="task-kpi-strip"', false)
         ->assertSee('id="tasks-tbody"', false)
-        ->assertSee('id="sticky-task-filter-bar"', false);
+        ->assertSee('id="sticky-task-filter-bar"', false)
+        ->assertSee('<textarea id="new-task-issue-enc"', false)
+        ->assertSee('<textarea id="new-task-issue-fix"', false)
+        ->assertDontSee('<input type="text" id="new-task-issue-enc"', false)
+        ->assertDontSee('<input type="text" id="new-task-issue-fix"', false);
 });
 
 it('verifies Reports page loads with weekly and daily reports, scope highlights and developer filters', function () {
@@ -121,7 +125,9 @@ it('verifies Reports page loads with weekly and daily reports, scope highlights 
         ->assertSee('id="rep-handler-filter"', false)
         ->assertSee('id="rep-search-filter"', false)
         ->assertSee('id="reports-kpi-grid"', false)
-        ->assertSee('id="reports-tbody"', false);
+        ->assertSee('id="reports-tbody"', false)
+        ->assertSee('Structured Verification and Test Cases')
+        ->assertDontSee('Structured Verification &amp; Test Cases', false);
 });
 
 it('verifies Team Management page loads with all 11 team members', function () {

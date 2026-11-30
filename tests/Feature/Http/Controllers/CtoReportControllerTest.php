@@ -207,6 +207,55 @@ it('lets a leader change another member report', function () {
     expect(CtoReport::find($report->id))->toBeNull();
 });
 
+it('lets leaders and non-leaders change structured test case percentages', function () {
+    $sections = fn (int $done, int $issue): array => [
+        [
+            'title' => '1. Tested and Fixed on Team Lead Role',
+            'items' => [[
+                'code' => 'TL 04',
+                'title' => 'Watch the team on the Team Sales Dashboard',
+                'done_percent' => $done,
+                'issue_percent' => $issue,
+                'sub_items' => [],
+            ]],
+        ],
+    ];
+
+    $member = User::factory()->create(['name' => 'Own Reporter']);
+    $leader = User::factory()->leader()->create(['name' => 'Team Leader']);
+    $other = User::factory()->create(['name' => 'Other Reporter']);
+
+    $ownReport = CtoReport::factory()->authoredBy($member)->create([
+        'summary' => 'Own summary',
+        'content_json' => ['sections' => $sections(100, 0)],
+    ]);
+    $teamReport = CtoReport::factory()->authoredBy($other)->create([
+        'summary' => 'Team summary',
+        'content_json' => ['sections' => $sections(100, 0)],
+    ]);
+
+    $this->actingAs($member)
+        ->patchJson(route('admin.api.reports.update', $ownReport), [
+            'summary' => 'Own summary',
+            'content_json' => ['sections' => $sections(0, 15)],
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.content_json.sections.0.items.0.done_percent', 0)
+        ->assertJsonPath('data.content_json.sections.0.items.0.issue_percent', 15);
+
+    $this->actingAs($leader)
+        ->patchJson(route('admin.api.reports.update', $teamReport), [
+            'summary' => 'Team summary',
+            'content_json' => ['sections' => $sections(85, 5)],
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.content_json.sections.0.items.0.done_percent', 85)
+        ->assertJsonPath('data.content_json.sections.0.items.0.issue_percent', 5);
+
+    expect($ownReport->fresh()->content_json['sections'][0]['items'][0]['done_percent'])->toBe(0)
+        ->and($teamReport->fresh()->content_json['sections'][0]['items'][0]['issue_percent'])->toBe(5);
+});
+
 it('marks only the acting member report as editable', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);

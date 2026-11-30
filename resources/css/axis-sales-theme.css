@@ -674,8 +674,8 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     border-bottom: 1px solid var(--sales-divider);
 }
 .axis-sidebar__logo {
-    width: 36px;
-    height: 36px;
+    width: 52px;
+    height: 52px;
     flex-shrink: 0;
     display: grid;
     place-items: center;

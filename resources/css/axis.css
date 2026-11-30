@@ -639,6 +639,23 @@ tr:hover .axis-ghost-date::-webkit-calendar-picker-indicator,
     opacity: 0.6;
 }
 
+/* Task priority: one accent drives the text, the dot and the native select in both themes. */
+.axis-priority {
+    --axis-priority-color: #FDA4AF;
+    color: var(--axis-priority-color);
+}
+.axis-priority--medium { --axis-priority-color: #FCD34D; }
+.axis-priority--low { --axis-priority-color: #7DD3FC; }
+select.axis-priority-select { color-scheme: dark; }
+select.axis-priority-select option {
+    background-color: var(--sales-bg2);
+    color: var(--sales-text);
+}
+select.axis-priority-select option:checked {
+    background-color: var(--sales-primary-strong);
+    color: #FFFFFF;
+}
+
 /* ===================================================================== */
 /* AXIS UNIVERSAL DRAWER (resources/views/components/axis/drawer*.blade) */
 /* ===================================================================== */

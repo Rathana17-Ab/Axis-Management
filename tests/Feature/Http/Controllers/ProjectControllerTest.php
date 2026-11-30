@@ -6,7 +6,7 @@ use App\Models\Project;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->leader()->create());
 });
 
 it('creates a top-level project', function () {
@@ -22,6 +22,16 @@ it('creates a top-level project', function () {
         ->assertJsonPath('data.moduleCount', 0);
 
     expect(Project::firstWhere('name', 'EOT Axis'))->not->toBeNull();
+});
+
+it('does not let a non-leader add a project', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->postJson(route('admin.api.projects.store'), ['name' => 'Not allowed'])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can add projects.');
+
+    expect(Project::where('name', 'Not allowed')->exists())->toBeFalse();
 });
 
 it('returns 422 for a duplicate project name', function () {

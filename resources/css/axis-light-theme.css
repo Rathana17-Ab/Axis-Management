@@ -137,6 +137,11 @@ html:not(.dark) select.axis-status-select option:checked,
 html:not(.dark) select.axis-assignee-select option:checked,
 html:not(.dark) select.axis-input option:checked,
 html:not(.dark) select.ent-input option:checked { background-color: var(--sales-primary); color: #FFFFFF; }
+html:not(.dark) .axis-priority--high { --axis-priority-color: #B42318; }
+html:not(.dark) .axis-priority--medium { --axis-priority-color: #915C00; }
+html:not(.dark) .axis-priority--low { --axis-priority-color: #1E5CB8; }
+html:not(.dark) select.axis-priority-select { color-scheme: light; }
+html:not(.dark) select.axis-priority-select option { background-color: #FFFFFF; color: var(--light-text); }
 html:not(.dark) .axis-status-select[class*="bg-sky-500/15"] {
     background-color: #E8F2FF;
     color: #155EAB;

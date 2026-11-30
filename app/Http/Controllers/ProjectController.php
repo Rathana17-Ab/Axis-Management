@@ -19,6 +19,7 @@ class ProjectController extends Controller
      */
     public function store(StoreProjectRequest $request): JsonResponse
     {
+        $this->authorizeTeamLeader('Only team leaders can add projects.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $project = Project::create($request->validated());

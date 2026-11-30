@@ -63,10 +63,10 @@
 
     <x-axis.drawer.section title="Ran into an issue?" description="Optional. Log it now and it'll show up in the task's notes.">
         <x-axis.drawer.field label="What went wrong" for="new-task-issue-enc" name="initial_issue.encountered" span="full">
-            <input type="text" id="new-task-issue-enc" placeholder="e.g. Safari submits the form twice" class="axis-input">
+            <textarea id="new-task-issue-enc" rows="3" placeholder="e.g. Safari submits the form twice" class="axis-input" maxlength="10000"></textarea>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="How you fixed it" for="new-task-issue-fix" name="initial_issue.resolution" span="full">
-            <input type="text" id="new-task-issue-fix" placeholder="Leave blank if you're still on it" class="axis-input">
+            <textarea id="new-task-issue-fix" rows="3" placeholder="Leave blank if you're still on it" class="axis-input" maxlength="10000"></textarea>
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 </x-axis.drawer>

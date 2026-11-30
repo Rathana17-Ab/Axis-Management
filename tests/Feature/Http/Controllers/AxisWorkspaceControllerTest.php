@@ -55,25 +55,73 @@ it('hides team management controls from a non-leader', function () {
         ->assertDontSee('<th class="py-3 px-3 text-center">Actions</th>', false);
 });
 
-it('exposes module deletion to a leader', function () {
+it('exposes module management to a leader', function () {
     $this->actingAs(User::factory()->leader()->create());
 
     $this->get(route('admin.modules.index'))
         ->assertOk()
-        ->assertViewHas('canDeleteModules', true)
+        ->assertViewHas('canManageModules', true)
         ->assertViewHas('bootstrap', function (array $bootstrap): bool {
-            return $bootstrap['canDeleteModules'] === true
+            return $bootstrap['canManageModules'] === true
                 && str_contains($bootstrap['routes']['modules.destroy'] ?? '', 'modules/');
-        });
+        })
+        ->assertSee("openModal('modal-add-project')", false)
+        ->assertSee('openProjectEdit(viewingProjectId)', false);
 });
 
-it('does not expose module deletion to a non-leader', function () {
+it('does not expose module management to a non-leader', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.modules.index'))
         ->assertOk()
-        ->assertViewHas('canDeleteModules', false)
-        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canDeleteModules'] === false);
+        ->assertViewHas('canManageModules', false)
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageModules'] === false)
+        ->assertDontSee("openModal('modal-add-project')", false)
+        ->assertDontSee('openProjectEdit(viewingProjectId)', false);
+});
+
+it('exposes project creation to a leader', function () {
+    $this->actingAs(User::factory()->leader()->create());
+
+    $this->get(route('admin.projects.index'))
+        ->assertOk()
+        ->assertViewHas('canManageProjects', true)
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageProjects'] === true)
+        ->assertSee("openModal('drawer-project-create')", false);
+});
+
+it('does not expose project creation to a non-leader', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('admin.projects.index'))
+        ->assertOk()
+        ->assertViewHas('canManageProjects', false)
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageProjects'] === false)
+        ->assertDontSee("openModal('drawer-project-create')", false);
+});
+
+it('shows the module detail add-task button to a leader', function () {
+    $this->actingAs(User::factory()->leader()->create());
+    $module = Module::factory()->create();
+
+    $this->get(route('admin.modules.details', $module))
+        ->assertOk()
+        ->assertViewHas('canManageTasks', true)
+        ->assertViewHas('canManageModules', true)
+        ->assertSee('openAddTaskFor(activeProjectId)', false)
+        ->assertSee('openProjectEdit(activeProjectId)', false);
+});
+
+it('hides module edit controls from a non-leader on the details page', function () {
+    $this->actingAs(User::factory()->create());
+    $module = Module::factory()->create();
+
+    $this->get(route('admin.modules.details', $module))
+        ->assertOk()
+        ->assertViewHas('canManageTasks', false)
+        ->assertViewHas('canManageModules', false)
+        ->assertDontSee('openAddTaskFor(activeProjectId)', false)
+        ->assertDontSee('openProjectEdit(activeProjectId)', false);
 });
 
 it('marks only the acting member report as editable in the report list', function () {
@@ -316,7 +364,9 @@ it('offers module reordering to a signed-in Sales Person', function () {
     $this->actingAs($sales)
         ->get(route('admin.modules.index'))
         ->assertOk()
-        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canReorderModules'] === true);
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canReorderModules'] === true
+            && $bootstrap['canManageModules'] === false
+            && $bootstrap['canManageProjects'] === false);
 });
 
 it('renders the top header bar with page title, live save status and reload', function () {

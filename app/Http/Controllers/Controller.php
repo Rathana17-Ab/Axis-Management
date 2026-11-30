@@ -40,11 +40,10 @@ abstract class Controller
     }
 
     /**
-     * Whether the member may change the custom module order.
+     * Whether the member may arrange the module list in their own browser.
      *
-     * Reordering is a view-level arrangement, so anyone who can see modules may
-     * arrange the list they see. In the legacy open console the first login-enabled
-     * member acts as the operator, so an unauthenticated request inherits that ability.
+     * This only controls the drag handle and local order. Persisting the shared
+     * order is a leader-only action enforced by ModuleController::reorder().
      */
     public static function canReorderModules(?User $user = null): bool
     {
