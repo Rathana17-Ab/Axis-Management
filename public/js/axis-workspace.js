@@ -100,13 +100,13 @@ function jsArg(value) {
     return escapeHtml(JSON.stringify(String(value ?? '')));
 }
 
-/** Presence is a quiet caption beneath the employee status word. */
+/** Presence is a quiet caption beneath the employee name. */
 function presenceMarkup(member) {
     const state = ['online', 'away', 'offline'].includes(member?.presence?.state) ? member.presence.state : 'offline';
-    const label = state === 'away' ? 'recently' : state;
+    const label = member?.presence?.label || (state === 'away' ? 'Last seen recently' : state);
     const lastSeen = member?.presence?.lastSeenAt;
     const title = lastSeen ? ` title="Last seen ${escapeHtml(lastSeen)}"` : '';
-    return `<span class="axis-presence axis-presence--${state}" data-presence-user="${member.id}"${title}><span class="axis-presence__dot" aria-hidden="true"></span><span>${label}</span></span>`;
+    return `<span class="axis-presence axis-presence--${state}" data-presence-user="${member.id}"${title}><span class="axis-presence__dot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></span>`;
 }
 
 /** Refresh only the presence captions, leaving the rendered table untouched. */
@@ -122,7 +122,7 @@ async function refreshPresence() {
             const state = presence?.state;
             if (!['online', 'away', 'offline'].includes(state)) return;
             element.className = `axis-presence axis-presence--${state}`;
-            element.lastElementChild.textContent = state === 'away' ? 'recently' : state;
+            element.lastElementChild.textContent = presence?.label || (state === 'away' ? 'Last seen recently' : state);
             if (presence.lastSeenAt) {
                 element.title = `Last seen ${presence.lastSeenAt}`;
             }
@@ -4883,7 +4883,7 @@ function renderTaskRow(t) {
                     ${t.endDate ? `<span class="block text-xs ${due.cls} whitespace-nowrap">${escapeHtml(due.text)}</span>` : ''}
                 </button>
             </td>
-            <td class="py-3 px-3">${notesHtml}</td>
+            <td class="py-3 pl-3 pr-8">${notesHtml}</td>
             <td class="py-3 pl-3 pr-5 axis-sticky-right">
                 <div class="flex items-center justify-end">
                     ${taskActionsHtml(t)}
@@ -6677,6 +6677,7 @@ window.renderTeamTable = function() {
                     ${currentUser?.id === m.id ? '<span class="ml-1.5 text-xs font-normal text-sky-300">(You)</span>' : ''}
                 </div>
                 ${m.title ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(m.title)}</div>` : ''}
+                <div class="mt-1">${presenceMarkup(m)}</div>
             </td>
             <td class="py-3.5 px-3 text-slate-300">${m.departmentName || m.department ? escapeHtml(m.departmentName || m.department) : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3.5 px-3">
@@ -6693,7 +6694,7 @@ window.renderTeamTable = function() {
                 </div>` : ''}
             </td>
             <td class="py-3.5 px-3 text-center">
-                <div class="flex flex-col items-center gap-1">
+                <div class="flex justify-center">
                     ${canManageTeam ? `
                     <button type="button" onclick="toggleEmployeeStatus(${m.id})" title="${m.status === 'inactive' ? 'Mark as active' : 'Mark as inactive'}"
                         class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
@@ -6702,7 +6703,6 @@ window.renderTeamTable = function() {
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m.status === 'inactive' ? 'bg-white/5 text-slate-400 border-white/10' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'}">
                         ${m.status === 'inactive' ? 'Inactive' : 'Active'}
                     </span>`}
-                    ${presenceMarkup(m)}
                 </div>
             </td>
             ${canManageTeam ? `

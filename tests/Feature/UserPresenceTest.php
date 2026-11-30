@@ -13,9 +13,9 @@ test('maps session activity to online recently and offline states', function () 
     expect($presence->makeState($now->subMinutes(2)->timestamp, $now))
         ->toMatchArray(['state' => 'online', 'label' => 'online'])
         ->and($presence->makeState($now->subMinutes(2)->timestamp, $now, true))
-        ->toMatchArray(['state' => 'away', 'label' => 'recently'])
+        ->toMatchArray(['state' => 'away', 'label' => 'Last seen recently'])
         ->and($presence->makeState($now->subMinutes(12)->timestamp, $now))
-        ->toMatchArray(['state' => 'away', 'label' => 'recently'])
+        ->toMatchArray(['state' => 'away', 'label' => 'Last seen recently'])
         ->and($presence->makeState($now->subMinutes(45)->timestamp, $now))
         ->toMatchArray(['state' => 'offline', 'label' => 'offline'])
         ->and($presence->makeState(null, $now))
@@ -55,9 +55,9 @@ test('returns the current presence of every team member', function () {
         ->assertJsonPath("presence.{$user->id}.state", 'online')
         ->assertJsonPath("presence.{$user->id}.label", 'online')
         ->assertJsonPath("presence.{$recentUser->id}.state", 'away')
-        ->assertJsonPath("presence.{$recentUser->id}.label", 'recently')
+        ->assertJsonPath("presence.{$recentUser->id}.label", 'Last seen recently')
         ->assertJsonPath("presence.{$signedOutUser->id}.state", 'away')
-        ->assertJsonPath("presence.{$signedOutUser->id}.label", 'recently')
+        ->assertJsonPath("presence.{$signedOutUser->id}.label", 'Last seen recently')
         ->assertJsonPath("presence.{$idleUser->id}.state", 'offline')
         ->assertJsonPath("presence.{$idleUser->id}.label", 'offline');
 });
@@ -70,7 +70,7 @@ test('uses the sign out activity when no live session remains', function () {
     $presence->recordSignOut($user, $lastActivity);
 
     expect($presence->forUser($user))
-        ->toMatchArray(['state' => 'away', 'label' => 'recently']);
+        ->toMatchArray(['state' => 'away', 'label' => 'Last seen recently']);
 });
 
 test('hydrates team members with their presence state', function () {

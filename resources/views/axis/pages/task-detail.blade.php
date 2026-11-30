@@ -182,7 +182,7 @@
                                                 <i class="fa-solid fa-sort" aria-hidden="true"></i>
                                             </button>
                                         </th>
-                                        <th class="py-3 px-3">Notes</th>
+                                        <th class="py-3 pl-3 pr-8">Notes</th>
                                         @if ($canManageTasks)
                                             <th id="td-actions-header" class="py-3 pl-3 pr-5 axis-sticky-right text-right">Actions</th>
                                         @endif

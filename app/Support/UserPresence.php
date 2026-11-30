@@ -113,7 +113,7 @@ class UserPresence
 
         return [
             'state' => PresenceState::Away->value,
-            'label' => 'recently',
+            'label' => 'Last seen recently',
             'lastSeenAt' => $lastSeenAt->toIso8601String(),
         ];
     }

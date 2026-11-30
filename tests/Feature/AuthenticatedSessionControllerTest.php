@@ -149,5 +149,5 @@ test('keeps a signed out member recently active after the session is removed', f
     $this->assertGuest();
 
     expect(app(UserPresence::class)->forUser($user))
-        ->toMatchArray(['state' => 'away', 'label' => 'recently']);
+        ->toMatchArray(['state' => 'away', 'label' => 'Last seen recently']);
 });
