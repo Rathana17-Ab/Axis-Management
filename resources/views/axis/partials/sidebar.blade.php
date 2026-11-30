@@ -46,7 +46,13 @@
                 <div class="relative">
                     <button type="button" id="sidebar-profile-btn" onclick="toggleSidebarProfileMenu()" class="axis-sidebar__profile" aria-label="View profile — signed in as {{ $currentUser?->name }}" aria-haspopup="menu" aria-expanded="false" aria-controls="sidebar-profile-menu">
                         <span class="relative shrink-0">
-                            <span id="sb-avatar" class="axis-sidebar__avatar">{{ $currentUser?->initials }}</span>
+                            @if ($currentUser?->avatarUrl)
+                                <img id="sb-avatar" src="{{ $currentUser->avatarUrl }}"
+                                     alt="{{ $currentUser->name }}'s profile photo"
+                                     class="axis-sidebar__avatar object-cover">
+                            @else
+                                <span id="sb-avatar" class="axis-sidebar__avatar">{{ $currentUser?->initials }}</span>
+                            @endif
                             <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#0B2248]" aria-hidden="true"></span>
                         </span>
                         <span class="axis-sidebar__text min-w-0 flex-1 text-left">

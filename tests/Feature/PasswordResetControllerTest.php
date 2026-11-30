@@ -201,8 +201,13 @@ test('renders the verification form after a code request', function () {
         ->assertSee('action="'.route('password.resend').'"', false)
         ->assertSee('Resend code')
         ->assertSee('Codes expire after 15 minutes. Wait 60 seconds between requests.')
+        ->assertSee('Back to sign in')
+        ->assertSee('href="'.route('login').'"', false)
         ->assertSee('name="email"', false)
         ->assertSee('name="code"', false)
+        ->assertSee('data-password-toggle="password-reset-password"', false)
+        ->assertSee('data-password-toggle="password-reset-confirmation"', false)
+        ->assertSee('aria-label="Show new password"', false)
         ->assertDontSee('name="token"', false)
         ->assertSee($user->email);
 });

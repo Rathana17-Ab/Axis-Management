@@ -206,6 +206,7 @@ it('shows task management controls to a leader', function () {
         ->assertViewHas('canManageTasks', true)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageTasks'] === true)
         ->assertSee('id="td-actions-header"', false)
+        ->assertSee('<th class="py-3 pl-3 pr-8">Notes</th>', false)
         ->assertSee("openModal('modal-create-task')", false);
 });
 
@@ -218,6 +219,7 @@ it('hides task management controls from a non-leader', function () {
         ->assertViewHas('canManageTasks', false)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageTasks'] === false)
         ->assertDontSee('id="td-actions-header"', false)
+        ->assertSee('<th class="py-3 pl-3 pr-5">Notes</th>', false)
         ->assertDontSee("openModal('modal-create-task')", false)
         ->assertSee('Review task progress, timing and notes.', false)
         ->assertDontSee('Click any field to change it.', false);
@@ -421,12 +423,20 @@ it('shows profile details, photo upload, password change, and a separate sign-ou
         ->assertViewHas('initialPage', 'profile')
         ->assertSee('<div id="page-profile" class="app-page active-page space-y-5">', false)
         ->assertSee('Profile photo')
+        ->assertSee('id="profile-photo"', false)
+        ->assertSee('accept="image/jpeg,image/png,image/webp"', false)
+        ->assertSee('>Choose file</label>', false)
+        ->assertSee('id="profile-photo-name"', false)
+        ->assertSee('No file chosen')
         ->assertSee('storage/avatars/profile.png')
         ->assertSee('Login username')
         ->assertSee('smith.profile@eocambo.dev')
         ->assertSee('Deployment Lead')
         ->assertSee('Handles releases')
         ->assertSee('id="profile-photo-upload"', false)
+        ->assertSee("onclick=\"openModal('modal-profile-photo')\"", false)
+        ->assertSee('id="modal-profile-photo"', false)
+        ->assertSee('aria-label="Close photo preview"', false)
         ->assertSee('Remove photo')
         ->assertSee('Change password')
         ->assertSee('name="current_password"', false)
@@ -437,6 +447,33 @@ it('shows profile details, photo upload, password change, and a separate sign-ou
         ->assertSee('action="'.route('logout').'"', false)
         ->assertSee('aria-label="Sign out"', false)
         ->assertDontSee('value="password"', false);
+});
+
+it('shows the uploaded photo in the header and sidebar account menus', function () {
+    $member = User::factory()->create(['avatar_path' => 'avatars/account-menu.png']);
+    $avatarUrl = $member->avatarUrl;
+
+    $this->actingAs($member)
+        ->get(route('admin.profile'))
+        ->assertOk()
+        ->assertSee('<img id="top-avatar" src="'.$avatarUrl.'"', false)
+        ->assertSee('<img id="sb-avatar" src="'.$avatarUrl.'"', false)
+        ->assertDontSee('<span id="top-avatar"', false)
+        ->assertDontSee('<span id="sb-avatar"', false);
+});
+
+it('keeps initials in the account menus when no photo is uploaded', function () {
+    $member = User::factory()->create(['avatar_path' => null]);
+
+    $this->actingAs($member)
+        ->get(route('admin.profile'))
+        ->assertOk()
+        ->assertSee('<span id="top-avatar"', false)
+        ->assertSee('<span id="sb-avatar"', false)
+        ->assertDontSee('<img id="top-avatar"', false)
+        ->assertDontSee('<img id="sb-avatar"', false)
+        ->assertDontSee('id="modal-profile-photo"', false)
+        ->assertDontSee("openModal('modal-profile-photo')", false);
 });
 
 it('renders a theme toggle and applies the saved theme before first paint', function () {

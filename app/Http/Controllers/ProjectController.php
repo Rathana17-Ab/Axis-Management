@@ -35,6 +35,7 @@ class ProjectController extends Controller
      */
     public function destroy(Project $project): JsonResponse
     {
+        $this->authorizeTeamLeader('Only team leaders can delete projects.');
         $this->authorizeWorkspaceRecord('update-record', $project);
 
         if ($project->modules()->exists()) {
@@ -49,10 +50,11 @@ class ProjectController extends Controller
     }
 
     /**
-     * Rename a project or change its dates.
+     * Edit a project's details, dates or status.
      */
     public function update(UpdateProjectRequest $request, Project $project): ProjectResource
     {
+        $this->authorizeTeamLeader('Only team leaders can edit projects.');
         $this->authorizeWorkspaceRecord('update-record', $project);
 
         $project->update($request->validated());

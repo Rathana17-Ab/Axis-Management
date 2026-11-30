@@ -17,9 +17,13 @@
                         <div class="flex flex-col gap-6 px-5 py-5 md:flex-row md:items-start">
                             <div class="w-full md:w-28 shrink-0">
                                 @if ($currentUser?->avatarUrl)
-                                    <img src="{{ $currentUser->avatarUrl }}"
-                                         alt="{{ $currentUser->name }}'s profile photo"
-                                         class="aspect-square w-28 rounded-2xl border border-sky-400/20 bg-sky-500/10 object-cover md:w-full">
+                                    <button type="button" onclick="openModal('modal-profile-photo')"
+                                            style="border:0;background:none;padding:0;cursor:zoom-in"
+                                            aria-label="View {{ $currentUser->name }}'s profile photo">
+                                        <img src="{{ $currentUser->avatarUrl }}"
+                                             alt="{{ $currentUser->name }}'s profile photo"
+                                             class="aspect-square w-28 rounded-2xl border border-sky-400/20 bg-sky-500/10 object-cover md:w-full">
+                                    </button>
                                 @else
                                     <span class="axis-sidebar__avatar !h-28 !w-28 !rounded-2xl !text-2xl" aria-hidden="true">
                                         {{ $currentUser?->initials }}
@@ -30,7 +34,9 @@
                                     @csrf
                                     <label for="profile-photo" class="axis-field__label">Profile photo</label>
                                     <input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
-                                           class="axis-input !h-auto px-3 py-2 text-xs">
+                                           class="hidden" onchange="updateProfilePhotoLabel(this)">
+                                    <label for="profile-photo" class="btn-glass flex h-9 w-full cursor-pointer select-none items-center justify-center text-xs font-semibold">Choose file</label>
+                                    <p id="profile-photo-name" class="axis-field__hint break-all" title="No file chosen">No file chosen</p>
                                     <p class="axis-field__hint">JPG, PNG or WebP. Max 2 MB.</p>
                                     @error('photo')
                                         <p class="axis-field__error">{{ $message }}</p>
@@ -147,4 +153,23 @@
                             </form>
                         </div>
                     </section>
+
+                    @if ($currentUser?->avatarUrl)
+                        <div id="modal-profile-photo" class="axis-modal-overlay fixed inset-0 z-[245] hidden items-center justify-center p-4"
+                             role="dialog" aria-modal="true" aria-label="Profile photo preview"
+                             onclick="if (event.target === this) closeModal('modal-profile-photo')"
+                             onkeydown="if (event.key === 'Escape') closeModal('modal-profile-photo')">
+                            <div class="axis-modal relative" onclick="event.stopPropagation()">
+                                <button type="button" onclick="closeModal('modal-profile-photo')"
+                                        style="position:absolute;right:12px;top:12px;z-index:1"
+                                        class="axis-topbar-icon-btn" aria-label="Close photo preview" data-autofocus>
+                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                </button>
+                                <img src="{{ $currentUser->avatarUrl }}"
+                                     alt="{{ $currentUser->name }}'s profile photo"
+                                     style="display:block;max-width:min(80vw,560px);max-height:70dvh;width:auto;height:auto;margin:auto"
+                                     class="rounded-xl border border-sky-400/20 bg-sky-500/10 object-contain">
+                            </div>
+                        </div>
+                    @endif
                 </div>

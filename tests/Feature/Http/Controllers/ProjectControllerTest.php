@@ -34,6 +34,39 @@ it('does not let a non-leader add a project', function () {
     expect(Project::where('name', 'Not allowed')->exists())->toBeFalse();
 });
 
+it('does not let a non-leader change a project status', function () {
+    $this->actingAs(User::factory()->create());
+    $project = Project::factory()->create(['status' => WorkStatus::Processing]);
+
+    $this->patchJson(route('admin.api.projects.update', $project), ['status' => 'Finished'])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can edit projects.');
+
+    expect($project->fresh()->status)->toBe(WorkStatus::Processing);
+});
+
+it('does not let a non-leader edit project details', function () {
+    $this->actingAs(User::factory()->create());
+    $project = Project::factory()->create(['name' => 'EOT Axis']);
+
+    $this->patchJson(route('admin.api.projects.update', $project), ['name' => 'Renamed by developer'])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can edit projects.');
+
+    expect($project->fresh()->name)->toBe('EOT Axis');
+});
+
+it('does not let a non-leader delete a project', function () {
+    $this->actingAs(User::factory()->create());
+    $project = Project::factory()->create();
+
+    $this->deleteJson(route('admin.api.projects.destroy', $project))
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Only team leaders can delete projects.');
+
+    $this->assertModelExists($project);
+});
+
 it('returns 422 for a duplicate project name', function () {
     Project::factory()->create(['name' => 'EOT Axis']);
 

@@ -1603,6 +1603,17 @@ function moduleStatusControlHtml(p, moduleName, onchange) {
     return `<span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${style}" title="Status of ${moduleName}" aria-label="Status of ${moduleName}">${escapeHtml(status)}</span>`;
 }
 
+/** Leaders edit top-level project status inline; everyone else sees a read-only badge. */
+function projectStatusControlHtml(onchange, status, label) {
+    if (canManageProjects) {
+        return statusSelectHtml(onchange, status, label);
+    }
+
+    const safeStatus = status || 'Processing';
+    const style = PROJECT_STATUS_STYLES[safeStatus] || PROJECT_STATUS_STYLES['Processing'];
+    return `<span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${style}" title="Status of ${label}" aria-label="Status of ${label}">${escapeHtml(safeStatus)}</span>`;
+}
+
 function progressBarHtml(pct, title = `${pct}% complete`) {
     const barColor = pct >= 90 ? 'bg-emerald-400' : pct >= 60 ? 'bg-sky-400' : pct >= 40 ? 'bg-violet-400' : 'bg-amber-400';
     return `<div class="flex items-center gap-2" title="${escapeHtml(title)}">
@@ -1900,7 +1911,6 @@ window.renderAxisProjectsTable = function() {
         const pct = Math.round(st.progress);
         const barColor = pct >= 90 ? 'bg-emerald-400' : pct >= 60 ? 'bg-sky-400' : pct >= 40 ? 'bg-violet-400' : 'bg-amber-400';
         const due = deadlineInfo(ap);
-        const statusCls = PROJECT_STATUS_STYLES[ap.status] || PROJECT_STATUS_STYLES['Processing'];
         const moduleNames = st.mods.map(m => m.name);
         const shownPeople = st.people.slice(0, 4);
         const name = escapeHtml(ap.name);
@@ -1927,10 +1937,7 @@ window.renderAxisProjectsTable = function() {
             </td>
             <td class="py-3 px-3" onclick="event.stopPropagation()">
                 <div class="flex items-center gap-1.5">
-                    <select onchange="updateAxisProjectStatus(${ap.id}, this.value)" aria-label="Status of ${name}"
-                        class="axis-status-select ${statusCls} border text-xs font-medium pl-2.5 pr-6 py-1 rounded-full cursor-pointer focus:outline-none">
-                        ${workStatusOptions(ap.status)}
-                    </select>
+                    ${projectStatusControlHtml(`updateAxisProjectStatus(${ap.id}, this.value)`, ap.status, name)}
                     ${statusMismatchHtml(statusMismatchText(ap.status, pct, st.mods.length, 'module'))}
                 </div>
             </td>
@@ -1968,12 +1975,7 @@ window.renderAxisProjectsTable = function() {
                     </button>
                     <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
                         ${projectAddModuleButtonHtml(ap)}
-                        <button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}">
-                            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="${st.mods.length ? 'Remove its modules before deleting' : 'Delete project'}" aria-label="Delete ${name}">
-                            <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                        </button>
+                        ${axisProjectManageButtonsHtml(ap, st.mods.length)}
                     </div>
                 </div>
             </td>
@@ -1992,8 +1994,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
             </button>
             <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
                 ${projectAddModuleButtonHtml(ap)}
-                <button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
-                <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="Delete project" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>
+                ${axisProjectManageButtonsHtml(ap, st.mods.length)}
             </div>
         </div>`;
     return `
@@ -2003,7 +2004,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
                 <h3 class="text-sm font-semibold text-white truncate" title="${name}">${name}</h3>
                 <p class="text-xs text-slate-400 mt-0.5 ${compact ? 'truncate' : 'line-clamp-2'}">${escapeHtml(ap.description || 'No description')}</p>
             </div>
-            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${statusSelectHtml(`updateAxisProjectStatus(${ap.id}, this.value)`, ap.status, name)}${statusMismatchHtml(statusMismatchText(ap.status, Math.round(st.progress), st.mods.length, 'module'))}</div>`}
+            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${projectStatusControlHtml(`updateAxisProjectStatus(${ap.id}, this.value)`, ap.status, name)}${statusMismatchHtml(statusMismatchText(ap.status, Math.round(st.progress), st.mods.length, 'module'))}</div>`}
         </div>
         <div class="mt-3">${progressBarHtml(Math.round(st.progress), projectProgressExplain(ap))}</div>
         <dl class="grid grid-cols-3 gap-x-4 gap-y-2 mt-3 text-xs">
@@ -2018,7 +2019,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
                 <div class="${due.cls}">${escapeHtml(due.text)}</div>
             </div>
         </div>
-        ${compact ? `<div class="mt-3" onclick="event.stopPropagation()">${statusSelectHtml(`updateAxisProjectStatus(${ap.id}, this.value)`, ap.status, name)}</div>` : actions}
+        ${compact ? `<div class="mt-3" onclick="event.stopPropagation()">${projectStatusControlHtml(`updateAxisProjectStatus(${ap.id}, this.value)`, ap.status, name)}</div>` : actions}
     </article>`;
 }
 
@@ -2051,6 +2052,7 @@ window.exportAxisProjectsCSV = function() {
 let editingAxisProjectId = null;
 
 window.openAxisProjectEdit = function(id) {
+    if (!canManageProjects) return;
     const ap = axisProjects.find(x => x.id === id);
     if (!ap) return;
     editingAxisProjectId = id;
@@ -2063,6 +2065,7 @@ window.openAxisProjectEdit = function(id) {
 };
 
 window.handleUpdateAxisProject = function(e) {
+    if (!canManageProjects) return;
     e.preventDefault();
     const ap = axisProjects.find(x => x.id === editingAxisProjectId);
     if (!ap) return;
@@ -2084,6 +2087,7 @@ window.handleUpdateAxisProject = function(e) {
 };
 
 window.deleteAxisProject = async function(id) {
+    if (!canManageProjects) return;
     const ap = axisProjects.find(x => x.id === id);
     if (!ap) return;
     const moduleCount = modulesOfProject(id).length;
@@ -2862,6 +2866,17 @@ function projectAddModuleButtonHtml(ap) {
     return `<button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a module" aria-label="Add a module to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>`;
 }
 
+function axisProjectManageButtonsHtml(ap, moduleCount = 0) {
+    if (!canManageProjects) return '';
+    const name = escapeHtml(ap.name);
+    return `<button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}">
+                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+            </button>
+            <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="${moduleCount ? 'Remove its modules before deleting' : 'Delete project'}" aria-label="Delete ${name}">
+                <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+            </button>`;
+}
+
 function moduleManageButtonsHtml(p) {
     const name = escapeHtml(p.name);
     const detailsButton = `<button type="button" onclick="openProjectDetails(${p.id})" class="axis-row-btn" title="Module details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>`;
@@ -3142,6 +3157,10 @@ window.handleCreateAxisProject = function(e) {
 
 /** Change a top-level project's status (Not yet started / Processing / Finished). */
 window.updateAxisProjectStatus = function(id, status) {
+    if (!canManageProjects) {
+        renderAxisProjectsPage();
+        return;
+    }
     const project = axisProjects.find(ap => ap.id === id);
     if (!project) return;
     const previous = project.status;
@@ -3407,6 +3426,19 @@ window.toggleProfileMenu = function(force) {
 
 window.toggleSidebarProfileMenu = function(force) {
     setAxisAccountMenu('sidebar-profile-btn', 'sidebar-profile-menu', force);
+};
+
+/** Show the full selected file name; the browser's native file text is clipped in the narrow profile column. */
+window.updateProfilePhotoLabel = function(input) {
+    const label = document.getElementById('profile-photo-name');
+
+    if (label === null) {
+        return;
+    }
+
+    const fileName = input.files && input.files.length > 0 ? input.files[0].name : 'No file chosen';
+    label.textContent = fileName;
+    label.title = fileName;
 };
 
 document.addEventListener('click', e => {
@@ -4883,12 +4915,13 @@ function renderTaskRow(t) {
                     ${t.endDate ? `<span class="block text-xs ${due.cls} whitespace-nowrap">${escapeHtml(due.text)}</span>` : ''}
                 </button>
             </td>
-            <td class="py-3 pl-3 pr-8">${notesHtml}</td>
+            <td class="py-3 pl-3 ${canManageTasks ? 'pr-8' : 'pr-5'}">${notesHtml}</td>
+            ${canManageTasks ? `
             <td class="py-3 pl-3 pr-5 axis-sticky-right">
                 <div class="flex items-center justify-end">
                     ${taskActionsHtml(t)}
                 </div>
-            </td>
+            </td>` : ''}
         </tr>
     `;
 }

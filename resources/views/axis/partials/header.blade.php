@@ -83,9 +83,15 @@
 
                         <div class="relative shrink-0">
                             <button type="button" id="header-profile-btn" onclick="toggleProfileMenu()" class="axis-topbar-pill axis-topbar-profile shrink-0" title="Account menu" aria-label="View profile" aria-haspopup="menu" aria-expanded="false" aria-controls="header-profile-menu">
-                                <span id="top-avatar" class="w-7 h-7 rounded-[10px] bg-gradient-to-br from-[#2F6FD6] to-[#2EC6E8] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                                    {{ $currentUser?->initials }}
-                                </span>
+                                @if ($currentUser?->avatarUrl)
+                                    <img id="top-avatar" src="{{ $currentUser->avatarUrl }}"
+                                         alt="{{ $currentUser->name }}'s profile photo"
+                                         class="h-7 w-7 shrink-0 rounded-[10px] border border-sky-400/25 bg-sky-500/10 object-cover">
+                                @else
+                                    <span id="top-avatar" class="w-7 h-7 rounded-[10px] bg-gradient-to-br from-[#2F6FD6] to-[#2EC6E8] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                        {{ $currentUser?->initials }}
+                                    </span>
+                                @endif
                                 <span id="top-username" class="tb-show-2xl font-medium whitespace-nowrap">{{ $currentUser?->name }}</span>
                                 <i class="fa-solid fa-chevron-down text-[10px] text-slate-300 shrink-0" aria-hidden="true"></i>
                             </button>
