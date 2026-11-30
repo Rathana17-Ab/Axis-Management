@@ -249,6 +249,17 @@ html:not(.dark) .axis-palette__item[aria-selected="true"] .axis-palette__meta { 
 
 html:not(.dark) [class~="bg-slate-950"] { background-color: var(--light-surface-soft); }
 
+/* Report detail chips keep a light surface so their dark labels stay readable. */
+html:not(.dark) .axis-report-subitem {
+    background-color: #FFFFFF;
+    border-color: var(--light-border);
+}
+html:not(.dark) .axis-report-percent {
+    color: #0B5F44;
+    background-color: #E3F5EC;
+    border-color: #A6D6C2;
+}
+
 html:not(.dark) .axis-kpi--cyan { --kpi-rgb: 30, 92, 184; }
 html:not(.dark) .axis-kpi--emerald { --kpi-rgb: 15, 122, 86; }
 html:not(.dark) .axis-kpi--violet { --kpi-rgb: 14, 116, 144; }

@@ -6368,14 +6368,14 @@ window.openReportDetail = function(id) {
                                         ${it.code ? `<span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30 whitespace-nowrap">${escapeHtml(it.code)}</span>` : ''}
                                         <div class="text-xs text-slate-200 font-medium leading-relaxed">${escapeHtml(it.title)}</div>
                                     </div>
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
+                                    <span class="axis-report-percent px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
                                         ${it.done_percent ?? 100}% | ${it.issue_percent ?? 0}%
                                     </span>
                                 </div>
                                 ${(it.sub_items || []).length > 0 ? `
                                     <div class="flex flex-wrap gap-1.5 pl-6 pt-1">
                                         ${(it.sub_items || []).map(sub => `
-                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-white/[0.08] text-[11px] text-slate-300">
+                                            <span class="axis-report-subitem inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-white/[0.08] text-[11px] text-slate-300">
                                                 <strong class="text-sky-300 font-mono">${escapeHtml(sub.code || '')}</strong>
                                                 <span>${escapeHtml(sub.title || '')}</span>
                                             </span>
