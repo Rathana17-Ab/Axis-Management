@@ -9,7 +9,7 @@
     <!-- ===================================================================== -->
     <div class="flex-1 flex h-full w-full overflow-hidden">
 
-        @include('axis.partials.sidebar')
+        @include('axis.partials.header-nav')
 
         <!-- RIGHT MAIN AREA -->
         <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
