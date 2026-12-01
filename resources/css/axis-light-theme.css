@@ -106,6 +106,20 @@ html:not(.dark) .axis-progress-track__thumb {
 }
 html:not(.dark) #header-theme-toggle > i { color: var(--light-primary-dark); }
 
+/* Main navigation bar: white surface, dark logo. */
+html:not(.dark) .axis-hnav { background: #FFFFFF; border-bottom-color: var(--light-border); }
+html:not(.dark) .axis-hnav__logo {
+    filter: brightness(0) saturate(100%) invert(10%) sepia(30%) saturate(1800%) hue-rotate(197deg) brightness(92%) contrast(95%);
+}
+html:not(.dark) .axis-hnav__brand,
+html:not(.dark) .axis-hnav__item:hover,
+html:not(.dark) .axis-hnav__item.nav-active { color: var(--light-text); }
+html:not(.dark) .axis-hnav__item { color: var(--light-muted); }
+html:not(.dark) .axis-hnav__divider,
+html:not(.dark) .axis-hnav__item:hover::after { background: var(--light-border); }
+html:not(.dark) .axis-hnav__item.nav-active svg { color: var(--sales-primary); }
+html:not(.dark) .axis-hnav__item.nav-active::after { background: var(--sales-primary); }
+
 /* Sidebar: dark logo and light navigation surfaces. */
 html:not(.dark) #eot-sidebar.axis-sidebar { background: #FFFFFF; }
 html:not(.dark) .axis-sidebar__logo img {
