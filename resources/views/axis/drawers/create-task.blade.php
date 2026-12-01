@@ -1,9 +1,9 @@
 <x-axis.drawer id="modal-create-task" mode="create" icon="fa-list-check" size="lg"
                breadcrumb="Tasks" title="New task"
-               description="Add a piece of work to a module and assign it to someone."
+               description="Add a piece of work to a product and assign it to someone."
                submit="handleCreateTask(event)" submit-label="Create task">
     <x-axis.drawer.section title="Task">
-        <x-axis.drawer.field label="Module" for="new-task-module" name="module" required span="full" hint="The task is added to this module's task list.">
+        <x-axis.drawer.field label="Product" for="new-task-module" name="module" required span="full" hint="The task is added to this product's task list.">
             <select id="new-task-module" class="axis-input" required>
                 @foreach ($projects->sortBy('code') as $moduleOption)
                     <option value="{{ $moduleOption->id }}">{{ $moduleOption->code }} — {{ $moduleOption->name }}{{ $moduleOption->project ? ' ('.$moduleOption->project->name.')' : '' }}</option>

@@ -8,23 +8,23 @@
                         <div class="flex-1 min-w-[min(100%,420px)]">
                             <button type="button" onclick="openModulesOfProject(projects.find(x => x.id === activeProjectId)?.projectId)" class="axis-hero-back">
                                 <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
-                                <span id="td-back-label">All modules</span>
+                                <span id="td-back-label">All products</span>
                             </button>
 
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
-                                {{-- The title is the module switcher (toggleModuleSwitcher / renderModuleSwitcher) --}}
+                                {{-- The title is the product switcher (toggleModuleSwitcher / renderModuleSwitcher) --}}
                                 <div class="relative z-40">
                                     <h1 class="text-2xl font-bold text-white tracking-tight">
                                         <button type="button" id="td-switch-btn" onclick="toggleModuleSwitcher()" class="axis-module-switch"
-                                            aria-haspopup="listbox" aria-expanded="false" aria-controls="td-switch-menu" title="Switch module">
+                                            aria-haspopup="listbox" aria-expanded="false" aria-controls="td-switch-menu" title="Switch product">
                                             <span id="td-title">Axis Core System</span>
                                             <i class="fa-solid fa-chevron-down axis-module-switch__chevron" aria-hidden="true"></i>
                                         </button>
                                     </h1>
                                     <div id="td-switch-menu" class="axis-module-menu hidden" onkeydown="handleModuleSwitcherKey(event)">
-                                        <input type="search" id="td-switch-search" class="axis-input axis-module-menu__search hidden" placeholder="Find a module…"
-                                            aria-label="Find a module" oninput="renderModuleSwitcher(this.value)">
-                                        <div id="td-switch-list" role="listbox" aria-label="Modules"></div>
+                                        <input type="search" id="td-switch-search" class="axis-input axis-module-menu__search hidden" placeholder="Find a product…"
+                                            aria-label="Find a product" oninput="renderModuleSwitcher(this.value)">
+                                        <div id="td-switch-list" role="listbox" aria-label="Products"></div>
                                     </div>
                                 </div>
                                 <span id="td-code-badge" class="axis-hero-code">PROJ-1888</span>
@@ -36,7 +36,7 @@
 
                         <div class="flex flex-wrap items-center gap-2">
                             @if ($canManageTasks)
-                                <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this module's details and team">
+                                <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this product's details and team">
                                     <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                     <span>Edit</span>
                                 </button>

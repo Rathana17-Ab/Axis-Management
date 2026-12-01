@@ -22,7 +22,7 @@
             </select>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Description" for="tm-desc-input" name="description" span="full">
-            <textarea id="tm-desc-input" rows="2" placeholder="e.g. Owns the payroll module" class="axis-input" maxlength="5000"></textarea>
+            <textarea id="tm-desc-input" rows="2" placeholder="e.g. Owns the payroll product" class="axis-input" maxlength="5000"></textarea>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Login username (email)" for="tm-email-input" name="email" required span="full">
             <input type="email" id="tm-email-input" placeholder="sokha@eocambo.dev" class="axis-input" required maxlength="255">

@@ -6,7 +6,7 @@
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
                             <h1 class="text-xl font-bold text-white tracking-tight">Projects</h1>
-                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each project groups its modules. Open one to see its modules, then a module to see its tasks.</p>
+                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each project groups its products. Open one to see its products, then a product to see its tasks.</p>
                         </div>
                         @if ($canManageProjects)
                             <button type="button" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2 shrink-0 self-start">
@@ -19,7 +19,7 @@
                     <!-- KPI strip (x-axis.kpi-card), filled by renderAxisProjectKpis() -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="axis-project-kpi-strip">
                         <x-axis.kpi-card key="ap-total" accent="cyan" icon="fa-folder-tree" status="All" title="Projects" />
-                        <x-axis.kpi-card key="ap-modules" accent="emerald" icon="fa-cubes" status="Total" title="Modules" />
+                        <x-axis.kpi-card key="ap-modules" accent="emerald" icon="fa-cubes" status="Total" title="Products" />
                         <x-axis.kpi-card key="ap-avg" accent="violet" icon="fa-chart-line" status="Avg" title="Average progress" />
                         <x-axis.kpi-card key="ap-next" accent="amber" icon="fa-calendar-day" status="Next" title="Next deadline" />
                     </div>
@@ -44,7 +44,7 @@
                             <option value="progress:asc">Progress (lowest)</option>
                             <option value="deadline:asc">Deadline (soonest)</option>
                             <option value="issues:desc">Open issues (most)</option>
-                            <option value="modules:desc">Modules (most)</option>
+                            <option value="modules:desc">Products (most)</option>
                         </select>
                         <div class="axis-command-actions flex items-center gap-1.5">
                             @include('axis.partials.list-view-switch', ['list' => 'projects'])
@@ -63,7 +63,7 @@
                                 </div>
                                 <div>
                                     <h2 class="text-sm font-bold text-white">Project list</h2>
-                                    <p class="text-xs text-slate-400">Click a project to see its modules.</p>
+                                    <p class="text-xs text-slate-400">Click a project to see its products.</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -83,7 +83,7 @@
                                             ['name', 'Project', 'axis-sticky-left pl-5 pr-3'],
                                             ['status', 'Status', 'px-3'],
                                             ['progress', 'Progress', 'px-3'],
-                                            ['modules', 'Modules', 'px-3'],
+                                            ['modules', 'Products', 'px-3'],
                                             ['tasks', 'Tasks done', 'px-3'],
                                             [null, 'People', 'px-3'],
                                             ['issues', 'Open issues', 'px-3'],

@@ -7,8 +7,8 @@
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div class="space-y-3">
                             <div>
-                                <h1 class="text-xl font-bold text-white tracking-tight">Modules</h1>
-                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The modules inside each project: who's on them, how far along they are, and what's due next.</p>
+                                <h1 class="text-xl font-bold text-white tracking-tight">Products</h1>
+                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The products inside each project: who's on them, how far along they are, and what's due next.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="axis-meta-pill">
@@ -30,7 +30,7 @@
                             @if ($canManageModules)
                                 <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
                                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
-                                    <span>New module</span>
+                                    <span>New product</span>
                                 </button>
                             @endif
                         </div>
@@ -38,10 +38,10 @@
 
                     <!-- Executive KPI strip (resources/views/components/axis/kpi-card.blade.php), filled by renderProjectKpis() -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="project-kpi-strip">
-                        <x-axis.kpi-card key="proj-active" accent="cyan" icon="fa-briefcase" status="Live" :live="true" title="Active modules" />
-                        <x-axis.kpi-card key="proj-total" accent="emerald" icon="fa-eye" status="Active" title="Modules you can see" />
+                        <x-axis.kpi-card key="proj-active" accent="cyan" icon="fa-briefcase" status="Live" :live="true" title="Active products" />
+                        <x-axis.kpi-card key="proj-total" accent="emerald" icon="fa-eye" status="Active" title="Products you can see" />
                         <x-axis.kpi-card key="proj-avg" accent="violet" icon="fa-chart-line" status="Avg" title="Average progress" />
-                        <x-axis.kpi-card key="proj-squad" accent="amber" icon="fa-users" status="Healthy" title="People on modules" />
+                        <x-axis.kpi-card key="proj-squad" accent="amber" icon="fa-users" status="Healthy" title="People on products" />
                     </div>
 
                     <!-- AXIS SALES ATTENTION BANNER (`No visible segment requires attention` style) -->
@@ -67,8 +67,8 @@
                             <input type="text" id="flt-search"
                                 oninput="renderProjectsTable(false)"
                                 onkeydown="if(event.key==='Enter') applyAndNavigateFilters()"
-                                placeholder="Search by module, code or lead…"
-                                aria-label="Search modules">
+                                placeholder="Search by product, code or lead…"
+                                aria-label="Search products">
                             <button type="button" id="flt-clear-search-btn" onclick="clearSingleFilter('search')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
                         </label>
                         <select id="flt-project" onchange="applyAndNavigateFilters()" class="ent-input axis-select-control" aria-label="Project">
@@ -77,8 +77,8 @@
                                 <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
                             @endforeach
                         </select>
-                        <select id="flt-product" onchange="applyAndNavigateFilters()" class="ent-input axis-select-control" aria-label="Product">
-                            <option value="all">All products</option>
+                        <select id="flt-product" onchange="applyAndNavigateFilters()" class="ent-input axis-select-control" aria-label="Domain">
+                            <option value="all">All domains</option>
                             <option value="Axis Core Suite">Axis Core Suite</option>
                             <option value="Axis Hospitality PMS">Axis Hospitality PMS</option>
                             <option value="Axis Commercial POS">Axis Commercial POS</option>
@@ -112,7 +112,7 @@
                     <!-- Active filters: removable chips + match count -->
                     <div id="active-filter-chips-bar" class="hidden axis-filter-strip flex-wrap items-center gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5" id="active-filter-chips-list"></div>
-                        <span id="filter-match-badge" class="axis-filter-count">Showing {{ $projects->count() }} of {{ $projects->count() }} modules</span>
+                        <span id="filter-match-badge" class="axis-filter-count">Showing {{ $projects->count() }} of {{ $projects->count() }} products</span>
                         <button type="button" onclick="resetProjectFilters()" class="axis-filter-clear">Clear all</button>
                     </div>
 
@@ -124,8 +124,8 @@
                                     <i class="fa-solid fa-table-list text-xs"></i>
                                 </div>
                                 <div>
-                                    <h2 class="text-sm font-bold text-white">Module list</h2>
-                                    <p class="text-xs text-slate-400">Drag to reorder · click a module to see its tasks.</p>
+                                    <h2 class="text-sm font-bold text-white">Product list</h2>
+                                    <p class="text-xs text-slate-400">Drag to reorder · click a product to see its tasks.</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -136,19 +136,19 @@
                                 @if ($canManageModules)
                                     <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
                                         <i class="fa-solid fa-plus text-[10px]"></i>
-                                        <span>Add module</span>
+                                        <span>Add product</span>
                                     </button>
                                 @endif
                             </div>
                         </div>
 
-                        <!-- Wide table: scrolls sideways on smaller screens; module name and actions stay pinned -->
+                        <!-- Wide table: scrolls sideways on smaller screens; product name and actions stay pinned -->
                         <div id="mod-view-table" class="overflow-x-auto axis-hscroll">
                             <table class="w-full min-w-[1320px] ent-table axis-wide-table text-left border-collapse">
                                 <thead>
                                     <tr>
                                         @foreach ([
-                                            ['name', 'Module', 'axis-sticky-left pl-5 pr-3'],
+                                            ['name', 'Product', 'axis-sticky-left pl-5 pr-3'],
                                             ['status', 'Status', 'px-3'],
                                             ['progress', 'Progress', 'px-3'],
                                             ['lead', 'Lead', 'px-3'],
@@ -179,7 +179,7 @@
                         <div id="mod-view-board" class="hidden p-4 grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
 
                         <div class="px-5 py-3 border-t border-sky-400/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-white/[0.04]">
-                            <span id="projects-showing-text">Showing {{ $projects->count() }} of {{ $projects->count() }} modules</span>
+                            <span id="projects-showing-text">Showing {{ $projects->count() }} of {{ $projects->count() }} products</span>
                             <div class="flex items-center gap-1">
                                 <span class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-sky-200 text-xs font-semibold">Page 1 of 1</span>
                             </div>

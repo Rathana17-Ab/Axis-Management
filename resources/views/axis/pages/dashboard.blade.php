@@ -6,12 +6,12 @@
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
                             <h1 class="text-xl font-bold text-white tracking-tight">Dashboard</h1>
-                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Module, project, task and team lists.</p>
+                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Product, project, task and team lists.</p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0 self-start">
                             <button type="button" onclick="switchPage('modules')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-cubes text-[11px]" aria-hidden="true"></i>
-                                <span>All modules</span>
+                                <span>All products</span>
                             </button>
                             <button type="button" onclick="switchPage('reports')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-file-lines text-[11px]" aria-hidden="true"></i>
@@ -20,19 +20,19 @@
                         </div>
                     </div>
 
-                    <!-- 1. Modules, with every card visible and wrapped -->
+                    <!-- 1. Products, with every card visible and wrapped -->
                     <div class="space-y-2" data-dashboard-row="modules">
                         <div id="dash-modules-toolbar" class="ent-card flex w-full flex-wrap items-center gap-2 px-3 py-2.5" aria-labelledby="dash-modules-title">
                             <input type="search" id="dash-module-search" oninput="setDashboardModuleSearch(this.value)"
-                                   placeholder="Search modules…" aria-label="Search modules"
+                                   placeholder="Search products…" aria-label="Search products"
                                    class="ent-input h-8 w-36 sm:w-52 grow px-2 text-[11px] rounded-lg">
-                            <select id="dash-module-project-filter" onchange="setDashboardModuleProjectFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[140px]" aria-label="Filter modules by project">
+                            <select id="dash-module-project-filter" onchange="setDashboardModuleProjectFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[140px]" aria-label="Filter products by project">
                                 <option value="all">All projects</option>
                                 @foreach ($axisProjects as $axisProject)
                                     <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
                                 @endforeach
                             </select>
-                            <select id="dash-module-status-filter" onchange="setDashboardModuleStatusFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[130px]" aria-label="Filter modules by status">
+                            <select id="dash-module-status-filter" onchange="setDashboardModuleStatusFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[130px]" aria-label="Filter products by status">
                                 <option value="all">All statuses</option>
                                 @foreach (\App\Enums\WorkStatus::cases() as $workStatus)
                                     <option value="{{ $workStatus->value }}">{{ $workStatus->value }}</option>
@@ -40,7 +40,7 @@
                             </select>
                             <label class="flex items-center gap-2 text-[11px] text-slate-400 shrink-0">
                                 Order by
-                                <select id="dash-modules-order" onchange="setDashboardModuleOrder(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg" aria-label="Order modules by">
+                                <select id="dash-modules-order" onchange="setDashboardModuleOrder(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg" aria-label="Order products by">
                                     <option value="order:asc" selected>Order number</option>
                                     <option value="deadline:asc">Deadline</option>
                                     <option value="name:asc">Name</option>
@@ -57,11 +57,11 @@
                                     </div>
                                     <div>
                                         <div class="flex items-center gap-2">
-                                            <h2 id="dash-modules-title" class="text-sm font-bold text-white">Modules</h2>
-                                            <span id="dash-modules-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">0 modules</span>
+                                            <h2 id="dash-modules-title" class="text-sm font-bold text-white">Products</h2>
+                                            <span id="dash-modules-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">0 products</span>
                                         </div>
                                         <p class="text-xs text-slate-400">
-                                            Click a card to open the module details page.
+                                            Click a card to open the product details page.
                                             <span id="dash-modules-sort-label" class="text-slate-500">· Sorted by: Order number</span>
                                         </p>
                                     </div>
@@ -92,7 +92,7 @@
                                     <option value="progress:asc">Progress (lowest)</option>
                                     <option value="deadline:asc">Deadline (soonest)</option>
                                     <option value="issues:desc">Open issues (most)</option>
-                                    <option value="modules:desc">Modules (most)</option>
+                                    <option value="modules:desc">Products (most)</option>
                                 </select>
                             </label>
                         </div>
@@ -132,8 +132,8 @@
                             <input type="search" id="dash-task-search" oninput="setDashboardTaskSearch(this.value)"
                                    placeholder="Search tasks…" aria-label="Search tasks"
                                    class="ent-input h-8 w-36 sm:w-52 grow px-2 text-[11px] rounded-lg">
-                            <select id="dash-task-module-filter" onchange="setDashboardTaskModuleFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[150px]" aria-label="Filter tasks by module">
-                                <option value="all">All modules</option>
+                            <select id="dash-task-module-filter" onchange="setDashboardTaskModuleFilter(this.value)" class="ent-input h-8 px-2 text-[11px] rounded-lg max-w-[150px]" aria-label="Filter tasks by product">
+                                <option value="all">All products</option>
                                 @foreach ($projects as $module)
                                     <option value="{{ $module->id }}">{{ $module->code }} — {{ $module->name }}</option>
                                 @endforeach

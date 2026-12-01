@@ -34,13 +34,13 @@
 
                         <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
                             @if ($canManageModules)
-                                <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this module">
+                                <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this product">
                                     <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
                                     <span>Edit</span>
                                 </button>
                             @endif
                             @if ($canManageTasks)
-                                <button type="button" onclick="openAddTaskFor(activeProjectId)" class="btn-glass axis-hero-action" title="Add a task to this module">
+                                <button type="button" onclick="openAddTaskFor(activeProjectId)" class="btn-glass axis-hero-action" title="Add a task to this product">
                                     <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                                     <span>Add task</span>
                                 </button>
@@ -58,7 +58,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
                                 <div>
                                     <h2 id="md-delivery-title" class="text-sm font-bold text-white">Delivery</h2>
-                                    <p class="mt-0.5 text-xs text-slate-400">Status, progress and timeline from the module record.</p>
+                                    <p class="mt-0.5 text-xs text-slate-400">Status, progress and timeline from the product record.</p>
                                 </div>
                                 <div id="md-status-field" class="flex items-center gap-1.5"></div>
                             </div>
@@ -67,7 +67,7 @@
                                     <div class="min-w-0">
                                         <h3 class="text-xs font-semibold text-slate-300">Progress</h3>
                                         <div id="md-progress" class="mt-2"></div>
-                                        <p class="mt-2 text-xs text-slate-500">Average of task progress in this module.</p>
+                                        <p class="mt-2 text-xs text-slate-500">Average of task progress in this product.</p>
                                     </div>
                                     <div class="min-w-0">
                                         <h3 class="text-xs font-semibold text-slate-300">Timeline</h3>
@@ -98,7 +98,7 @@
                         <section class="ent-card overflow-hidden" aria-labelledby="md-people-title">
                             <div class="border-b border-white/[0.06] px-5 py-4">
                                 <h2 id="md-people-title" class="text-sm font-bold text-white">People</h2>
-                                <p class="mt-0.5 text-xs text-slate-400">Lead and team assigned to this module.</p>
+                                <p class="mt-0.5 text-xs text-slate-400">Lead and team assigned to this product.</p>
                             </div>
                             <div class="px-5 py-5 space-y-5 text-sm">
                                 <div>
@@ -123,7 +123,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
                             <div>
                                 <h2 id="md-reports-title" class="text-sm font-bold text-white">Reports</h2>
-                                <p class="mt-0.5 text-xs text-slate-400">Daily and weekly reports filed for this module.</p>
+                                <p class="mt-0.5 text-xs text-slate-400">Daily and weekly reports filed for this product.</p>
                             </div>
                             <span id="md-reports-count" class="text-xs text-slate-400">0 reports</span>
                         </div>

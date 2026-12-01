@@ -1,5 +1,5 @@
 <x-axis.drawer id="drawer-project-view" mode="view" icon="fa-folder-open"
-               breadcrumb="PROJ-0000" title="Project details" description=""
+               breadcrumb="PROJ-0000" title="Product details" description=""
                :primary-action="$canManageModules ? 'openProjectEdit(viewingProjectId)' : null" submit-label="Edit">
     <x-axis.drawer.section title="Overview">
         <dl class="contents">

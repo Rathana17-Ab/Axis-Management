@@ -1,8 +1,8 @@
 <x-axis.drawer id="drawer-project-edit" mode="edit" icon="fa-pen-to-square"
-               breadcrumb="PROJ-0000" title="Edit module"
-               description="Change any detail of this module, including who is on the team."
+               breadcrumb="PROJ-0000" title="Edit product"
+               description="Change any detail of this product, including who is on the team."
                submit="handleUpdateProject(event)">
-    <x-axis.drawer.section title="Module" description="What you're building and who it's for.">
+    <x-axis.drawer.section title="Product" description="What you're building and who it's for.">
         <x-axis.drawer.field label="Project" for="edit-proj-project" name="project_id" required span="full">
             <select id="edit-proj-project" class="axis-input" required>
                 @foreach ($axisProjects as $axisProject)
@@ -10,14 +10,14 @@
                 @endforeach
             </select>
         </x-axis.drawer.field>
-        <x-axis.drawer.field label="Module name" for="edit-proj-name" name="name" required span="full">
+        <x-axis.drawer.field label="Product name" for="edit-proj-name" name="name" required span="full">
             <input type="text" id="edit-proj-name" class="axis-input" required maxlength="255">
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Customer" for="edit-proj-customer" name="customer_name" required span="full">
             <input type="text" id="edit-proj-customer" class="axis-input" required maxlength="255">
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Description" for="edit-proj-desc" name="description" span="full">
-            <textarea id="edit-proj-desc" rows="3" placeholder="What this module does" class="axis-input" maxlength="5000"></textarea>
+            <textarea id="edit-proj-desc" rows="3" placeholder="What this product does" class="axis-input" maxlength="5000"></textarea>
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 
@@ -39,7 +39,7 @@
         <x-axis.drawer.field label="Start date → deadline" for="edit-proj-schedule" name="deadline" required span="full">
             <x-axis.date-range-field id="edit-proj-schedule" start-id="edit-proj-start" end-id="edit-proj-deadline" />
         </x-axis.drawer.field>
-        <x-axis.drawer.field label="Team" for="edit-proj-team" name="team_members" span="full" hint="Who works on this module. Shown in the module list and used by search.">
+        <x-axis.drawer.field label="Team" for="edit-proj-team" name="team_members" span="full" hint="Who works on this product. Shown in the product list and used by search.">
             {{-- Filled by openProjectEdit() --}}
             <div id="edit-proj-team" class="axis-team-picker" role="group" aria-label="Team"></div>
         </x-axis.drawer.field>

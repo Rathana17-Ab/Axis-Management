@@ -55,8 +55,8 @@
 
                     <!-- Actions -->
                     <div class="flex items-center gap-2 shrink-0">
-                        <select id="header-module-select" onchange="if(this.value) openProjectTaskList(parseInt(this.value, 10))" class="ent-input tb-show-3xl h-11 px-3.5 w-48 text-sm shrink-0" aria-label="Jump to a module">
-                            <option value="">Jump to a module…</option>
+                        <select id="header-module-select" onchange="if(this.value) openProjectTaskList(parseInt(this.value, 10))" class="ent-input tb-show-3xl h-11 px-3.5 w-48 text-sm shrink-0" aria-label="Jump to a product">
+                            <option value="">Jump to a product…</option>
                         </select>
 
                         <button type="button" id="header-create-btn" onclick="triggerHeaderContextCreate(this)" class="axis-topbar-create btn-primary-glass" title="Create" aria-label="Create">

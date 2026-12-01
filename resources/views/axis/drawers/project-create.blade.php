@@ -1,6 +1,6 @@
 <x-axis.drawer id="drawer-project-create" mode="create" icon="fa-folder-tree" size="sm"
                breadcrumb="Projects" title="New project"
-               description="A project groups modules, such as EOT Axis with Axis Sales and Axis Commerce."
+               description="A project groups products, such as EOT Axis with Axis Sales and Axis Commerce."
                submit="handleCreateAxisProject(event)" submit-label="Create project">
     <x-axis.drawer.section>
         <x-axis.drawer.field label="Project name" for="new-axis-project-name" name="name" required span="full">
