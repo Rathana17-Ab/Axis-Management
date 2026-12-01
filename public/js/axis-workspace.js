@@ -7110,6 +7110,11 @@ window.openModal = function(id) {
     }
     el.classList.remove('hidden');
     el.classList.add('flex');
+    // Centered modals scroll internally. Always start a fresh add/edit form at the top.
+    el.querySelectorAll('.axis-modal, .axis-modal__body, [data-modal-body]').forEach(scroller => {
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+    });
     el.querySelector('[data-autofocus]')?.focus();
 };
 

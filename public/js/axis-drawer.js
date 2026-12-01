@@ -29,6 +29,18 @@ window.AxisDrawer = (function () {
         document.documentElement.classList.toggle('axis-drawer-open', stack.length > 0);
     }
 
+    /** Every drawer starts at the top, even when the previous open was scrolled down. */
+    function resetScroll(target) {
+        const d = resolve(target);
+        if (!d) return;
+        d.scrollTop = 0;
+        d.scrollLeft = 0;
+        d.querySelectorAll('[data-drawer-body], .axis-drawer__body, .axis-drawer__panel').forEach(el => {
+            el.scrollTop = 0;
+            el.scrollLeft = 0;
+        });
+    }
+
     /** Update header text / mode / primary label without re-rendering the drawer. */
     function configure(target, options = {}) {
         const d = resolve(target);
@@ -77,6 +89,7 @@ window.AxisDrawer = (function () {
     function open(target, options = {}) {
         const d = resolve(target);
         if (!d) return;
+        resetScroll(d);
         configure(d, options);
         clearErrors(d);
         setBusy(d, false);
@@ -91,6 +104,7 @@ window.AxisDrawer = (function () {
             clearTimeout(d._hideTimer);
             d.hidden = false;
             void d.offsetWidth; // let the browser paint the closed state so the slide-in animates
+            resetScroll(d); // reset again now that the drawer has a real layout/scroll box
             d.classList.add('is-open');
         }
         syncScrollLock();
