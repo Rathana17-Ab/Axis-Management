@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Throwable;
 
 class PasswordResetController extends Controller
 {
@@ -159,7 +160,15 @@ class PasswordResetController extends Controller
                 ['token' => Hash::make($code), 'created_at' => now()],
             );
 
-            $user->notify(new PasswordResetCode($code));
+            try {
+                $user->notify(new PasswordResetCode($code));
+            } catch (Throwable $exception) {
+                report($exception);
+                DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+                return back()->withInput(['email' => $email])
+                    ->withErrors(['email' => __('passwords.send_failed')]);
+            }
         }
 
         $request->session()->put(self::PENDING_EMAIL_SESSION_KEY, $email);

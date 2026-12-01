@@ -31,14 +31,13 @@ class PasswordResetCode extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $expireMinutes = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+        $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
 
         return (new MailMessage)
             ->subject('Your Axis password reset code')
-            ->greeting('Hello,')
-            ->line('We received a request to reset your Axis Management password.')
-            ->line('Your verification code is: '.$this->code)
-            ->line('This code expires in '.$expireMinutes.' minutes.')
-            ->line('If you did not request a password reset, no further action is required.');
+            ->markdown('axis.passwords.code-email', [
+                'code' => $this->code,
+                'expireMinutes' => $expireMinutes,
+            ]);
     }
 }

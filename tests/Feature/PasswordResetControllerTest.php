@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use RuntimeException;
 
 test('renders the forgot password form for guests', function () {
     $this->get(route('password.request'))
@@ -81,6 +82,22 @@ test('does not reveal whether an account exists when requesting a code', functio
     Notification::assertNothingSent();
 
     $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'unknown@eocambo.dev']);
+});
+
+test('clears the code and shows an error when email delivery fails', function () {
+    $user = User::factory()->create(['email' => 'mail-failure@eocambo.dev']);
+
+    Notification::shouldReceive('send')
+        ->once()
+        ->andThrow(new RuntimeException('SMTP unavailable'));
+
+    $this->from(route('password.request'))
+        ->post(route('password.email'), ['email' => $user->email])
+        ->assertRedirect(route('password.request'))
+        ->assertSessionHasErrors(['email' => __('passwords.send_failed')])
+        ->assertSessionMissing('axis.password-reset.email');
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
 });
 
 test('requires a valid email when requesting a verification code', function (array $payload, string $field) {
@@ -385,6 +402,7 @@ test('renders the verification code email with its expiry period', function () {
 
     $rendered = (new PasswordResetCode('123456'))->toMail($user)->render();
 
+    expect(str_contains($rendered, 'Your verification code'))->toBeTrue();
     expect(str_contains($rendered, '123456'))->toBeTrue();
     expect(str_contains($rendered, '15 minutes'))->toBeTrue();
     expect(str_contains($rendered, 'Axis Management'))->toBeTrue();
