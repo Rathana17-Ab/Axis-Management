@@ -1263,6 +1263,28 @@ window.setDashboardModuleOrder = function(value) {
     renderDashboardModules();
 };
 
+/** Whether a module passes the dashboard's current module filters. */
+function dashboardModuleMatchesFilters(m) {
+    const query = dashboardModuleSearch.trim().toLowerCase();
+    const projectFilter = dashboardFilterValue('dash-module-project-filter');
+    const status = dashboardFilterValue('dash-module-status-filter');
+    return (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
+        && (status === 'all' || m.status === status)
+        && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]);
+}
+
+/** Make sure a just-created module cannot be hidden by stale dashboard filters. */
+function revealDashboardModule(m) {
+    if (!m || dashboardModuleMatchesFilters(m)) return;
+    dashboardModuleSearch = '';
+    const search = document.getElementById('dash-module-search');
+    if (search) search.value = '';
+    const project = document.getElementById('dash-module-project-filter');
+    if (project) project.value = 'all';
+    const status = document.getElementById('dash-module-status-filter');
+    if (status) status.value = 'all';
+}
+
 function renderDashboardModules() {
     const container = document.getElementById('dash-modules-cards');
     if (!container) return;
@@ -1529,6 +1551,11 @@ function refreshWorkspaceAfterChange({ scrollModules = false, selectedProjectId 
     renderProjectsTable(scrollModules);
     renderAxisProjectsPage();
     renderTasksTableRows();
+    // The dashboard has its own module/project/task/team cards. Repaint them from the
+    // same in-memory arrays so a new record appears immediately, without a reload.
+    renderDashboard();
+    renderContextBar();
+    syncQuickModulePercentages();
     // Also repaints module details and quick-module percentages when a module is active.
     refreshDetailSummaryCards();
     syncHeaderTimerPill();
@@ -3116,8 +3143,8 @@ window.handleAddProject = function(e) {
         projects.unshift(created);
         projects.forEach((p, index) => { p.sortOrder = index + 1; });
 
-        // A just-created module must be visible on the Modules page. If the current
-        // filters would hide it, clear them so the new row is not silently lost.
+        // A just-created module must be visible on both the Modules page and the dashboard.
+        // Clear any stale filters that would otherwise hide the new record.
         if (!moduleMatchesModuleFilters(created)) {
             ['flt-project', 'flt-product', 'flt-status'].forEach(id => {
                 const select = document.getElementById(id);
@@ -3126,6 +3153,7 @@ window.handleAddProject = function(e) {
             const search = document.getElementById('flt-search');
             if (search) search.value = '';
         }
+        revealDashboardModule(created);
 
         refreshWorkspaceAfterChange({ scrollModules: true });
         e.target.reset();
@@ -3185,6 +3213,13 @@ function syncAxisProjectOptions(selectId = null) {
         const current = filter.value;
         filter.innerHTML = '<option value="all">All projects</option>' + options;
         filter.value = axisProjects.some(ap => String(ap.id) === current) ? current : 'all';
+    }
+    // Keep the dashboard module filter in step with newly created projects too.
+    const dashFilter = document.getElementById('dash-module-project-filter');
+    if (dashFilter) {
+        const current = dashFilter.value;
+        dashFilter.innerHTML = '<option value="all">All projects</option>' + options;
+        dashFilter.value = axisProjects.some(ap => String(ap.id) === current) ? current : 'all';
     }
 }
 
@@ -4112,6 +4147,7 @@ window.submitDrawerIssueNote = function(e) {
             delete draft._pending;
             renderDevIssueDrawerContent();
             renderTasksTableRows();
+            refreshWorkspaceAfterChange();
         })
         .catch(err => {
             draft._failed = true;
@@ -4119,6 +4155,7 @@ window.submitDrawerIssueNote = function(e) {
             t.issues = t.issues.filter(i => i !== draft);
             renderDevIssueDrawerContent();
             renderTasksTableRows();
+            refreshWorkspaceAfterChange();
             AxisAPI.fail(err);
         });
 
@@ -4133,6 +4170,7 @@ window.submitDrawerIssueNote = function(e) {
 
     renderDevIssueDrawerContent();
     renderTasksTableRows();
+    renderDashboard();
     showToast(`Note added to "${t.name}"`);
 };
 
@@ -4760,7 +4798,7 @@ function readOnlyTaskAssigneeHtml(t) {
             <span class="w-8 h-8 rounded-full ${avatarToneFor(t.handler)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(t.handler))}</span>
             <div class="min-w-0 flex-1">
                 <div class="text-sm text-slate-100 truncate">${escapeHtml(t.handler || 'Unassigned')}</div>
-                <div class="text-xs text-slate-500 truncate">Assigned by ${escapeHtml(t.assignedBy || 'Not recorded')}</div>
+                <div class="text-xs text-slate-300 truncate">Assigned by ${escapeHtml(t.assignedBy || 'Not recorded')}</div>
             </div>
         </div>`;
 }
@@ -4863,9 +4901,9 @@ function renderTaskRow(t) {
                             ${chevron}
                         </div>
                         <div class="relative flex items-center">
-                            <span class="text-xs text-slate-500 pl-1.5 shrink-0 whitespace-nowrap">Assigned by</span>
+                            <span class="text-xs text-slate-300 pl-1.5 shrink-0 whitespace-nowrap">Assigned by</span>
                             <select onchange="updateTaskAssignment(${t.id}, 'assigned_by_id', this.value)" title="Assigned by ${escapeHtml(t.assignedBy || 'not recorded')}" aria-label="Assigned by"
-                                class="${GHOST_FIELD} appearance-none w-full pl-1 pr-5 py-0 text-xs ${t.assignedById ? 'text-slate-300' : 'text-slate-500'} truncate cursor-pointer">${assignerOptions}</select>
+                                class="axis-assignee-select ${GHOST_FIELD} appearance-none w-full pl-1 pr-5 py-0 text-xs ${t.assignedById ? 'text-slate-200' : 'text-slate-300'} truncate cursor-pointer">${assignerOptions}</select>
                             ${chevron}
                         </div>
                     </div>
@@ -6829,6 +6867,7 @@ window.handleSaveTeamMember = function(e) {
         ['tm-name-input', 'tm-pos-input', 'tm-dept-input', 'tm-desc-input', 'tm-email-input', 'tm-password-input', 'tm-password-confirmation-input'].forEach(id => { document.getElementById(id).value = ''; });
         closeModal('modal-team-member');
         renderTeamTable();
+        renderDashboard();
         updateDynamicHeader(activePageId);
         showToast(`Added ${res.data.name} to the team`);
     });
