@@ -83,9 +83,25 @@
                             <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                         </button>
 
-                        <button type="button" id="header-theme-toggle" onclick="toggleTheme()" class="axis-topbar-icon-btn" aria-label="Switch to light theme" aria-pressed="false" title="Switch to light theme">
-                            <i class="fa-solid fa-moon" aria-hidden="true"></i>
-                        </button>
+                        <div class="relative shrink-0">
+                            <button type="button" id="header-theme-toggle" onclick="toggleThemeMenu()" class="axis-topbar-icon-btn" aria-label="Theme: Dark. Change theme" title="Theme: Dark" aria-haspopup="menu" aria-expanded="false" aria-controls="header-theme-menu">
+                                <i class="fa-solid fa-moon" aria-hidden="true"></i>
+                            </button>
+
+                            <div id="header-theme-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-60 max-w-[calc(100vw-24px)] overflow-hidden p-1.5" role="menu" aria-label="Choose a theme">
+                                @foreach ([['dark', 'Dark', 'Navy surfaces'], ['light', 'Light', 'Cool white surfaces'], ['paper', 'Warm Paper', 'Soft cream surfaces']] as [$themeKey, $themeLabel, $themeHint])
+                                    <button type="button" role="menuitemradio" aria-checked="false" data-theme-option="{{ $themeKey }}" data-profile-menu-item onclick="setTheme('{{ $themeKey }}')"
+                                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-white/10">
+                                        <span class="axis-theme-swatch axis-theme-swatch--{{ $themeKey }}" aria-hidden="true"></span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm font-medium">{{ $themeLabel }}</span>
+                                            <span class="block text-[11px] opacity-70">{{ $themeHint }}</span>
+                                        </span>
+                                        <i class="fa-solid fa-check text-xs invisible" data-theme-check aria-hidden="true"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
 
                         <div class="relative shrink-0">
                             <button type="button" id="header-profile-btn" onclick="toggleProfileMenu()" class="axis-topbar-pill axis-topbar-profile shrink-0" title="Account menu" aria-label="View profile" aria-haspopup="menu" aria-expanded="false" aria-controls="header-profile-menu">

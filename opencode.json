@@ -1,14 +1,16 @@
+
 {
-    "$schema": "https://opencode.ai/config.json",
-    "mcp": {
-        "laravel-boost": {
-            "type": "local",
-            "enabled": true,
-            "command": [
-                "php",
-                "artisan",
-                "boost:mcp"
-            ]
-        }
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "laravel-boost": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "C:\\wamp64\\bin\\php\\php-8.6.0\\php.exe",
+        "artisan",
+        "boost:mcp"
+      ],
+      "timeout": 10000
     }
+  }
 }

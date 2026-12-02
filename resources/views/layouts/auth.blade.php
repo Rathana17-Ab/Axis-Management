@@ -14,8 +14,12 @@
     <script>
         (function () {
             try {
-                if (localStorage.getItem('axis.theme') === 'light') {
+                var theme = localStorage.getItem('axis.theme');
+                if (theme === 'light' || theme === 'paper') {
                     document.documentElement.classList.remove('dark');
+                }
+                if (theme === 'paper') {
+                    document.documentElement.setAttribute('data-theme', 'paper');
                 }
             } catch (e) { /* keep the default dark theme */ }
         })();

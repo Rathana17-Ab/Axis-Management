@@ -1063,32 +1063,43 @@ window.openModuleDetails = function(moduleId) {
 // ---------------------------------------------------------------------
 const THEME_KEY = 'axis.theme';
 
-window.setTheme = function(theme, save = true) {
-    const isLight = theme === 'light';
-    document.documentElement.classList.toggle('dark', !isLight);
-    const button = document.getElementById('header-theme-toggle');
-    if (button) {
-        const label = isLight ? 'Switch to dark theme' : 'Switch to light theme';
-        button.setAttribute('aria-label', label);
-        button.setAttribute('aria-pressed', isLight ? 'true' : 'false');
-        button.title = label;
-        const icon = button.querySelector('i');
-        if (icon) icon.className = isLight ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-    }
-    if (save) {
-        try { localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark'); } catch (e) { /* keep for this visit */ }
-    }
+/** The themes a person can pick. Warm Paper is a light theme: it drops `.dark` and adds data-theme="paper". */
+const THEMES = {
+    dark: { label: 'Dark', icon: 'fa-moon' },
+    light: { label: 'Light', icon: 'fa-sun' },
+    paper: { label: 'Warm Paper', icon: 'fa-book-open' },
 };
 
-window.toggleTheme = function() {
-    setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+window.setTheme = function(theme, save = true) {
+    if (!THEMES[theme]) theme = 'dark';
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    if (theme === 'paper') root.setAttribute('data-theme', 'paper'); else root.removeAttribute('data-theme');
+
+    const button = document.getElementById('header-theme-toggle');
+    if (button) {
+        button.setAttribute('aria-label', `Theme: ${THEMES[theme].label}. Change theme`);
+        button.title = `Theme: ${THEMES[theme].label}`;
+        const icon = button.querySelector('i');
+        if (icon) icon.className = `fa-solid ${THEMES[theme].icon}`;
+    }
+    document.querySelectorAll('[data-theme-option]').forEach(option => {
+        const current = option.dataset.themeOption === theme;
+        option.setAttribute('aria-checked', current ? 'true' : 'false');
+        option.querySelector('[data-theme-check]')?.classList.toggle('invisible', !current);
+    });
+
+    if (save) {
+        try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* keep for this visit */ }
+        showToast(`Theme: ${THEMES[theme].label}`);
+    }
 };
 
 function initTheme() {
     let theme = 'dark';
     try {
         const saved = localStorage.getItem(THEME_KEY);
-        if (saved === 'light' || saved === 'dark') theme = saved;
+        if (THEMES[saved]) theme = saved;
     } catch (e) { /* default to dark */ }
     setTheme(theme, false);
 }
@@ -1115,6 +1126,12 @@ function renderDashboard() {
     renderDashboardModules();
 }
 
+/** The Actions cell of a Set Up row. The cell is right-aligned, like its header; nothing renders without buttons. */
+function setupRowActionsHtml(name, buttonsHtml) {
+    if (!buttonsHtml.trim()) return '';
+    return `<div class="axis-row-actions" role="group" aria-label="Actions for ${escapeHtml(name)}">${buttonsHtml}</div>`;
+}
+
 function renderSetupPage() {
     const projectBody = document.getElementById('setup-projects-tbody');
     const productBody = document.getElementById('setup-products-tbody');
@@ -1128,8 +1145,11 @@ function renderSetupPage() {
                 </td>
                 <td class="py-3 px-3">${readOnlyTaskStatusHtml(project.status, project.name)}</td>
                 <td class="py-3 px-3 text-right text-sm text-slate-300">${Number(project.moduleCount) || modulesOfProject(project.id).length}</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">
+                    ${setupRowActionsHtml(project.name, axisProjectManageButtonsHtml(project, Number(project.moduleCount) || modulesOfProject(project.id).length))}
+                </td>
             </tr>`).join('')
-        : '<tr><td colspan="3" class="py-6 px-3 text-center text-sm text-slate-400">No projects yet.</td></tr>';
+        : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No projects yet.</td></tr>';
 
     productBody.innerHTML = projects.length
         ? projects.map(product => `
@@ -1139,8 +1159,11 @@ function renderSetupPage() {
                 </td>
                 <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(product.projectName || '—')}</td>
                 <td class="py-3 px-3">${readOnlyTaskStatusHtml(product.status, product.name)}</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">
+                    ${setupRowActionsHtml(product.name, moduleEditDeleteButtonsHtml(product))}
+                </td>
             </tr>`).join('')
-        : '<tr><td colspan="3" class="py-6 px-3 text-center text-sm text-slate-400">No products yet.</td></tr>';
+        : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No products yet.</td></tr>';
 }
 
 // =====================================================================
@@ -1292,17 +1315,69 @@ function dailyPlanTelegramStatusHtml() {
         + (telegram.error ? `<span class="block mt-0.5 max-w-sm text-slate-400">${escapeHtml(telegram.error)}</span>` : '');
 }
 
-function dailyPlanSummaryText(count) {
-    const tasks = `${count} task${count === 1 ? '' : 's'}`;
-    const dateLabel = shortDate(dailyPlanState.date);
+/** "5 tasks · 3 people · 24h est" — what the day adds up to before the date/save note. */
+function dailyPlanTotalsText(rows) {
+    const tasks = `${rows.length} task${rows.length === 1 ? '' : 's'}`;
+    const people = new Set(rows.map(row => row.userId).filter(Boolean)).size;
+    const estimated = rows.reduce((sum, row) => sum + (parseFloat(row.task.estHours) || 0), 0);
+    const parts = [tasks];
+    if (people > 0) parts.push(`${people} ${people === 1 ? 'person' : 'people'}`);
+    if (estimated > 0) parts.push(`${Number(estimated.toFixed(2))}h est`);
+    return parts.join(' · ');
+}
+
+function dailyPlanSummaryText(rows) {
+    const totals = `${dailyPlanTotalsText(rows)} for ${shortDate(dailyPlanState.date)}`;
     if (dailyPlanState.loading) return 'Loading the plan…';
-    if (dailyPlanState.dirty) return `${tasks} · unsaved changes`;
+    if (dailyPlanState.dirty) return `${totals} · unsaved changes`;
     if (dailyPlanState.saved) {
-        return `${tasks} planned for ${dateLabel}${dailyPlanState.saved.createdBy ? ` · saved by ${dailyPlanState.saved.createdBy}` : ''}`;
+        return `${totals}${dailyPlanState.saved.createdBy ? ` · saved by ${dailyPlanState.saved.createdBy}` : ''}`;
     }
     return canManageTasks
-        ? `${tasks} scheduled for ${dateLabel} · not saved yet`
-        : `${tasks} scheduled for ${dateLabel}. No plan has been saved yet.`;
+        ? `${totals} · not saved yet`
+        : `${totals} · no plan saved yet`;
+}
+
+/** Task cell: name link, TASK id, and the first line of its details so the row is self-explanatory. */
+function dailyPlanTaskCellHtml(product, task) {
+    const name = escapeHtml(task.name);
+    const summary = taskSummary(task);
+    return `
+        <div class="min-w-[220px] max-w-[300px]">
+            <button type="button" onclick="focusTaskRow(${product.id}, ${task.id})" class="block w-full truncate text-left text-sm font-semibold text-sky-300 hover:text-sky-200" title="${name}">${name}</button>
+            <div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+                <span class="shrink-0 font-mono">TASK-${task.id}</span>
+                ${summary ? `<span class="shrink-0 text-slate-600">·</span><span class="truncate text-slate-400" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>` : ''}
+            </div>
+        </div>`;
+}
+
+/** Progress bar with logged time and estimate underneath — detail without an extra column. */
+function dailyPlanProgressHtml(task) {
+    const pct = Math.round(Math.min(100, Math.max(0, parseFloat(task.progress) || 0)));
+    const estimate = parseFloat(task.estHours) || 0;
+    const barColor = pct >= 100 ? 'bg-emerald-400' : 'bg-cyan-400';
+    return `
+        <div class="w-[150px]">
+            <div class="flex items-center gap-2" title="${pct}% complete">
+                <div class="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
+                </div>
+                <span class="w-9 text-right text-xs font-mono font-semibold text-slate-200">${pct}%</span>
+            </div>
+            <div class="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+                <span id="daily-plan-act-${task.id}" class="font-mono">${escapeHtml(formatDuration(taskLiveSeconds(task)))}</span>
+                <span>/ ${estimate > 0 ? `${Number(estimate.toFixed(2))}h est` : 'no estimate'}</span>
+                ${task.running ? '<span class="ml-auto font-semibold text-emerald-300">running</span>' : ''}
+            </div>
+        </div>`;
+}
+
+/** Priority as a small colored dot with neutral text, so rows stay quiet. */
+function dailyPlanPriorityHtml(priority) {
+    const label = escapeHtml(priority);
+    const dot = { High: 'bg-rose-400', Medium: 'bg-amber-400', Low: 'bg-sky-400' }[priority] || 'bg-slate-400';
+    return `<span class="inline-flex items-center gap-1.5 text-sm text-slate-300" title="${label} priority"><span class="h-1.5 w-1.5 rounded-full ${dot}" aria-hidden="true"></span>${label}</span>`;
 }
 
 function renderDailyPlanTable() {
@@ -1310,16 +1385,22 @@ function renderDailyPlanTable() {
     const summary = document.getElementById('daily-plan-summary');
     if (!taskBody || !summary || !dailyPlanState.date) return;
 
+    // `rows` is the whole plan (what gets saved); `shown` is only what the filters let through.
     const rows = dailyPlanState.loading ? [] : dailyPlanRows();
-    const columns = canManageTasks ? 7 : 6;
-    summary.textContent = dailyPlanSummaryText(rows.length);
+    renderDailyPlanFilterBar(rows);
+    const shown = rows.filter(dailyPlanRowMatchesFilters);
+    const columns = canManageTasks ? 8 : 7;
+    summary.textContent = dailyPlanSummaryText(rows)
+        + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
     if (telegramStatus) telegramStatus.innerHTML = dailyPlanTelegramStatusHtml();
 
     taskBody.innerHTML = dailyPlanState.loading
         ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">Loading…</td></tr>`
-        : rows.length
-            ? rows.map(({ product, task, userId }) => {
+        : rows.length && !shown.length
+            ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">No tasks match the filters. <button type="button" onclick="clearDailyPlanFilters()" class="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Clear filters</button></td></tr>`
+        : shown.length
+            ? shown.map(({ product, task, userId }) => {
                 const name = escapeHtml(task.name);
                 const assignee = canManageTasks
                     ? `<select onchange="setDailyPlanAssignee(${task.id}, this.value)" aria-label="Who works on ${name} that day" class="ent-input h-8 px-2 text-xs rounded-lg w-44 max-w-full">
@@ -1329,12 +1410,11 @@ function renderDailyPlanTable() {
                     : escapeHtml(employeeName(userId) || 'Unassigned');
                 return `
                     <tr class="transition-colors hover:bg-white/[0.03]">
-                        <td class="py-3 px-3">
-                            <button type="button" onclick="focusTaskRow(${product.id}, ${task.id})" class="text-sm font-semibold text-sky-300 hover:text-sky-200 text-left">${name}</button>
-                        </td>
+                        <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
                         <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(product.name)}</td>
                         <td class="py-3 px-3 text-sm text-slate-300">${assignee}</td>
-                        <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(task.priority)}</td>
+                        <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
+                        <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
                         <td class="py-3 px-3">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
                         <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : 'No start'} to ${task.endDate ? escapeHtml(shortDate(task.endDate)) : 'No deadline'}</td>
                         ${canManageTasks ? `
@@ -1346,7 +1426,7 @@ function renderDailyPlanTable() {
                     </tr>`;
             }).join('')
             : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canManageTasks
-                ? `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}. Add one below.`
+                ? `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}. Add one above.`
                 : `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}.`}</td></tr>`;
 
     renderDailyPlanControls(rows);
@@ -1356,6 +1436,69 @@ function renderDailyPlanTable() {
         if (badge) badge.textContent = `${rows.length} task${rows.length === 1 ? '' : 's'}`;
     }
 }
+
+/** Filters for the plan table. They only change what is shown, never what is saved. */
+const dailyPlanFilters = { search: '', product: 'all', assignee: 'all', status: 'all', priority: 'all' };
+
+function dailyPlanRowMatchesFilters({ product, task, userId }) {
+    const f = dailyPlanFilters;
+    const query = f.search.trim().toLowerCase();
+    return (f.product === 'all' || String(product.id) === f.product)
+        && (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
+        && (f.status === 'all' || task.status === f.status)
+        && (f.priority === 'all' || task.priority === f.priority)
+        && (!query || [task.name, `TASK-${task.id}`, task.description, product.name, employeeName(userId)]
+            .some(value => String(value || '').toLowerCase().includes(query)));
+}
+
+/** Fill the product and person dropdowns from the plan's own rows, keeping the current choices. */
+function renderDailyPlanFilterBar(rows) {
+    const productSelect = document.getElementById('dp-flt-product');
+    const assigneeSelect = document.getElementById('dp-flt-assignee');
+    if (!productSelect || !assigneeSelect) return;
+
+    const products = [...new Map(rows.map(row => [row.product.id, row.product])).values()]
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const people = [...new Set(rows.map(row => row.userId).filter(Boolean))]
+        .map(id => ({ id, name: employeeName(id) || 'Former employee' }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const hasUnassigned = rows.some(row => !row.userId);
+
+    // A choice that no longer exists in the plan (e.g. its last task was removed) goes back to "all".
+    if (dailyPlanFilters.product !== 'all' && !products.some(p => String(p.id) === dailyPlanFilters.product)) dailyPlanFilters.product = 'all';
+    if (dailyPlanFilters.assignee === 'none' ? !hasUnassigned
+        : dailyPlanFilters.assignee !== 'all' && !people.some(p => String(p.id) === dailyPlanFilters.assignee)) dailyPlanFilters.assignee = 'all';
+
+    productSelect.innerHTML = '<option value="all">All products</option>'
+        + products.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+    assigneeSelect.innerHTML = '<option value="all">Everyone</option>'
+        + (hasUnassigned ? '<option value="none">Unassigned</option>' : '')
+        + people.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+    productSelect.value = dailyPlanFilters.product;
+    assigneeSelect.value = dailyPlanFilters.assignee;
+
+    const statusSelect = document.getElementById('dp-flt-status');
+    const prioritySelect = document.getElementById('dp-flt-priority');
+    if (statusSelect) statusSelect.value = dailyPlanFilters.status;
+    if (prioritySelect) prioritySelect.value = dailyPlanFilters.priority;
+
+    const active = Object.entries(dailyPlanFilters).some(([key, value]) => value !== (key === 'search' ? '' : 'all'));
+    document.getElementById('dp-flt-reset')?.classList.toggle('hidden', !active);
+    document.getElementById('dp-flt-clear-search')?.classList.toggle('hidden', dailyPlanFilters.search === '');
+}
+
+window.setDailyPlanFilter = function(key, value) {
+    if (!(key in dailyPlanFilters)) return;
+    dailyPlanFilters[key] = value;
+    renderDailyPlanTable();
+};
+
+window.clearDailyPlanFilters = function() {
+    Object.assign(dailyPlanFilters, { search: '', product: 'all', assignee: 'all', status: 'all', priority: 'all' });
+    const search = document.getElementById('dp-flt-search');
+    if (search) search.value = '';
+    renderDailyPlanTable();
+};
 
 /** The "add a task" list (open tasks not yet in the plan) and the save button. */
 function renderDailyPlanControls(rows) {
@@ -1675,6 +1818,10 @@ window.setDashboardModuleProjectFilter = function() {
     renderDashboardModules();
 };
 
+window.setDashboardModuleProductFilter = function() {
+    renderDashboardModules();
+};
+
 window.setDashboardModuleStatusFilter = function() {
     renderDashboardModules();
 };
@@ -1688,9 +1835,11 @@ window.setDashboardModuleOrder = function(value) {
 function dashboardModuleMatchesFilters(m) {
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
+    const productFilter = dashboardFilterValue('dash-module-product-filter');
     const status = dashboardFilterValue('dash-module-status-filter');
     return (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
+        && (productFilter === 'all' || m.product === productFilter)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]);
 }
@@ -1706,8 +1855,26 @@ function revealDashboardModule(m) {
     if (search) search.value = '';
     const project = document.getElementById('dash-module-project-filter');
     if (project) project.value = 'all';
+    const product = document.getElementById('dash-module-product-filter');
+    if (product) product.value = 'all';
     const status = document.getElementById('dash-module-status-filter');
     if (status) status.value = 'all';
+}
+
+function syncDashboardModuleProductOptions() {
+    const select = document.getElementById('dash-module-product-filter');
+    if (!select) return 'all';
+
+    const currentValue = select.value || 'all';
+    const productNames = [...new Set(projects.map(module => module.product).filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right));
+
+    select.innerHTML = '<option value="all">By product</option>' + productNames
+        .map(product => `<option value="${escapeHtml(product)}">${escapeHtml(product)}</option>`)
+        .join('');
+    select.value = productNames.includes(currentValue) ? currentValue : 'all';
+
+    return select.value;
 }
 
 function renderDashboardModules() {
@@ -1716,10 +1883,12 @@ function renderDashboardModules() {
 
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
+    const productFilter = syncDashboardModuleProductOptions();
     const status = dashboardFilterValue('dash-module-status-filter');
     const candidates = projects.filter(m =>
         (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
+        && (productFilter === 'all' || m.product === productFilter)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]));
     setDashboardCardMeta('dash-modules-count', 'dash-modules-order', 'dash-modules-sort-label', candidates.length, projects.length, 'product');
@@ -1799,7 +1968,7 @@ function renderDashboardModules() {
                     </svg>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 mt-4 text-xs">
+                <div class="grid grid-cols-2 gap-2 mt-4 text-xs">
                     <div class="dash-card-stat">
                         <div class="text-[10px] text-slate-400">Tasks done</div>
                         <div class="mt-0.5 font-semibold text-white"><span class="text-sm">${done}</span><span class="text-slate-400"> / ${tasks.length}</span></div>
@@ -1809,8 +1978,12 @@ function renderDashboardModules() {
                         <div class="mt-0.5 text-sm font-semibold ${issues ? 'text-amber-300' : 'text-emerald-300'}">${issues || 'None'}</div>
                     </div>
                     <div class="dash-card-stat">
-                        <div class="text-[10px] text-slate-400">Due</div>
-                        <div class="mt-0.5 font-semibold text-white truncate" title="${m.deadline ? escapeHtml(shortDate(m.deadline)) : 'No deadline set'}">${m.deadline ? escapeHtml(new Date(m.deadline + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : 'Not set'}</div>
+                        <div class="text-[10px] text-slate-400">Start date</div>
+                        <div class="mt-0.5 font-semibold text-white truncate" title="${m.startDate ? escapeHtml(shortDate(m.startDate)) : 'No start date set'}">${m.startDate ? escapeHtml(shortDate(m.startDate)) : 'Not set'}</div>
+                    </div>
+                    <div class="dash-card-stat">
+                        <div class="text-[10px] text-slate-400">Deadline</div>
+                        <div class="mt-0.5 font-semibold text-white truncate" title="${m.deadline ? escapeHtml(shortDate(m.deadline)) : 'No deadline set'}">${m.deadline ? escapeHtml(shortDate(m.deadline)) : 'Not set'}</div>
                         <div class="text-[10px] truncate ${due.cls}">${escapeHtml(due.text)}</div>
                     </div>
                 </div>
@@ -2599,6 +2772,7 @@ window.handleUpdateAxisProject = function(e) {
         syncAxisProjectOptions();
         closeModal('drawer-axis-project-edit');
         renderAxisProjectsPage();
+        renderSetupPage();
         showToast(`Saved ${ap.name}`);
     });
 };
@@ -3451,13 +3625,15 @@ function moduleManageButtonsHtml(p) {
     const name = escapeHtml(p.name);
     const detailsButton = `<button type="button" onclick="openProjectDetails(${p.id})" class="axis-row-btn" title="Product details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>`;
 
-    if (!canManageModules) {
-        return detailsButton;
-    }
+    return `${detailsButton}${moduleEditDeleteButtonsHtml(p)}`;
+}
 
+function moduleEditDeleteButtonsHtml(p) {
+    if (!canManageModules) return '';
+
+    const name = escapeHtml(p.name);
     const hasTasks = (p.tasks || []).length > 0;
-    return `${detailsButton}
-        <button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit product" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
+    return `<button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit product" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
         <button type="button" onclick="deleteModule(${p.id})" class="axis-row-btn axis-row-btn--danger" title="${hasTasks ? 'Remove its tasks before deleting' : 'Delete product'}" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>`;
 }
 
@@ -3995,10 +4171,17 @@ function setAxisAccountMenu(buttonId, menuId, force) {
 
 const axisAccountMenus = [
     { button: 'header-profile-btn', menu: 'header-profile-menu' },
+    { button: 'header-theme-toggle', menu: 'header-theme-menu' },
 ];
 
 window.toggleProfileMenu = function(force) {
     setAxisAccountMenu('header-profile-btn', 'header-profile-menu', force);
+    if (force !== false) setAxisAccountMenu('header-theme-toggle', 'header-theme-menu', false);
+};
+
+window.toggleThemeMenu = function(force) {
+    setAxisAccountMenu('header-theme-toggle', 'header-theme-menu', force);
+    if (force !== false) setAxisAccountMenu('header-profile-btn', 'header-profile-menu', false);
 };
 
 /** Show the full selected file name; the browser's native file text is clipped in the narrow profile column. */
@@ -4322,6 +4505,7 @@ window.handleUpdateProject = function(e) {
         renderProjectsTable();
         renderAxisProjectsTable();
         renderDashboard();
+        renderSetupPage();
         if (activePageId === 'task-detail' && activeProjectId === p.id) renderTaskDetailPage();
         if (activePageId === 'module-details' && activeProjectId === p.id) {
             renderModuleDetailsPage();
@@ -6142,6 +6326,9 @@ function startGlobalStopwatchLoop() {
             p.tasks.forEach(t => {
                 if (t.running) {
                     anyRunning = true;
+                    // The Daily Plan shows the same live stopwatch next to each task.
+                    const planCell = document.getElementById('daily-plan-act-' + t.id);
+                    if (planCell) planCell.textContent = formatDuration(taskLiveSeconds(t));
                     if (p.id === activeProjectId) {
                         const hms = formatHMS(taskLiveSeconds(t));
                         const mainCell = document.getElementById('task-main-act-' + t.id);

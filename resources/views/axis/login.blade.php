@@ -51,9 +51,16 @@
                             <label for="login-password" class="block text-xs font-semibold text-slate-400 mb-1.5">Password</label>
                             <a href="{{ route('password.request') }}" class="mb-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200">Forgot password?</a>
                         </div>
-                        <input id="login-password" name="password" type="password" autocomplete="current-password"
-                               aria-invalid="@error('password') true @else false @enderror"
-                               class="axis-input w-full h-10 px-3 text-sm">
+                        <div class="relative">
+                            <input id="login-password" name="password" type="password" autocomplete="current-password"
+                                   aria-invalid="@error('password') true @else false @enderror"
+                                   class="axis-input w-full h-10 pl-3 pr-10 text-sm">
+                            <button type="button" id="login-password-toggle" data-password-toggle="login-password" aria-controls="login-password"
+                                    aria-label="Show password" aria-pressed="false" title="Show password"
+                                    class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-sky-300 focus-visible:text-sky-300 focus-visible:outline-none">
+                                <i class="fa-solid fa-eye text-sm" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         @error('password')
                             <p class="axis-field__error">{{ $message }}</p>
                         @enderror
@@ -69,4 +76,24 @@
             </div>
         </section>
     </main>
+
+    <script>
+        // Eye button: switch the password field between hidden dots and readable text.
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-password-toggle]');
+            const input = button ? document.getElementById(button.dataset.passwordToggle) : null;
+
+            if (!input) {
+                return;
+            }
+
+            const wasVisible = input.type === 'text';
+            input.type = wasVisible ? 'password' : 'text';
+            button.setAttribute('aria-pressed', wasVisible ? 'false' : 'true');
+            button.setAttribute('aria-label', wasVisible ? 'Show password' : 'Hide password');
+            button.title = button.getAttribute('aria-label');
+            button.querySelector('i').className = wasVisible ? 'fa-solid fa-eye text-sm' : 'fa-solid fa-eye-slash text-sm';
+            input.focus();
+        });
+    </script>
 @endsection

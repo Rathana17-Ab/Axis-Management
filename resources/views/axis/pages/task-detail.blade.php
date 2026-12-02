@@ -1,10 +1,10 @@
                 <!-- ===================================================================== -->
                 <!-- PAGE 2: TASK LIST DETAIL (`task-detail` - `admin/project-task-list`)  -->
                 <!-- ===================================================================== -->
-                <div id="page-task-detail" @class(['app-page', 'active-page' => $initialPage === 'task-detail', 'space-y-5'])>
+                <div id="page-task-detail" @class(['app-page axis-task-detail-page', 'active-page' => $initialPage === 'task-detail', 'space-y-5'])>
 
                     <!-- 1. MODULE HEADER (plain, no card): back link, name + status, key facts, actions (filled by renderTaskDetailPage) -->
-                    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+                    <div class="axis-task-detail-header flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
                         <div class="flex-1 min-w-[min(100%,420px)]">
                             <button type="button" onclick="openModulesOfProject(projects.find(x => x.id === activeProjectId)?.projectId)" class="axis-hero-back">
                                 <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
@@ -56,7 +56,7 @@
                                 </button>
                             @endif
                         </div>
-                        <dl class="axis-hero-meta">
+                        <dl class="axis-hero-meta axis-task-detail-meta">
                             <div>
                                 <dt>Customer</dt>
                                 <dd id="td-company">—</dd>
@@ -76,8 +76,8 @@
                         </dl>
                     </div>
 
-                    <!-- 4. Task filter command bar: one row of search, filters and actions (Axis Sales pattern) -->
-                    <div id="sticky-task-filter-bar" class="sticky-filter-dock axis-command-bar flex flex-wrap items-center gap-2">
+                    <!-- 4. Task filters: search, grouped filters and view actions -->
+                    <div id="sticky-task-filter-bar" class="sticky-filter-dock axis-command-bar axis-task-detail-toolbar">
                         <label class="axis-field-shell axis-command-search flex items-center">
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                             <input type="text" id="task-inline-search"
@@ -86,36 +86,38 @@
                                 aria-label="Search tasks">
                             <button type="button" id="td-clear-search-btn" onclick="clearSingleTaskFilter('search')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
                         </label>
-                        <select id="td-flt-issue" onchange="setTaskIssueFilter(this.value)" class="ent-input axis-select-control" aria-label="Show">
-                            <option value="all" id="cnt-tasks-all">All tasks</option>
-                            <option value="running" id="cnt-tasks-running">Timer running</option>
-                            <option value="open" id="cnt-tasks-open">Open issues</option>
-                            <option value="resolved" id="cnt-tasks-resolved">Fixed</option>
-                        </select>
-                        <select id="td-flt-handler" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Assignee">
-                            <option value="all">Everyone</option>
-                        </select>
-                        <select id="td-flt-status" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Status">
-                            <option value="all">All statuses</option>
-@foreach (\App\Enums\WorkStatus::cases() as $workStatus)
+                        <div class="axis-task-detail-filters">
+                            <select id="td-flt-issue" onchange="setTaskIssueFilter(this.value)" class="ent-input axis-select-control" aria-label="Show">
+                                <option value="all" id="cnt-tasks-all">All tasks</option>
+                                <option value="running" id="cnt-tasks-running">Timer running</option>
+                                <option value="open" id="cnt-tasks-open">Open issues</option>
+                                <option value="resolved" id="cnt-tasks-resolved">Fixed</option>
+                            </select>
+                            <select id="td-flt-handler" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Assignee">
+                                <option value="all">Everyone</option>
+                            </select>
+                            <select id="td-flt-status" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Status">
+                                <option value="all">All statuses</option>
+                                @foreach (\App\Enums\WorkStatus::cases() as $workStatus)
                                 <option value="{{ $workStatus->value }}">{{ $workStatus->value }}</option>
-                            @endforeach
-                        </select>
-                        <select id="td-flt-priority" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Priority">
-                            <option value="all">All priorities</option>
-                            <option value="High">High</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Low">Low</option>
-                        </select>
-                        <select id="td-flt-sort" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Sort by">
-                            <option value="default">Default order</option>
-                            <option value="progress-desc">Progress (high → low)</option>
-                            <option value="progress-asc">Progress (low → high)</option>
-                            <option value="hours-desc">Time logged (most first)</option>
-                            <option value="priority">Priority (high → low)</option>
-                            <option value="deadline-asc">Deadline (soonest first)</option>
-                            <option value="deadline-desc">Deadline (latest first)</option>
-                        </select>
+                                @endforeach
+                            </select>
+                            <select id="td-flt-priority" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Priority">
+                                <option value="all">All priorities</option>
+                                <option value="High">High</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Low">Low</option>
+                            </select>
+                            <select id="td-flt-sort" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Sort by">
+                                <option value="default">Default order</option>
+                                <option value="progress-desc">Progress (high → low)</option>
+                                <option value="progress-asc">Progress (low → high)</option>
+                                <option value="hours-desc">Time logged (most first)</option>
+                                <option value="priority">Priority (high → low)</option>
+                                <option value="deadline-asc">Deadline (soonest first)</option>
+                                <option value="deadline-desc">Deadline (latest first)</option>
+                            </select>
+                        </div>
                         <div class="axis-command-actions flex items-center gap-1.5">
                             <div class="axis-view-switch inline-flex items-center" role="group" aria-label="View">
                                 <button type="button" id="td-view-table-btn" onclick="setTaskDetailViewMode('table')" class="axis-view-switch__btn is-active" title="Table view" aria-label="Table view">
@@ -140,26 +142,21 @@
 
                     <!-- 5. FEATURE & TASK LIST WORKSPACE CARD -->
                     <div id="td-results-card" class="ent-card overflow-hidden">
-                        <!-- Workspace Header + Quick Inline Task Creator Bar -->
-                        <div class="px-5 py-3.5 border-b border-sky-400/15 flex flex-wrap items-center justify-between gap-3 bg-white/[0.03]">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300">
-                                    <i class="fa-solid fa-list-check text-xs"></i>
+                        <!-- Task list heading -->
+                        <div class="axis-task-list-heading px-5 py-3.5 border-b border-sky-400/15 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                    <h2 class="axis-task-list-title text-sm font-bold text-white">Task list</h2>
+                                    <span id="td-showing-count-pill" class="axis-task-list-count">Showing 4 of 4 tasks</span>
                                 </div>
-                                <div>
-                                    <div class="flex items-center gap-2">
-                                        <h2 class="text-sm font-bold text-white">Task list</h2>
-                                        <span id="td-showing-count-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">Showing 4 of 4 tasks</span>
-                                    </div>
-                                    <p class="text-xs text-slate-400">{{ $canManageTasks ? 'Click any field to change it. Changes save automatically.' : 'Review task progress, timing and notes.' }}</p>
-                                </div>
+                                <p class="text-xs text-slate-400">{{ $canManageTasks ? 'Click any field to change it. Changes save automatically.' : 'Review task progress, timing and notes.' }}</p>
                             </div>
 
                         </div>
 
                         <!-- TABLE VIEW: wide table; task name and actions stay pinned while the middle scrolls -->
                         <div id="td-table-view-wrap" class="overflow-x-auto axis-hscroll">
-                            <table class="w-full min-w-[1200px] ent-table axis-wide-table axis-task-table text-left border-collapse">
+                            <table class="w-full ent-table axis-wide-table axis-task-table text-left border-collapse">
                                 <thead>
                                     <tr>
                                         <th class="py-3 pl-5 pr-3 axis-sticky-left">Task</th>

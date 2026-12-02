@@ -74,6 +74,9 @@ it('shows the selected-date task schedule on Daily Plan', function () {
     $this->get(route('admin.daily-plan.index'))
         ->assertOk()
         ->assertSee('id="daily-plan-date"', false)
+        ->assertSee('id="daily-plan-filter-bar"', false)
+        ->assertSee('id="dp-flt-search"', false)
+        ->assertSee('id="dp-flt-assignee"', false)
         ->assertSee('id="daily-plan-tasks-tbody"', false);
 });
 
@@ -557,15 +560,20 @@ it('keeps initials in the account menus when no photo is uploaded', function () 
         ->assertDontSee("openModal('modal-profile-photo')", false);
 });
 
-it('renders a theme toggle and applies the saved theme before first paint', function () {
+it('renders a theme menu with Dark, Light and Warm Paper and applies the saved theme before first paint', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.projects.index'))
         ->assertOk()
         ->assertSee('id="header-theme-toggle"', false)
-        ->assertSee('onclick="toggleTheme()"', false)
-        ->assertSee('aria-label="Switch to light theme"', false)
-        ->assertSee("localStorage.getItem('axis.theme')", false);
+        ->assertSee('onclick="toggleThemeMenu()"', false)
+        ->assertSee('id="header-theme-menu"', false)
+        ->assertSee('data-theme-option="dark"', false)
+        ->assertSee('data-theme-option="light"', false)
+        ->assertSee('data-theme-option="paper"', false)
+        ->assertSee('Warm Paper')
+        ->assertSee("localStorage.getItem('axis.theme')", false)
+        ->assertSee("setAttribute('data-theme', 'paper')", false);
 });
 
 it('does not render the typography inspector', function () {

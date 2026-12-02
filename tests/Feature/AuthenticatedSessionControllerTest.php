@@ -23,6 +23,14 @@ test('shows the sign-in form to guests', function () {
         ->assertDontSee('Need an account?');
 });
 
+test('lets guests reveal the typed password with an eye button', function () {
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('id="login-password-toggle" data-password-toggle="login-password"', false)
+        ->assertSee('aria-label="Show password"', false)
+        ->assertSee('type="password"', false);
+});
+
 test('redirects signed-in users away from the sign-in form', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('login'))

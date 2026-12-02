@@ -14,6 +14,7 @@
                             <th class="py-3 px-3">Project</th>
                             <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-3 text-right">Products</th>
+                            <th class="py-3 px-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="setup-projects-tbody"></tbody>
@@ -33,6 +34,7 @@
                             <th class="py-3 px-3">Product</th>
                             <th class="py-3 px-3">Project</th>
                             <th class="py-3 px-3">Status</th>
+                            <th class="py-3 px-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="setup-products-tbody"></tbody>

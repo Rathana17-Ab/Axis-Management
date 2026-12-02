@@ -8,11 +8,14 @@
                             <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
                             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Product overview.</p>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0 self-start">
+                        <div class="flex flex-wrap items-center gap-2 max-w-full">
                             <button type="button" onclick="switchPage('modules')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-cubes text-[11px]" aria-hidden="true"></i>
                                 <span>All products</span>
                             </button>
+                            <select id="dash-module-product-filter" onchange="setDashboardModuleProductFilter(this.value)" class="ent-input h-9 w-44 max-w-full px-2 text-[11px] rounded-lg" aria-label="Filter dashboard products by product">
+                                <option value="all">By product</option>
+                            </select>
                             <button type="button" onclick="switchPage('reports')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-file-lines text-[11px]" aria-hidden="true"></i>
                                 <span>Reports</span>

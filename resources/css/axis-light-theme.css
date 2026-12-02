@@ -69,6 +69,19 @@ html:not(.dark) .axis-wide-table {
     --cell-bg-hover: #F3F8FE;
     --head-bg: #F3F7FC;
 }
+html:not(.dark) #page-task-detail .axis-task-detail-toolbar {
+    background: #FFFFFF;
+    box-shadow: 0 14px 30px -12px rgba(15, 35, 70, 0.28), 0 0 0 1px rgba(47, 111, 214, 0.06) inset;
+}
+html:not(.dark) #page-task-detail .axis-task-list-count { color: var(--light-muted); }
+html:not(.dark) #page-task-detail .axis-task-table .border-transparent:hover {
+    border-color: var(--light-border);
+    background-color: #F4F8FC;
+}
+html:not(.dark) #page-task-detail .axis-task-table .border-transparent:focus {
+    border-color: var(--sales-primary);
+    background-color: #EFF6FF;
+}
 html:not(.dark) .axis-hscroll { scrollbar-color: #B7C9DE transparent; }
 html:not(.dark) .axis-task-table tr.timer-running-row td { background-color: #E6F2FF; }
 html:not(.dark) .axis-task-table tr.timer-running-row:hover td { background-color: #DCEBFC; }
@@ -118,9 +131,14 @@ html:not(.dark) .axis-progress-track__thumb {
 }
 html:not(.dark) #header-theme-toggle > i { color: var(--light-primary-dark); }
 
-/* Header brand: the white logo is recoloured to the dark navy brand tone. */
+/* Header brand: the logo stays white in both themes; on the white header it sits on a brand-blue tile. */
+html:not(.dark) .axis-topbar__logo,
+html:not(.dark) .axis-topbar__logo:hover {
+    background: var(--light-primary-dark);
+}
 html:not(.dark) .axis-topbar__logo img {
-    filter: brightness(0) saturate(100%) invert(10%) sepia(30%) saturate(1800%) hue-rotate(197deg) brightness(92%) contrast(95%);
+    width: 28px;
+    height: 28px;
 }
 
 /* Horizontal navigation: light navigation surfaces. */
@@ -253,8 +271,9 @@ html:not(.dark) .axis-topbar-pill--status[data-state="error"] > i:first-child { 
 html:not(.dark) .axis-topbar-pill--timer { color: var(--light-primary-dark); }
 
 html:not(.dark) .sticky-filter-dock {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 249, 253, 0.97) 100%);
-    box-shadow: 0 14px 34px -12px rgba(15, 35, 70, 0.18), 0 0 0 1px rgba(47, 111, 214, 0.06) inset;
+    border-color: var(--light-border-strong);
+    background: linear-gradient(180deg, #FFFFFF 0%, #F5F9FD 100%);
+    box-shadow: 0 14px 30px -12px rgba(15, 35, 70, 0.28), 0 0 0 1px rgba(47, 111, 214, 0.06) inset;
 }
 html:not(.dark) .axis-profile-card {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 250, 254, 0.97) 100%);
@@ -264,10 +283,10 @@ html:not(.dark) .axis-account-menu {
     border-color: var(--light-border);
     box-shadow: 0 14px 34px -12px rgba(15, 35, 70, 0.24);
 }
-html:not(.dark) .axis-account-menu [role='menuitem'] {
+html:not(.dark) .axis-account-menu :is([role='menuitem'], [role='menuitemradio']) {
     color: var(--light-text) !important;
 }
-html:not(.dark) .axis-account-menu [role='menuitem']:hover {
+html:not(.dark) .axis-account-menu :is([role='menuitem'], [role='menuitemradio']):hover {
     color: var(--light-primary-dark) !important;
     background-color: var(--light-surface-soft);
 }
@@ -332,3 +351,110 @@ html:not(.dark) .axis-dp-preset:hover { color: var(--light-primary-dark); }
     html:not(.dark) button[title*="Reset"]:hover svg { color: var(--light-primary-dark) !important; }
     html:not(.dark) button:hover .fa-trash-can { color: var(--light-danger) !important; }
 }
+
+/*
+| AXIS — Warm Paper theme
+| A light theme: the root drops `.dark` and gains data-theme="paper". It keeps the light theme's
+| layout and the same blue accents, and swaps the cool white/grey surfaces for warm cream ones.
+| Every rule is scoped to html[data-theme="paper"], so the Dark and Light themes are untouched.
+*/
+html[data-theme="paper"]:not(.dark) {
+    --sales-bg1: #F3ECDD;
+    --sales-bg2: #FAF6EC;
+    --sales-glass: rgba(255, 252, 245, 0.90);
+    --sales-glass2: rgba(255, 252, 245, 0.96);
+    --sales-border: #E3D8C2;
+    --sales-divider: #EBE2CE;
+    --sales-text: #2A2216;
+    --sales-muted: #5C503B;
+    --sales-faint: #6B5F49;
+    --sales-shadow: 0 14px 34px -12px rgba(70, 52, 22, 0.20);
+    --sales-surface: linear-gradient(145deg, rgba(255, 252, 245, 0.98), rgba(248, 242, 230, 0.96));
+
+    --light-bg: #F6F0E4;
+    --light-surface: #FFFCF5;
+    --light-surface-soft: #F2EBDC;
+    --light-border: #E3D8C2;
+    --light-border-strong: #CDBE9E;
+    --light-text: #2A2216;
+    --light-muted: #5C503B;
+    --light-faint: #6B5F49;
+    --light-warning: #8A5A00;
+}
+html[data-theme="paper"]:not(.dark) body {
+    background-image:
+        radial-gradient(circle at 8% 10%, rgba(198, 160, 92, 0.10), transparent 27%),
+        radial-gradient(circle at 88% 0%, rgba(47, 111, 214, 0.04), transparent 24%),
+        linear-gradient(135deg, #F3ECDD, #FAF6EC);
+}
+html[data-theme="paper"]:not(.dark) ::-webkit-scrollbar-track { background: #EFE7D5; }
+html[data-theme="paper"]:not(.dark) ::-webkit-scrollbar-thumb { background: #CDBE9E; }
+html[data-theme="paper"]:not(.dark) ::-webkit-scrollbar-thumb:hover { background: #B8A682; }
+html[data-theme="paper"]:not(.dark) .axis-hscroll { scrollbar-color: #CDBE9E transparent; }
+
+/* Bars and panels */
+html[data-theme="paper"]:not(.dark) .axis-topbar { background: rgba(255, 252, 245, 0.96); }
+html[data-theme="paper"]:not(.dark) .axis-topbar--nav { background: #FFFCF5; }
+html[data-theme="paper"]:not(.dark) .axis-drawer__footer,
+html[data-theme="paper"]:not(.dark) .axis-palette__footer { background: #F6F0E4; }
+html[data-theme="paper"]:not(.dark) .axis-drawer__overlay { background: rgba(42, 34, 22, 0.38); }
+html[data-theme="paper"]:not(.dark) .axis-modal-overlay { background: rgba(42, 34, 22, 0.36); }
+html[data-theme="paper"]:not(.dark) .axis-side-backdrop:not(.hidden) { background: rgba(42, 34, 22, 0.32); }
+html[data-theme="paper"]:not(.dark) .sticky-filter-dock {
+    background: linear-gradient(180deg, #FFFCF5 0%, #F6F0E4 100%);
+    box-shadow: 0 14px 30px -12px rgba(70, 52, 22, 0.30), 0 0 0 1px rgba(160, 130, 70, 0.08) inset;
+}
+html[data-theme="paper"]:not(.dark) #page-task-detail .axis-task-detail-toolbar {
+    background: #FFFCF5;
+    box-shadow: 0 14px 30px -12px rgba(70, 52, 22, 0.30), 0 0 0 1px rgba(160, 130, 70, 0.08) inset;
+}
+html[data-theme="paper"]:not(.dark) .axis-profile-card {
+    background: linear-gradient(180deg, rgba(255, 252, 245, 0.98) 0%, rgba(248, 242, 230, 0.97) 100%);
+}
+html[data-theme="paper"]:not(.dark) .axis-account-menu {
+    background: #FFFCF5;
+    box-shadow: 0 14px 34px -12px rgba(70, 52, 22, 0.28);
+}
+
+/* Tables */
+html[data-theme="paper"]:not(.dark) .ent-table th { background-color: #F2EBDC; }
+html[data-theme="paper"]:not(.dark) .axis-wide-table {
+    --cell-bg: #FFFCF5;
+    --cell-bg-hover: #F8F1E1;
+    --head-bg: #F2EBDC;
+}
+html[data-theme="paper"]:not(.dark) #page-task-detail .axis-task-table .border-transparent:hover { background-color: #F6F0E4; }
+html[data-theme="paper"]:not(.dark) #page-task-detail .axis-task-table .border-transparent:focus { background-color: #FFF8E6; }
+html[data-theme="paper"]:not(.dark) .axis-task-table tr.timer-running-row td { background-color: #FBF0D2; }
+html[data-theme="paper"]:not(.dark) .axis-task-table tr.timer-running-row:hover td { background-color: #F6E5B8; }
+html[data-theme="paper"]:not(.dark) .axis-board-col { background: #F4EDDC; }
+html[data-theme="paper"]:not(.dark) .axis-progress-track__rail { background: #E6DCC6; }
+
+/* Cards and chips */
+html[data-theme="paper"]:not(.dark) .axis-list-card,
+html[data-theme="paper"]:not(.dark) .axis-team-chip,
+html[data-theme="paper"]:not(.dark) .axis-note-tab,
+html[data-theme="paper"]:not(.dark) .axis-note-empty,
+html[data-theme="paper"]:not(.dark) .axis-note,
+html[data-theme="paper"]:not(.dark) .axis-note-composer { background-color: #F8F2E4; }
+html[data-theme="paper"]:not(.dark) .axis-list-card:hover,
+html[data-theme="paper"]:not(.dark) .axis-team-chip:hover { background-color: #F1E9D5; }
+html[data-theme="paper"]:not(.dark) .dash-module-card {
+    background: #FFFCF5;
+    box-shadow: 0 8px 20px rgba(70, 52, 22, 0.12);
+}
+html[data-theme="paper"]:not(.dark) .dash-module-card:hover {
+    background: #FFFEF9;
+    box-shadow: 0 12px 26px rgba(70, 52, 22, 0.16);
+}
+html[data-theme="paper"]:not(.dark) .dash-card-stat { background: #F6F0E4; }
+html[data-theme="paper"]:not(.dark) .axis-report-subitem { background-color: #FFFCF5; }
+
+/* Native controls and hover tints */
+html[data-theme="paper"]:not(.dark) .ent-input option,
+html[data-theme="paper"]:not(.dark) .axis-input option,
+html[data-theme="paper"]:not(.dark) select.axis-input option,
+html[data-theme="paper"]:not(.dark) select.axis-status-select option,
+html[data-theme="paper"]:not(.dark) select.axis-assignee-select option,
+html[data-theme="paper"]:not(.dark) select.axis-priority-select option { background-color: #FFFCF5; }
+html[data-theme="paper"]:not(.dark) [class*="hover:bg-white/"]:hover { background-color: #EFE6D2; }

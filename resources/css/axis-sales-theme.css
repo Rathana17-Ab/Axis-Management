@@ -59,9 +59,15 @@ body {
 .ent-card { border-radius: 18px; }
 /* Sticky filter bars overlay scrolling rows: a solid base keeps their controls readable. */
 .sticky-filter-dock {
+    top: 0;
+    z-index: 35;
     border-radius: 17px;
-    background: linear-gradient(180deg, rgba(23, 55, 100, 0.98) 0%, rgba(15, 41, 76, 0.98) 100%);
-    box-shadow: 0 20px 42px -12px rgba(4, 10, 24, 0.85), 0 0 0 1px rgba(125, 211, 252, 0.08) inset;
+    border-color: rgba(125, 211, 252, 0.32);
+    /* Fully solid: rows scrolling underneath must never show through the controls. */
+    background: linear-gradient(180deg, #173764 0%, #0F294C 100%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 16px 32px -10px rgba(2, 8, 22, 0.9), 0 0 0 1px rgba(125, 211, 252, 0.10) inset;
 }
 .axis-profile-card {
     background: linear-gradient(180deg, rgba(20, 42, 78, 0.98) 0%, rgba(13, 29, 56, 0.98) 100%);
@@ -72,10 +78,21 @@ body {
     border-color: rgba(125, 211, 252, 0.3);
     box-shadow: 0 18px 44px -12px rgba(2, 6, 16, 0.9);
 }
-.axis-account-menu [role='menuitem'] {
+.axis-account-menu :is([role='menuitem'], [role='menuitemradio']) {
     color: #E2E8F0 !important;
 }
-.axis-account-menu [role='menuitem']:hover {
+/* Theme picker swatches: a fixed preview of each theme (surface + accent), the same in every theme. */
+.axis-theme-swatch {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+}
+.axis-theme-swatch--dark { background: linear-gradient(135deg, #10294D 55%, #2EC6E8 55%); }
+.axis-theme-swatch--light { background: linear-gradient(135deg, #FFFFFF 55%, #2F6FD6 55%); }
+.axis-theme-swatch--paper { background: linear-gradient(135deg, #F6F0E4 55%, #2F6FD6 55%); }
+.axis-account-menu :is([role='menuitem'], [role='menuitemradio']):hover {
     color: #FFFFFF !important;
     background-color: rgba(255, 255, 255, 0.1);
 }
@@ -506,6 +523,97 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     .axis-command-actions { margin-left: 0; }
 }
 
+#page-task-detail .axis-task-detail-toolbar {
+    display: grid;
+    grid-template-columns: minmax(210px, 0.9fr) minmax(0, 3fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    /* Solid like the other sticky filter bars (the glass surface let table rows show through). */
+    background: linear-gradient(180deg, #173764 0%, #0F294C 100%);
+    box-shadow: 0 16px 32px -10px rgba(2, 8, 22, 0.9), 0 0 0 1px rgba(125, 211, 252, 0.10) inset;
+}
+#page-task-detail .axis-task-detail-filters {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+#page-task-detail .axis-task-detail-filters .axis-select-control {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding-inline: 10px;
+}
+#page-task-detail .axis-task-detail-toolbar .axis-command-search {
+    width: 100%;
+    min-width: 0;
+}
+#page-task-detail .axis-task-detail-toolbar .axis-command-actions { margin-left: 0; }
+#page-task-detail #td-results-card { border-radius: 14px; }
+#page-task-detail .axis-task-list-heading {
+    padding: 14px 18px;
+    border-bottom-color: var(--sales-divider);
+}
+#page-task-detail .axis-task-list-title { font-size: 14px; font-weight: 650; }
+#page-task-detail .axis-task-list-count { color: var(--sales-muted); font-size: 12px; }
+#page-task-detail .axis-task-table {
+    min-width: 1530px;
+    table-layout: fixed;
+}
+#page-task-detail .axis-task-table :is(th, td):nth-child(1) { width: 280px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(2) { width: 145px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(3) { width: 165px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(4) { width: 255px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(5) { width: 120px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(6) { width: 180px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(7) { width: 130px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(8) { width: 75px; }
+#page-task-detail .axis-task-table :is(th, td):nth-child(9) { width: 180px; }
+#page-task-detail .axis-task-table td:nth-child(1) > div,
+#page-task-detail .axis-task-table td:nth-child(3) > div,
+#page-task-detail .axis-task-table td:nth-child(4) > div,
+#page-task-detail .axis-task-table td:nth-child(6) > div {
+    width: 100%;
+    max-width: 100%;
+}
+#page-task-detail .axis-task-table .axis-deadline-cell { max-width: 100%; }
+#page-task-detail .axis-task-table .border-transparent {
+    border-color: transparent;
+    background-color: transparent;
+}
+#page-task-detail .axis-task-table .border-transparent:hover {
+    border-color: var(--sales-border);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+#page-task-detail .axis-task-table .border-transparent:focus {
+    border-color: var(--sales-signal);
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+@media (max-width: 1279px) {
+    #page-task-detail .axis-task-detail-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+    #page-task-detail .axis-task-detail-toolbar .axis-command-actions {
+        grid-column: 2;
+        justify-self: end;
+    }
+    #page-task-detail .axis-task-detail-filters {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 639px) {
+    #page-task-detail .axis-task-detail-toolbar { grid-template-columns: minmax(0, 1fr); }
+    #page-task-detail .axis-task-detail-toolbar .axis-command-search,
+    #page-task-detail .axis-task-detail-filters,
+    #page-task-detail .axis-task-detail-toolbar .axis-command-actions {
+        grid-column: 1;
+    }
+    #page-task-detail .axis-task-detail-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #page-task-detail .axis-task-detail-toolbar .axis-command-actions { justify-self: end; }
+}
+
 /* Wide data tables (projects, modules) — pinned name/actions columns, sortable headers, row action buttons.
    Cells get one solid tone so content scrolling under the pinned columns never shows through. */
 .axis-wide-table { --cell-bg: #142F5C; --cell-bg-hover: #183866; --head-bg: #18345F; }
@@ -689,12 +797,12 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     background: rgba(8, 29, 63, 0.96);
     overflow-x: auto;
 }
-/* Items sit together in the centre with even 36px gaps. */
+/* Items start at the left with even 36px gaps. */
 .axis-nav-list {
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 36px;
     min-height: 52px;
     width: max-content;
