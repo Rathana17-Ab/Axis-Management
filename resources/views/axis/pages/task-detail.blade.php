@@ -76,14 +76,6 @@
                         </dl>
                     </div>
 
-                    <!-- 2. Task KPI strip (same axis kpi-card component as the Projects page), filled by refreshDetailSummaryCards() -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="task-kpi-strip">
-                        <x-axis.kpi-card key="td-progress" accent="cyan" icon="fa-chart-line" status="In progress" title="Overall progress" />
-                        <x-axis.kpi-card key="td-done" accent="emerald" icon="fa-circle-check" status="0% done" title="Tasks done" />
-                        <x-axis.kpi-card key="td-time" accent="violet" icon="fa-stopwatch" status="Paused" title="Time logged" />
-                        <x-axis.kpi-card key="td-issues" accent="amber" icon="fa-bug" status="All fixed" title="Issues & fixes" />
-                    </div>
-
                     <!-- 4. Task filter command bar: one row of search, filters and actions (Axis Sales pattern) -->
                     <div id="sticky-task-filter-bar" class="sticky-filter-dock axis-command-bar flex flex-wrap items-center gap-2">
                         <label class="axis-field-shell axis-command-search flex items-center">

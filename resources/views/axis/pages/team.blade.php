@@ -2,6 +2,8 @@
                 <!-- PAGE 6: TEAM & LOGIN ACCESS (`team`)                                  -->
                 <!-- ===================================================================== -->
                 <div id="page-team" @class(['app-page', 'active-page' => $initialPage === 'team', 'space-y-5'])>
+                    @include('axis.partials.setup-tabs', ['setupTab' => 'team'])
+
                     <div class="grid gap-5 lg:grid-cols-2">
                         <div class="ent-card overflow-hidden">
                             <div class="px-5 py-4 border-b border-sky-400/15 flex items-center justify-between gap-3">

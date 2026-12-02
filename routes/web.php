@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthenticatedSessionController;
 use App\Http\Controllers\AxisWorkspaceController;
 use App\Http\Controllers\CtoReportController;
+use App\Http\Controllers\DailyPlanController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FeatureUpgradeController;
 use App\Http\Controllers\ModuleController;
@@ -44,6 +45,8 @@ Route::redirect('/', '/admin/dashboard');
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     // Workspace shell: each URL hydrates the full state and opens the matching page.
     Route::get('/dashboard', [AxisWorkspaceController::class, 'index'])->name('dashboard');
+    Route::get('/setup', [AxisWorkspaceController::class, 'index'])->name('setup.index');
+    Route::get('/daily-plan', [AxisWorkspaceController::class, 'index'])->name('daily-plan.index');
     Route::get('/profile', [AxisWorkspaceController::class, 'index'])->name('profile');
     Route::post('/profile/photo', [ProfilePhotoController::class, 'store'])->name('profile.photo.store');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
@@ -86,6 +89,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::patch('/issues/{issue}', [TaskIssueNoteController::class, 'update'])->name('issues.update');
         Route::post('/issues/{issue}/cycle-status', [TaskIssueNoteController::class, 'cycleStatus'])->name('issues.cycle');
         Route::delete('/issues/{issue}', [TaskIssueNoteController::class, 'destroy'])->name('issues.destroy');
+
+        Route::get('/daily-plans/{date}', [DailyPlanController::class, 'show'])->name('daily-plans.show');
+        Route::put('/daily-plans/{date}', [DailyPlanController::class, 'update'])->name('daily-plans.update');
+        Route::post('/daily-plans/{date}/send', [DailyPlanController::class, 'send'])->name('daily-plans.send');
 
         Route::post('/cto-reports', [CtoReportController::class, 'store'])->name('reports.store');
         Route::get('/cto-reports/{report}', [CtoReportController::class, 'show'])->name('reports.show');

@@ -8,16 +8,22 @@
             <div class="axis-topbar-wrap shrink-0 z-40 relative select-none">
                 <header class="axis-topbar">
 
-                    <!-- Opens the sidebar on screens narrower than 1024px -->
-                    <button type="button" id="sb-open-btn" onclick="toggleSidebar(true)" class="axis-topbar-icon-btn axis-sidebar-toggle" aria-label="Open the menu" aria-controls="eot-sidebar" aria-expanded="false">
-                        <i class="fa-solid fa-bars" aria-hidden="true"></i>
-                    </button>
+                    <!-- Brand: logo and name (the name hides on narrow bars, the logo always shows) -->
+                    <div class="axis-topbar__brand">
+                        <button type="button" onclick="switchPage('dashboard')" class="axis-topbar__logo" aria-label="Axis Management — Main Task">
+                            <img src="{{ asset('images/brand/axis-symbol-white.png') }}?v={{ filemtime(public_path('images/brand/axis-symbol-white.png')) }}" alt="" aria-hidden="true" width="40" height="40" class="block w-10 h-10 object-contain">
+                        </button>
+                        <div class="tb-show-md min-w-0">
+                            <div class="text-[16px] font-semibold text-white leading-tight whitespace-nowrap">Axis Management</div>
+                            <div class="text-xs text-slate-400 mt-0.5 whitespace-nowrap">Project hub</div>
+                        </div>
+                    </div>
+
+                    <span class="axis-topbar__divider tb-show-sm" aria-hidden="true"></span>
 
                     <!-- Page title + breadcrumb -->
                     <div class="axis-topbar__heading">
                         <div class="axis-topbar__subtitle flex items-center gap-1.5 min-w-0">
-                            <button type="button" onclick="switchPage('dashboard')" class="axis-topbar__crumb tb-show-sm shrink-0">Axis Management</button>
-                            <span class="text-white/40 tb-show-sm shrink-0" aria-hidden="true">·</span>
                             <button type="button" id="header-section-label" onclick="openHeaderSection()" class="axis-topbar__crumb truncate">Project Management</button>
                         </div>
                         <div class="flex items-center gap-2 min-w-0">
@@ -55,8 +61,8 @@
 
                     <!-- Actions -->
                     <div class="flex items-center gap-2 shrink-0">
-                        <select id="header-module-select" onchange="if(this.value) openProjectTaskList(parseInt(this.value, 10))" class="ent-input tb-show-3xl h-11 px-3.5 w-48 text-sm shrink-0" aria-label="Jump to a product">
-                            <option value="">Jump to a product…</option>
+                        <select id="header-module-select" onchange="jumpToProduct(this.value)" class="ent-input tb-show-xl h-11 px-3.5 w-48 text-sm shrink-0" aria-label="Select a product">
+                            <option value="">Select product…</option>
                         </select>
 
                         <button type="button" id="header-create-btn" onclick="triggerHeaderContextCreate(this)" class="axis-topbar-create btn-primary-glass" title="Create" aria-label="Create">
@@ -96,16 +102,37 @@
                                 <i class="fa-solid fa-chevron-down text-[10px] text-slate-300 shrink-0" aria-hidden="true"></i>
                             </button>
 
-                            <div id="header-profile-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-48 overflow-hidden" role="menu" aria-labelledby="header-profile-btn">
-                                <button type="button" role="menuitem" data-profile-menu-item onclick="switchPage('profile')" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-slate-100 transition-colors hover:bg-white/10 hover:text-white">
-                                    <i class="fa-regular fa-user text-[11px] text-slate-300" aria-hidden="true"></i>
-                                    <span>Profile</span>
-                                </button>
+                            <div id="header-profile-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] overflow-hidden" role="menu" aria-labelledby="header-profile-btn">
+                                {{-- Who is signed in --}}
+                                <div class="flex items-center gap-3 px-4 py-4" role="none">
+                                    @if ($currentUser?->avatarUrl)
+                                        <img src="{{ $currentUser->avatarUrl }}" alt="" aria-hidden="true"
+                                             class="h-11 w-11 shrink-0 rounded-xl border border-sky-400/25 bg-sky-500/10 object-cover">
+                                    @else
+                                        <span class="h-11 w-11 shrink-0 rounded-xl bg-gradient-to-br from-[#2F6FD6] to-[#2EC6E8] text-white font-bold text-sm flex items-center justify-center" aria-hidden="true">
+                                            {{ $currentUser?->initials }}
+                                        </span>
+                                    @endif
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-semibold text-white truncate">{{ $currentUser?->name }}</div>
+                                        @if (filled($currentUser?->job_title))
+                                            <div class="text-xs text-slate-300 truncate mt-0.5">{{ $currentUser->job_title }}</div>
+                                        @endif
+                                        <div class="text-xs text-slate-400 truncate mt-0.5">{{ $currentUser?->email }}</div>
+                                    </div>
+                                </div>
                                 <div class="border-t border-white/10" aria-hidden="true"></div>
-                                <form method="POST" action="{{ route('logout') }}">
+                                <div class="p-1.5">
+                                    <button type="button" role="menuitem" data-profile-menu-item onclick="switchPage('profile')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-100 transition-colors hover:bg-white/10 hover:text-white">
+                                        <i class="fa-regular fa-user w-4 text-center text-sm text-slate-300" aria-hidden="true"></i>
+                                        <span>Profile</span>
+                                    </button>
+                                </div>
+                                <div class="border-t border-white/10" aria-hidden="true"></div>
+                                <form method="POST" action="{{ route('logout') }}" class="p-1.5">
                                     @csrf
-                                    <button type="submit" id="header-profile-sign-out" role="menuitem" data-profile-menu-item class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-rose-300 transition-colors hover:bg-white/10">
-                                        <i class="fa-solid fa-right-from-bracket text-[11px]" aria-hidden="true"></i>
+                                    <button type="submit" id="header-profile-sign-out" role="menuitem" data-profile-menu-item class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-300 transition-colors hover:bg-white/10">
+                                        <i class="fa-solid fa-right-from-bracket w-4 text-center text-sm" aria-hidden="true"></i>
                                         <span>Sign out</span>
                                     </button>
                                 </form>

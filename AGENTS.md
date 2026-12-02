@@ -8,6 +8,7 @@
 This application is a Laravel application running on PHP 8.4. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
+
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
 - JS packages: check `package.json` for the installed versions.
 
@@ -78,7 +79,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
 - Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+    - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
 
 === php rules ===
 
@@ -156,6 +157,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 The full, authoritative guidelines live in `AXIS_MASTER_DESIGN_AND_DEVELOPMENT_GUIDELINES.md` at the project root. Read it before any design or frontend task. Key rules:
 
 ## Scope — improve what is asked, preserve everything else
+
 - Change only the component or page the user names. A request to improve one component is not permission to redesign the page or other pages.
 - Preserve existing layouts, functionality, content, business logic, calculations, routes, controller behavior, permissions, filters, search, pagination and CRUD.
 - Do not remove features, buttons, fields or information. Do not make unrelated global CSS or shared design-token changes.
@@ -164,6 +166,7 @@ The full, authoritative guidelines live in `AXIS_MASTER_DESIGN_AND_DEVELOPMENT_G
 - Do not proactively modify existing pages; only change code for an explicitly assigned task.
 
 ## Design — no "AI slop"
+
 - Avoid: gradients everywhere, neon/glowing borders, purposeless glassmorphism, excess badges/pills/icons, nested rounded containers, decorative shapes, excess cards/borders/shadows, unnecessary animation, oversized headings/numbers, random accent colors, fake charts or invented statistics.
 - Prefer: clean intentional layouts, clear hierarchy, consistent spacing and typography, restrained color, readable data, practical interactions, appropriate density.
 - Before adding any UI element, confirm it has a real purpose; if the interface is cleaner without it, leave it out.
@@ -171,9 +174,11 @@ The full, authoritative guidelines live in `AXIS_MASTER_DESIGN_AND_DEVELOPMENT_G
 - Reuse existing components (e.g. `x-axis.drawer`, `x-axis.kpi-card`, the top header) instead of creating new variants.
 
 ## Decision priority
+
 Usability → consistency with AXIS → readability → maintainability → visual quality → decoration.
 
 ## Workflow for every task
+
 1. Understand the exact target and desired outcome.
 2. Inspect the relevant files and existing components before editing.
 3. Evaluate real weaknesses only — do not invent problems.

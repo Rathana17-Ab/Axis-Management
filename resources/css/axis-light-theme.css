@@ -90,6 +90,18 @@ html:not(.dark) .dash-module-card:hover {
     background: #FBFDFF;
     box-shadow: 0 12px 26px rgba(15, 35, 70, 0.14);
 }
+html:not(.dark) .dash-module-card { --dash-card-accent: #2F6FD6; }
+html:not(.dark) .dash-module-card--finished { --dash-card-accent: #12A150; }
+html:not(.dark) .dash-module-card--not-started { --dash-card-accent: #D98A00; }
+html:not(.dark) .dash-card-stat {
+    background: #F5F8FC;
+    border-color: var(--light-border);
+}
+html:not(.dark) .dash-card-code {
+    background: #EAF2FD;
+    border-color: #C8DAF5;
+    color: var(--light-primary-dark);
+}
 html:not(.dark) .axis-module-switch:hover,
 html:not(.dark) .axis-module-switch[aria-expanded="true"],
 html:not(.dark) .axis-module-menu__item:hover,
@@ -106,18 +118,18 @@ html:not(.dark) .axis-progress-track__thumb {
 }
 html:not(.dark) #header-theme-toggle > i { color: var(--light-primary-dark); }
 
-/* Sidebar: dark logo and light navigation surfaces. */
-html:not(.dark) #eot-sidebar.axis-sidebar { background: #FFFFFF; }
-html:not(.dark) .axis-sidebar__logo img {
+/* Header brand: the white logo is recoloured to the dark navy brand tone. */
+html:not(.dark) .axis-topbar__logo img {
     filter: brightness(0) saturate(100%) invert(10%) sepia(30%) saturate(1800%) hue-rotate(197deg) brightness(92%) contrast(95%);
 }
-html:not(.dark) .axis-sidebar__item:hover,
-html:not(.dark) .axis-sidebar__pin:hover,
-html:not(.dark) .axis-sidebar__profile:hover {
+
+/* Horizontal navigation: light navigation surfaces. */
+html:not(.dark) .axis-topbar--nav { background: #FFFFFF; }
+html:not(.dark) .axis-nav-link:hover {
     background: var(--light-surface-soft);
     color: var(--light-text);
 }
-html:not(.dark) .axis-sidebar__item.nav-active {
+html:not(.dark) .axis-nav-link.nav-active {
     background: var(--sales-primary);
     color: #FFFFFF;
 }

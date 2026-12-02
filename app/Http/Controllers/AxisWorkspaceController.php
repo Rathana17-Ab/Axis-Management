@@ -16,6 +16,7 @@ use App\Http\Resources\RoleResource;
 use App\Http\Resources\TeamMemberResource;
 use App\Http\Resources\TeamResource;
 use App\Http\Resources\WorkQueueResource;
+use App\Jobs\SendDailyPlanToTelegram;
 use App\Models\CtoReport;
 use App\Models\Department;
 use App\Models\FeatureUpgrade;
@@ -43,6 +44,8 @@ class AxisWorkspaceController extends Controller
      */
     private const PAGES = [
         'admin.dashboard' => 'dashboard',
+        'admin.setup.index' => 'setup',
+        'admin.daily-plan.index' => 'daily-plan',
         'admin.profile' => 'profile',
         'admin.projects.index' => 'projects',
         'admin.modules.index' => 'modules',
@@ -95,6 +98,7 @@ class AxisWorkspaceController extends Controller
         'tasks.store', 'tasks.update', 'tasks.timer.toggle', 'tasks.timer.reset', 'tasks.destroy',
         'issues.store', 'issues.update', 'issues.cycle', 'issues.destroy',
         'reports.store', 'reports.show', 'reports.update', 'reports.destroy',
+        'daily-plans.show', 'daily-plans.update', 'daily-plans.send',
         'team.store', 'team.update', 'team.toggle-login', 'team.password', 'team.destroy', 'user-roles.update',
         'presence.index',
         'roles.index',
@@ -274,11 +278,14 @@ class AxisWorkspaceController extends Controller
                 'canManageP18' => $canManageP18,
                 'canManageRecords' => $canManageRecords,
                 'canReorderModules' => static::canReorderModules($currentUser),
+                'telegramConfigured' => SendDailyPlanToTelegram::isConfigured(),
                 'handlers' => $handlers,
                 'routes' => collect(self::API_ROUTES)
                     ->mapWithKeys(fn (string $name): array => [$name => $this->routeTemplate('admin.api.'.$name)]),
                 'pageUrls' => [
                     'dashboard' => route('admin.dashboard', absolute: false),
+                    'setup' => route('admin.setup.index', absolute: false),
+                    'daily-plan' => route('admin.daily-plan.index', absolute: false),
                     'profile' => route('admin.profile', absolute: false),
                     'projects' => route('admin.projects.index', absolute: false),
                     'modules' => route('admin.modules.index', absolute: false),

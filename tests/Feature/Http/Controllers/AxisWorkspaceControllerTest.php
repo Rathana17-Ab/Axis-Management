@@ -22,12 +22,93 @@ it('opens the workspace on the page matching each admin route', function (string
         ->assertDontSee('id="header-typography-btn"', false);
 })->with([
     'dashboard' => ['admin.dashboard', 'dashboard'],
+    'setup' => ['admin.setup.index', 'setup'],
+    'daily plan' => ['admin.daily-plan.index', 'daily-plan'],
     'profile' => ['admin.profile', 'profile'],
     'projects' => ['admin.projects.index', 'projects'],
     'modules' => ['admin.modules.index', 'modules'],
     'cto reports' => ['admin.reports.index', 'reports'],
     'team' => ['admin.team.index', 'team'],
 ]);
+
+it('shows the combined setup lists and retains team management access', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('admin.setup.index'))
+        ->assertOk()
+        ->assertSee('id="setup-projects-tbody"', false)
+        ->assertSee('id="setup-products-tbody"', false)
+        ->assertDontSee('id="setup-tasks-tbody"', false)
+        ->assertSee("switchPage('team')", false);
+});
+
+it('shows Set Up and Team management as tabs in the same place', function () {
+    $this->actingAs(User::factory()->create());
+
+    $response = $this->get(route('admin.team.index'))->assertOk();
+
+    // Both pages render the same tab bar; each marks its own tab as current.
+    expect($response->getContent())
+        ->toMatch('/id="setup-tab-overview-overview" onclick="switchPage\(\'setup\'\)"\s+aria-current="page"/')
+        ->toMatch('/id="setup-tab-overview-team" onclick="switchPage\(\'team\'\)"\s+class=/')
+        ->toMatch('/id="setup-tab-team-overview" onclick="switchPage\(\'setup\'\)"\s+class=/')
+        ->toMatch('/id="setup-tab-team-team" onclick="switchPage\(\'team\'\)"\s+aria-current="page"/')
+        ->not->toContain('team-back-to-setup');
+});
+
+it('replaces standalone project menus with Set Up and Daily Plan', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('id="nav-setup"', false)
+        ->assertSee('id="nav-daily-plan"', false)
+        ->assertDontSee('id="nav-projects"', false)
+        ->assertDontSee('id="nav-modules"', false)
+        ->assertDontSee('id="nav-task-detail"', false);
+});
+
+it('shows the selected-date task schedule on Daily Plan', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertSee('id="daily-plan-date"', false)
+        ->assertSee('id="daily-plan-tasks-tbody"', false);
+});
+
+it('gives only leaders the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
+    config(['services.telegram.bot_token' => 'token', 'services.telegram.daily_plan_chat_id' => '-100123']);
+    $member = $isLeader ? User::factory()->leader()->create() : User::factory()->create();
+
+    $response = $this->actingAs($member)->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['telegramConfigured'] === true);
+
+    $isLeader
+        ? $response->assertSee('id="daily-plan-save"', false)->assertSee('id="daily-plan-add-task"', false)
+        : $response->assertDontSee('id="daily-plan-save"', false)->assertDontSee('id="daily-plan-add-task"', false);
+})->with(['leader' => true, 'member' => false]);
+
+it('shows setup create actions only to leaders', function () {
+    $this->actingAs(User::factory()->leader()->create());
+
+    $this->get(route('admin.setup.index'))
+        ->assertOk()
+        ->assertSee('id="setup-create-project"', false)
+        ->assertSee('id="setup-create-product"', false)
+        ->assertDontSee('id="setup-create-task"', false);
+});
+
+it('hides setup create actions from non-leaders', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('admin.setup.index'))
+        ->assertOk()
+        ->assertDontSee('id="setup-create-project"', false)
+        ->assertDontSee('id="setup-create-product"', false)
+        ->assertDontSee('id="setup-create-task"', false);
+});
 
 it('shows team management controls to a leader', function () {
     $this->actingAs(User::factory()->leader()->create());
@@ -509,16 +590,15 @@ it('shows the live in-progress count in the projects metadata pills', function (
         ->assertSee('<span id="meta-active-count">2 active</span>', false);
 });
 
-it('renders the task page KPI strip with the shared KPI card', function () {
+it('shows the task page without the overall summary cards', function () {
     $this->actingAs(User::factory()->create());
     $project = Module::factory()->create();
 
     $this->get(route('admin.projects.tasks', $project))
         ->assertOk()
-        ->assertSee('id="task-kpi-strip"', false)
-        ->assertSeeInOrder(['Overall progress', 'Tasks done', 'Time logged', 'Issues &amp; fixes'], false)
-        ->assertDontSee('Issues &amp;amp; fixes', false)
-        ->assertSee('id="kpi-td-time"', false);
+        ->assertSee('id="tasks-tbody"', false)
+        ->assertDontSee('id="task-kpi-strip"', false)
+        ->assertDontSee('Overall progress');
 });
 
 it('does not show a fabricated notification count on the header bell', function () {

@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\TelegramDeliveryStatus;
+use App\Enums\WorkspacePermission;
+use App\Http\Requests\SaveDailyPlanRequest;
+use App\Http\Resources\DailyPlanResource;
+use App\Jobs\SendDailyPlanToTelegram;
+use App\Models\DailyPlan;
+use App\Models\DailyPlanItem;
+use App\Models\ProjectTask;
+use App\Models\RecordShare;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class DailyPlanController extends Controller
+{
+    /**
+     * Relations returned with a plan.
+     *
+     * @var list<string>
+     */
+    private const RELATIONS = ['createdBy', 'items.assignee', 'items.task'];
+
+    /**
+     * The saved plan for a date, or `data: null` when none has been saved yet.
+     */
+    public function show(string $date): JsonResponse|DailyPlanResource
+    {
+        $plan = DailyPlan::query()
+            ->whereDate('plan_date', $this->planDate($date))
+            ->with(self::RELATIONS)
+            ->first();
+
+        if ($plan === null) {
+            return response()->json(['data' => null]);
+        }
+
+        return DailyPlanResource::make($this->withVisibleItems($plan));
+    }
+
+    /**
+     * Save the day's assignments (replacing the earlier ones) and post or update the plan in Telegram. Leaders only.
+     */
+    public function update(SaveDailyPlanRequest $request, string $date): DailyPlanResource
+    {
+        $this->authorizeTeamLeader('Only team leaders can save the daily plan.');
+        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+
+        $planDate = $this->planDate($date);
+        $items = $request->validated('items');
+
+        $plan = DB::transaction(function () use ($planDate, $items): DailyPlan {
+            $plan = DailyPlan::query()->whereDate('plan_date', $planDate)->lockForUpdate()->first()
+                ?? new DailyPlan(['plan_date' => $planDate]);
+
+            $plan->created_by_id = $this->actingMember()?->id;
+            $plan->save();
+
+            $plan->items()->delete();
+            $plan->items()->createMany(collect($items)->values()->map(fn (array $item, int $index): array => [
+                'project_task_id' => $item['task_id'],
+                'user_id' => $item['user_id'] ?? null,
+                'sort_order' => $index + 1,
+            ])->all());
+
+            return $plan;
+        });
+
+        $this->queueTelegramDelivery($plan);
+
+        return DailyPlanResource::make($plan->fresh(self::RELATIONS));
+    }
+
+    /**
+     * Send the saved plan to Telegram again, e.g. after a failed delivery. Leaders only.
+     */
+    public function send(string $date): DailyPlanResource
+    {
+        $this->authorizeTeamLeader('Only team leaders can send the daily plan.');
+
+        $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
+
+        $this->queueTelegramDelivery($plan);
+
+        return DailyPlanResource::make($plan->fresh(self::RELATIONS));
+    }
+
+    /**
+     * Queue the Telegram post, or record right away that the bot is not set up.
+     */
+    private function queueTelegramDelivery(DailyPlan $plan): void
+    {
+        if (! SendDailyPlanToTelegram::isConfigured()) {
+            $plan->forceFill([
+                'telegram_status' => TelegramDeliveryStatus::Failed,
+                'telegram_error' => 'Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_DAILY_PLAN_CHAT_ID to .env.',
+            ])->save();
+
+            return;
+        }
+
+        $plan->forceFill(['telegram_status' => TelegramDeliveryStatus::Sending, 'telegram_error' => null])->save();
+
+        SendDailyPlanToTelegram::dispatch($plan);
+    }
+
+    /**
+     * Members limited to their own and shared records only see those tasks in the plan.
+     */
+    private function withVisibleItems(DailyPlan $plan): DailyPlan
+    {
+        $user = $this->actingMember();
+
+        if ($user === null || ! $user->hasWorkspaceRole() || $user->hasWorkspacePermission(WorkspacePermission::RecordsViewAll)) {
+            return $plan;
+        }
+
+        $sharedTaskIds = RecordShare::idsByTypeFor($user)[(new ProjectTask)->getMorphClass()] ?? [];
+
+        return $plan->setRelation('items', $plan->items->filter(fn (DailyPlanItem $item): bool => $item->user_id === $user->id
+            || $item->task?->emp_id === $user->id
+            || in_array($item->project_task_id, $sharedTaskIds, true))->values());
+    }
+
+    /**
+     * The plan date from the URL; anything that is not a real calendar date is a 404.
+     */
+    private function planDate(string $date): string
+    {
+        abort_unless(Carbon::canBeCreatedFromFormat($date, 'Y-m-d') && Carbon::createFromFormat('Y-m-d', $date)->format('Y-m-d') === $date, 404);
+
+        return $date;
+    }
+}

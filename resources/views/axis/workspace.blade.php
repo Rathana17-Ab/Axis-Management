@@ -7,19 +7,16 @@
     <!-- ===================================================================== -->
     <!-- MAIN AUTHENTICATED WORKSPACE (Opens Immediately)                      -->
     <!-- ===================================================================== -->
-    <div class="flex-1 flex h-full w-full overflow-hidden">
-
+    <div class="flex-1 flex flex-col h-full w-full min-w-0 overflow-hidden">
+        @include('axis.partials.header')
         @include('axis.partials.header-nav')
 
-        <!-- RIGHT MAIN AREA -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-
-            @include('axis.partials.header')
-
-            <!-- SCROLLABLE PAGE VIEWPORT -->
-            <main id="axis-main" class="flex-1 overflow-y-auto p-5">
+        <!-- SCROLLABLE PAGE VIEWPORT -->
+        <main id="axis-main" class="flex-1 overflow-y-auto p-5">
 
                 @include('axis.pages.dashboard')
+                @include('axis.pages.setup')
+                @include('axis.pages.daily-plan')
                 @include('axis.pages.projects')
                 @include('axis.pages.modules')
                 @include('axis.pages.module-details')
@@ -32,8 +29,7 @@
                 @include('axis.pages.sharing')
                 @include('axis.pages.p18')
 
-            </main>
-        </div>
+        </main>
     </div>
 
     <!-- ===================================================================== -->

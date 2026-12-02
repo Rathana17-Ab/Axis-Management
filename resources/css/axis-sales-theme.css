@@ -123,6 +123,24 @@ body {
 .axis-topbar__subtitle { color: var(--sales-muted); margin: 0 0 2px; }
 .axis-topbar__title { font-size: 14.2px; font-weight: 640; color: var(--sales-text); }
 .axis-topbar__divider { background: var(--sales-border); }
+.axis-topbar__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    padding-right: 6px;
+}
+.axis-topbar__logo {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    transition: background-color .15s ease;
+}
+.axis-topbar__logo:hover { background: var(--sales-glass2); }
+.axis-topbar__logo:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; }
 .axis-topbar-pill,
 .axis-topbar-icon-btn {
     height: 44px;
@@ -593,15 +611,53 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
 
 /* Dashboard module cards: a clearer card surface inside the list panel. */
 .dash-module-card {
-    padding: 16px;
+    --dash-card-accent: #38BDF8;
+    position: relative;
+    overflow: hidden;
+    padding: 18px 16px 14px;
     background: rgba(255, 255, 255, 0.075);
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.18);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+    transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
+/* Status accent: blue = processing, green = finished, amber = not started (matches the status badge). */
+.dash-module-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--dash-card-accent);
+}
+.dash-module-card--finished { --dash-card-accent: #34D399; }
+.dash-module-card--not-started { --dash-card-accent: #FBBF24; }
 .dash-module-card:hover {
     background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(46, 198, 232, 0.55);
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+    border-color: color-mix(in srgb, var(--dash-card-accent) 55%, transparent);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.30);
+    transform: translateY(-2px);
+}
+.dash-card-code {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(46, 198, 232, 0.28);
+    background: rgba(46, 198, 232, 0.12);
+    color: #7DD3FC;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+}
+.dash-card-stat {
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.045);
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash-module-card,
+    .dash-module-card:hover { transition: none; transform: none; }
 }
 
 .axis-board-col {
@@ -626,6 +682,89 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
    keep their own display (and JS `hidden` toggles such as the timer pill keep working). */
 .axis-topbar-wrap { container: topbar / inline-size; }
 .axis-topbar { gap: 10px; }
+/* Horizontal application menu directly below the top header */
+.axis-topbar--nav {
+    min-height: 48px;
+    border-bottom: 1px solid var(--sales-border);
+    background: rgba(8, 29, 63, 0.96);
+    overflow-x: auto;
+}
+/* Items sit together in the centre with even 36px gaps. */
+.axis-nav-list {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 36px;
+    min-height: 52px;
+    width: max-content;
+    min-width: 100%;
+    padding: 8px 24px;
+}
+.axis-nav-link {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 38px;
+    padding: 0 18px;
+    border-radius: 10px;
+    color: var(--sales-muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color .2s ease, color .2s ease, transform .15s ease;
+}
+.axis-nav-link__icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    transition: transform .2s ease;
+}
+.axis-nav-link:hover {
+    background: var(--sales-glass2);
+    color: var(--sales-text);
+}
+.axis-nav-link:hover .axis-nav-link__icon { transform: translateY(-1px) scale(1.08); }
+.axis-nav-link:active { transform: scale(0.97); }
+.axis-nav-link.nav-active {
+    background: var(--sales-primary);
+    color: #FFFFFF;
+}
+.axis-nav-link:focus-visible {
+    outline: 2px solid var(--sales-signal);
+    outline-offset: -2px;
+}
+
+/* Sliding highlight: once JS has placed it, it replaces the active item's own background. */
+.axis-nav-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: 10px;
+    background: var(--sales-primary);
+    box-shadow: 0 4px 12px rgba(47, 111, 214, 0.30);
+    opacity: 0;
+    pointer-events: none;
+}
+.axis-nav-list.has-indicator .axis-nav-indicator { opacity: 1; }
+.axis-nav-list.has-indicator.is-animated .axis-nav-indicator {
+    transition: transform .32s cubic-bezier(.4, 0, .2, 1), width .32s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+}
+.axis-nav-list.has-indicator .axis-nav-link.nav-active,
+.axis-nav-list.has-indicator .axis-nav-link.nav-active:hover {
+    background: transparent;
+    color: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) {
+    .axis-nav-link,
+    .axis-nav-link__icon,
+    .axis-nav-list.has-indicator.is-animated .axis-nav-indicator { transition: none; }
+    .axis-nav-link:hover .axis-nav-link__icon,
+    .axis-nav-link:active { transform: none; }
+}
 .axis-topbar__heading { flex: 0 1 auto; min-width: 0; max-width: 340px; padding-left: 8px; overflow: hidden; }
 /* Middle group grows into free space but never shrinks below its content (the title truncates instead) */
 .axis-topbar__middle { flex: 1 0 auto; }

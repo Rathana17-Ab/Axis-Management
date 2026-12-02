@@ -93,7 +93,7 @@ it('verifies Task Detail page loads with project tasks, live timers, and issue n
     $taskNames = collect($projectData['tasks'])->pluck('name')->all();
     expect($taskNames)->toContain('Sidebar');
 
-    $response->assertSee('id="task-kpi-strip"', false)
+    $response->assertDontSee('id="task-kpi-strip"', false)
         ->assertSee('id="tasks-tbody"', false)
         ->assertSee('id="sticky-task-filter-bar"', false)
         ->assertSee('<textarea id="new-task-issue-enc"', false)

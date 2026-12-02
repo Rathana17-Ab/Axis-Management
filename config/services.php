@@ -31,4 +31,9 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'daily_plan_chat_id' => env('TELEGRAM_DAILY_PLAN_CHAT_ID'),
+    ],
+
 ];
