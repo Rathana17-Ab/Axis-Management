@@ -824,6 +824,83 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     color: var(--sales-signal);
 }
 
+/* ===== Main navigation bar (above the top bar): brand + one tab per page ===== */
+.axis-hnav {
+    position: relative;
+    z-index: 41;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 52px;
+    padding: 0 16px;
+    background: var(--sales-bg2);
+    border-bottom: 1px solid var(--sales-divider);
+}
+.axis-hnav__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 4px;
+    border-radius: 10px;
+    color: var(--sales-text);
+}
+.axis-hnav__logo { width: 40px; height: 40px; object-fit: contain; display: block; }
+.axis-hnav__wordmark { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.axis-hnav__divider { width: 1px; height: 22px; flex-shrink: 0; background: var(--sales-divider); }
+.axis-hnav__nav {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.axis-hnav__nav::-webkit-scrollbar { display: none; }
+.axis-hnav__item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 0 12px;
+    color: var(--sales-faint);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color .15s;
+}
+.axis-hnav__item svg { width: 17px; height: 17px; flex-shrink: 0; }
+.axis-hnav__item::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: transparent;
+    transition: background-color .15s;
+}
+.axis-hnav__item:hover { color: var(--sales-text); }
+.axis-hnav__item:hover::after { background: var(--sales-divider); }
+.axis-hnav__item.nav-active { color: var(--sales-text); font-weight: 600; }
+.axis-hnav__item.nav-active svg { color: var(--sales-signal); }
+.axis-hnav__item.nav-active::after { background: var(--sales-signal); }
+.axis-hnav__item:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: -6px; border-radius: 10px; }
+.axis-hnav__brand:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; }
+@media (max-width: 767px) {
+    .axis-hnav { gap: 8px; padding: 0 8px; }
+    .axis-hnav__wordmark { display: none; }
+    .axis-hnav__item { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .axis-hnav__item, .axis-hnav__item::after { transition: none; }
+}
+
 /* ===== Left sidebar: one menu item per page ===== */
 #eot-sidebar.axis-sidebar {
     position: relative;
