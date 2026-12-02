@@ -4,11 +4,14 @@ namespace App\Jobs;
 
 use App\Enums\TelegramDeliveryStatus;
 use App\Models\DailyPlan;
+use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -20,7 +23,8 @@ use Throwable;
  */
 class SendDailyPlanToTelegram implements ShouldQueue
 {
-    use Queueable;
+    // The four traits together work on every supported Laravel version (older ones have no combined Queueable).
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
      * The number of times the job may be attempted.
