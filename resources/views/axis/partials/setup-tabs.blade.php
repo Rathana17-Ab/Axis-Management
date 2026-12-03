@@ -20,10 +20,16 @@
         @if ($setupTab === 'overview')
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 @if ($canManageProjects)
-                    <button type="button" id="setup-create-project" onclick="openModal('drawer-project-create')" class="btn-glass px-3.5 py-2 text-xs font-semibold">New project</button>
+                    <button type="button" id="setup-create-project" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
+                        <span>New project</span>
+                    </button>
                 @endif
                 @if ($canManageModules)
-                    <button type="button" id="setup-create-product" onclick="openModal('modal-add-project')" class="btn-glass px-3.5 py-2 text-xs font-semibold">New product</button>
+                    <button type="button" id="setup-create-product" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
+                        <span>New product</span>
+                    </button>
                 @endif
             </div>
         @endif

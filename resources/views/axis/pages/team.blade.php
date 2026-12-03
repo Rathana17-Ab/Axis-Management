@@ -88,9 +88,7 @@
                                         <th class="py-3 px-3">Description</th>
                                         <th class="py-3 px-3">Login username</th>
                                         <th class="py-3 px-3 text-center">Status</th>
-                                        @if ($canManageTeam)
-                                            <th class="py-3 px-3 text-center">Actions</th>
-                                        @endif
+                                        <th class="py-3 px-3 text-center">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="team-tbody"></tbody>

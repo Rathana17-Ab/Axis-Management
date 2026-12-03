@@ -24,8 +24,8 @@
                                     <option value="{{ $handler }}">{{ $handler }}</option>
                                     @endforeach
                                 </select>
-                                <button type="button" onclick="openCreateReportDrawer()" class="btn-primary-glass px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                <button type="button" onclick="openCreateReportDrawer(document.getElementById('rep-type-filter')?.value === 'Weekly' ? 'Weekly' : 'Daily')" class="btn-primary-glass px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
                                     <span>New report</span>
                                 </button>
                             </div>
@@ -39,7 +39,7 @@
                                     <tr>
                                         <th class="py-3 px-3 w-36">Type / Period</th>
                                         <th class="py-3 px-3 w-40">Person</th>
-                                        <th class="py-3 px-3 w-40">Project</th>
+                                        <th class="py-3 px-3 w-48">Project</th>
                                         <th class="py-3 px-3">What got done &amp; Scope</th>
                                         <th class="py-3 px-3 w-36">Blockers</th>
                                         <th class="py-3 px-3 text-center w-20">Hours</th>

@@ -23,9 +23,14 @@
         </section>
 
         <section class="ent-card overflow-hidden" aria-labelledby="setup-products-heading">
-            <div class="px-5 py-4 border-b border-sky-400/15">
-                <h2 id="setup-products-heading" class="text-sm font-bold text-white">Products</h2>
-                <p class="text-xs text-slate-400 mt-1">Products and their parent projects.</p>
+            <div class="px-5 py-4 border-b border-sky-400/15 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 id="setup-products-heading" class="text-sm font-bold text-white">Products</h2>
+                    <p class="text-xs text-slate-400 mt-1">Products and their parent projects.</p>
+                </div>
+                <button type="button" onclick="switchPage('modules')" class="shrink-0 text-xs font-semibold text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5">
+                    View all products <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                </button>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full ent-table text-left border-collapse">

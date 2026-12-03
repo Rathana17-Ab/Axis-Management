@@ -109,7 +109,7 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', 'Example'),
+        'name' => str_contains((string) env('MAIL_FROM_NAME'), '${') ? 'Axis Management' : (env('MAIL_FROM_NAME') ?: 'Axis Management'),
     ],
 
     /*
@@ -124,7 +124,7 @@ return [
     */
 
     'markdown' => [
-        'theme' => 'default',
+        'theme' => 'axis',
 
         'paths' => [
             resource_path('views/vendor/mail'),

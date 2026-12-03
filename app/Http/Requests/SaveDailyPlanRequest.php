@@ -24,8 +24,12 @@ class SaveDailyPlanRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Saving without sending to Telegram (e.g. removing a task) may leave the plan empty.
+        $itemRules = $this->boolean('save_only') ? ['present', 'array', 'max:200'] : ['required', 'array', 'min:1', 'max:200'];
+
         return [
-            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'save_only' => ['sometimes', 'boolean'],
+            'items' => $itemRules,
             'items.*.task_id' => ['required', 'integer', 'distinct', Rule::exists('project_tasks', 'id')],
             'items.*.user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('status', EmployeeStatus::Active->value)],
         ];

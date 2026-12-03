@@ -158,6 +158,7 @@ html:not(.dark) .axis-input option,
 html:not(.dark) select.axis-input option { background-color: #FFFFFF; color: var(--light-text); }
 html:not(.dark) select.axis-input,
 html:not(.dark) select.ent-input,
+html:not(.dark) input[type="date"].ent-input,
 html:not(.dark) select.axis-status-select,
 html:not(.dark) select.axis-assignee-select,
 html:not(.dark) input[type="date"].axis-input { color-scheme: light; }

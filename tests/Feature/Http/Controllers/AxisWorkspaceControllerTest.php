@@ -89,8 +89,8 @@ it('gives only leaders the Daily Plan editor and tells the page whether Telegram
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['telegramConfigured'] === true);
 
     $isLeader
-        ? $response->assertSee('id="daily-plan-save"', false)->assertSee('id="daily-plan-add-task"', false)
-        : $response->assertDontSee('id="daily-plan-save"', false)->assertDontSee('id="daily-plan-add-task"', false);
+        ? $response->assertSee('id="daily-plan-save"', false)->assertSee('id="daily-plan-add-btn"', false)
+        : $response->assertDontSee('id="daily-plan-save"', false)->assertDontSee('id="daily-plan-add-btn"', false);
 })->with(['leader' => true, 'member' => false]);
 
 it('shows setup create actions only to leaders', function () {

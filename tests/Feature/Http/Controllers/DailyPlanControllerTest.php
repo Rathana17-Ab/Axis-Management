@@ -114,6 +114,25 @@ describe('update', function () {
             ->and($plan->fresh()->telegram_message_id)->toBe(501);
     });
 
+    it('saves a removal without posting to Telegram, even when it empties the plan', function () {
+        $plan = DailyPlan::factory()->sent()->create(['plan_date' => '2026-12-02']);
+        DailyPlanItem::factory()->for($plan)->count(2)->create();
+
+        $this->actingAs(User::factory()->leader()->create())
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['save_only' => true, 'items' => []])
+            ->assertOk()
+            ->assertJsonCount(0, 'data.items');
+
+        expect($plan->items()->count())->toBe(0);
+        Queue::assertNothingPushed();
+    });
+
+    it('still requires a task when saving to send to Telegram', function () {
+        $this->actingAs(User::factory()->leader()->create())
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['items' => []])
+            ->assertJsonValidationErrors('items');
+    });
+
     it('saves the plan but reports that Telegram is not set up', function () {
         config(['services.telegram.bot_token' => null]);
         $task = ProjectTask::factory()->create();

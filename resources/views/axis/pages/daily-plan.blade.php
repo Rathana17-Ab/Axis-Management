@@ -10,21 +10,19 @@
                 @endif
             </p>
         </div>
-        <div class="flex flex-wrap items-end gap-2">
-            <label for="daily-plan-date" class="text-xs font-medium text-slate-300">
-                Plan date
-                <input type="date" id="daily-plan-date" onchange="renderDailyPlan()" class="ent-input axis-select-control block mt-1">
-            </label>
+        <div class="flex flex-wrap items-center gap-2">
+            <label for="daily-plan-date" class="sr-only">Plan date</label>
+            <input type="date" id="daily-plan-date" oninput="dailyPlanDateInput(this)" onchange="dailyPlanDateInput(this)" onblur="dailyPlanDateBlur(this)" aria-label="Plan date" class="ent-input h-11 w-44 px-3 rounded-xl">
             @if ($canManageTasks)
-                <label for="daily-plan-add-task" class="sr-only">Add a task to the plan</label>
-                <select id="daily-plan-add-task" aria-label="Choose a task to add to the plan" class="ent-input axis-select-control w-64 max-w-full"></select>
-                <button type="button" onclick="addDailyPlanTask()" class="btn-glass px-3.5 py-2 text-xs font-semibold">Add to plan</button>
-                <button type="button" onclick="openDailyPlanTaskCreate()" class="btn-glass px-3.5 py-2 text-xs font-semibold">New task</button>
+                <button type="button" id="daily-plan-add-btn" onclick="openDailyPlanAdd()" class="btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
+                    <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add new plan
+                </button>
+                <button type="button" onclick="openDailyPlanTaskCreate()" class="btn-glass h-11 px-4 rounded-xl text-xs font-semibold">New task</button>
             @endif
         </div>
     </div>
 
-    <section class="ent-card overflow-hidden" aria-labelledby="daily-plan-tasks-heading">
+    <section class="ent-card" aria-labelledby="daily-plan-tasks-heading">
         <div class="px-5 py-4 border-b border-sky-400/15 flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 id="daily-plan-tasks-heading" class="text-sm font-bold text-white">Planned tasks</h2>
@@ -32,7 +30,7 @@
             </div>
             <div id="daily-plan-telegram-status" class="text-xs text-right" aria-live="polite"></div>
         </div>
-        <div id="daily-plan-filter-bar" class="px-5 py-3 border-b border-white/[0.06] flex flex-wrap items-center gap-2">
+        <div id="daily-plan-filter-bar" class="sticky-filter-dock axis-command-bar mx-3 my-3 flex flex-wrap items-center gap-2">
             <label class="axis-field-shell axis-command-search flex items-center">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="text" id="dp-flt-search" oninput="setDailyPlanFilter('search', this.value)"

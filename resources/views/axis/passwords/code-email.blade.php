@@ -12,5 +12,5 @@ This code expires in {{ $expireMinutes }} minutes.
 If you did not request a password reset, no further action is required.
 
 Thanks,<br>
-{{ config('app.name') }}
+Axis Management
 </x-mail::message>

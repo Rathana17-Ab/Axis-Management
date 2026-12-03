@@ -552,7 +552,8 @@ const AxisSearch = (() => {
         if (canManageTeam) {
             quickActions.push(['add-person', 'Add a person', 'Invite someone to the team', () => openModal('modal-team-member')]);
         }
-        quickActions.push(['new-report', 'Send a report', 'Daily or weekly update', () => openModal('modal-report')]);
+        quickActions.push(['new-daily-report', 'New daily report', 'Share today\'s progress', () => openCreateReportDrawer('Daily')]);
+        quickActions.push(['new-weekly-report', 'New weekly report', 'Share this week\'s progress', () => openCreateReportDrawer('Weekly')]);
         quickActions.forEach(([key, title, subtitle, run]) => items.push({ type: 'action', key, title, subtitle, haystack: `${title} ${subtitle}`, run }));
 
         axisProjects.forEach(ap => items.push({
@@ -867,7 +868,7 @@ window.triggerHeaderContextCreate = function() {
         } else if (activePageId === 'projects') {
             openModal('drawer-project-create');
         } else if (activePageId === 'reports') {
-            openModal('modal-report');
+            openCreateReportDrawer(document.getElementById('rep-type-filter')?.value === 'Weekly' ? 'Weekly' : 'Daily');
         } else if (activePageId === 'team') {
             openModal('modal-team-member');
         } else {
@@ -1215,6 +1216,25 @@ function editDailyPlanRows(change) {
     renderDailyPlanTable();
 }
 
+let dailyPlanDateTimer = null;
+
+/**
+ * The date field fires change for every valid value while a year is being typed (0002, 0020, 0202, 2026),
+ * and with an empty value while a part is cleared. Wait until the typing settles on a real year, and never
+ * refill the field mid-edit.
+ */
+window.dailyPlanDateInput = function(input) {
+    clearTimeout(dailyPlanDateTimer);
+    const year = Number(String(input.value || "").slice(0, 4));
+    if (!input.value || year < 1900) return;
+    dailyPlanDateTimer = setTimeout(renderDailyPlan, 500);
+};
+
+/** When the field is left empty or incomplete, put the plan's current date back. */
+window.dailyPlanDateBlur = function(input) {
+    if (!input.value && dailyPlanState.date) input.value = dailyPlanState.date;
+};
+
 function renderDailyPlan() {
     const dateInput = document.getElementById('daily-plan-date');
     if (!dateInput || !document.getElementById('daily-plan-tasks-tbody')) return;
@@ -1426,7 +1446,7 @@ function renderDailyPlanTable() {
                     </tr>`;
             }).join('')
             : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canManageTasks
-                ? `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}. Add one above.`
+                ? `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}. Use Add new plan to add one.`
                 : `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}.`}</td></tr>`;
 
     renderDailyPlanControls(rows);
@@ -1502,20 +1522,12 @@ window.clearDailyPlanFilters = function() {
 
 /** The "add a task" list (open tasks not yet in the plan) and the save button. */
 function renderDailyPlanControls(rows) {
-    const addSelect = document.getElementById('daily-plan-add-task');
+    const addButton = document.getElementById('daily-plan-add-btn');
     const saveButton = document.getElementById('daily-plan-save');
-    if (!addSelect || !saveButton) return;
+    if (!addButton || !saveButton) return;
 
-    const planned = new Set(rows.map(row => row.task.id));
-    const groups = projects.map(product => {
-        const options = (product.tasks || [])
-            .filter(task => !planned.has(task.id) && task.status !== 'Finished')
-            .map(task => `<option value="${task.id}">${escapeHtml(task.name)}</option>`)
-            .join('');
-        return options ? `<optgroup label="${escapeHtml(product.name)}">${options}</optgroup>` : '';
-    }).join('');
-    addSelect.innerHTML = `<option value="">${groups ? 'Choose a task to add…' : 'No other open tasks'}</option>${groups}`;
-    addSelect.disabled = dailyPlanState.loading || !groups;
+    addButton.disabled = dailyPlanState.loading;
+    addButton.classList.toggle('opacity-50', addButton.disabled);
 
     saveButton.disabled = dailyPlanState.loading || dailyPlanState.saving || rows.length === 0;
     saveButton.classList.toggle('opacity-50', saveButton.disabled);
@@ -1541,25 +1553,144 @@ window.setDailyPlanAssignee = function(taskId, value) {
     showToast(`${employeeName(value) || 'Nobody'} assigned to ${findTaskById(taskId)?.name || 'the task'} · not saved yet`);
 };
 
-window.removeDailyPlanTask = function(taskId) {
-    if (!canManageTasks) return;
+/** Removing a task is saved right away (without posting to Telegram), so it stays removed after a refresh. */
+window.removeDailyPlanTask = async function(taskId) {
+    if (!canManageTasks || dailyPlanState.saving) return;
+    const date = dailyPlanState.date;
+    const name = findTaskById(taskId)?.name || 'the task';
     editDailyPlanRows(items => {
         const index = items.findIndex(x => x.taskId === taskId);
         if (index !== -1) items.splice(index, 1);
     });
-    showToast(`Removed ${findTaskById(taskId)?.name || 'the task'} from the plan · not saved yet`);
+
+    dailyPlanState.saving = true;
+    renderDailyPlanTable();
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
+            save_only: true,
+            items: dailyPlanRows().map(row => ({ task_id: row.task.id, user_id: row.userId })),
+        });
+        if (dailyPlanState.date !== date) return;
+        applySavedDailyPlan(body.data);
+        showToast(`Removed ${name} from the plan`);
+    } catch (err) {
+        showToast(err.message || 'Could not remove the task. It is still in the saved plan.');
+    } finally {
+        dailyPlanState.saving = false;
+        renderDailyPlanTable();
+    }
 };
 
-window.addDailyPlanTask = function() {
+/** Open tasks that are not yet in the plan, grouped by product. */
+function dailyPlanAddableTasks() {
+    const planned = new Set(dailyPlanRows().map(row => row.task.id));
+    return projects
+        .map(product => ({ product, tasks: (product.tasks || []).filter(task => !planned.has(task.id) && task.status !== 'Finished') }))
+        .filter(group => group.tasks.length);
+}
+
+window.openDailyPlanAdd = function() {
+    if (!canManageTasks || dailyPlanState.loading) return;
+    const search = document.getElementById('dp-add-search');
+    if (search) search.value = '';
+    const selectedDate = document.getElementById('daily-plan-date')?.value;
+    if (selectedDate) {
+        document.getElementById('dp-new-start').value = selectedDate;
+        document.getElementById('dp-new-end').value = selectedDate;
+        syncDateRangeField(document.getElementById('dp-new-schedule'));
+    }
+    renderDailyPlanAddList();
+    openModal('modal-daily-plan-add');
+};
+
+/** Checkbox list in the Add Plan drawer. Ticks survive searching because they are read from the DOM only on submit. */
+window.renderDailyPlanAddList = function() {
+    const list = document.getElementById('dp-add-list');
+    if (!list) return;
+    const query = (document.getElementById('dp-add-search')?.value || '').trim().toLowerCase();
+    const ticked = new Set([...list.querySelectorAll('input[name="dp-add-task"]:checked')].map(box => box.value));
+    const groups = dailyPlanAddableTasks().map(({ product, tasks }) => ({
+        product,
+        tasks: tasks.filter(task => !query || `${task.name} TASK-${task.id} ${product.name}`.toLowerCase().includes(query)),
+    })).filter(group => group.tasks.length);
+
+    list.innerHTML = groups.length ? groups.map(({ product, tasks }) => `
+        <section>
+            <h3 class="mb-1.5 text-xs font-semibold text-slate-400">${escapeHtml(product.name)}</h3>
+            <div class="rounded-xl border border-white/[0.08] divide-y divide-white/[0.06]">
+                ${tasks.map(task => `
+                    <label class="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-white/[0.03]">
+                        <input type="checkbox" name="dp-add-task" value="${task.id}" class="mt-1" ${ticked.has(String(task.id)) ? 'checked' : ''}>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-sm font-semibold text-slate-100">${escapeHtml(task.name)}</span>
+                            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                                <span class="font-mono">TASK-${task.id}</span>
+                                <span>${escapeHtml(task.priority)}</span>
+                                <span>${escapeHtml(task.status)}</span>
+                                <span>${escapeHtml(employeeName(task.employeeId) || 'Unassigned')}</span>
+                            </span>
+                        </span>
+                    </label>`).join('')}
+            </div>
+        </section>`).join('')
+        : `<p class="py-8 text-center text-sm text-slate-400">${query ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
+};
+
+/** Add new plan: create a task from the form (user, assigned by, description, dates) and ticked existing tasks, then put them in the plan. */
+window.submitDailyPlanAdd = function(e) {
     if (!canManageTasks) return;
-    const select = document.getElementById('daily-plan-add-task');
-    const task = findTaskById(Number(select?.value));
-    if (!task) {
-        showToast('Choose a task to add.');
+    e?.preventDefault();
+    const ids = [...document.querySelectorAll('#dp-add-list input[name="dp-add-task"]:checked')].map(box => Number(box.value));
+    const tasks = ids.map(findTaskById).filter(Boolean);
+    const description = document.getElementById('dp-new-desc').value.trim();
+    const moduleId = Number(document.getElementById('dp-new-product')?.value);
+    const product = projects.find(x => x.id === moduleId);
+
+    if (!description && !tasks.length) {
+        AxisDrawer.showErrors('modal-daily-plan-add', { description: ['Describe the plan, or tick an existing task below.'] });
         return;
     }
-    editDailyPlanRows(items => items.push({ taskId: task.id, userId: task.employeeId ?? null }));
-    showToast(`Added ${task.name} to the plan · not saved yet`);
+    if (description && !product) {
+        AxisDrawer.showErrors('modal-daily-plan-add', { module: ['Choose the product this plan belongs to.'] });
+        return;
+    }
+
+    AxisDrawer.submit('modal-daily-plan-add', async () => {
+        const added = tasks.map(task => ({ taskId: task.id, userId: task.employeeId ?? null }));
+        let created = null;
+        if (description) {
+            const projectId = await AxisAPI.idOf(product);
+            const userId = Number(document.getElementById('dp-new-user').value) || null;
+            const res = await AxisAPI.request(AxisAPI.url('tasks.store', projectId), 'POST', {
+                name: description.split('\n')[0].replace(/^[*\-\s]+/, '').slice(0, 255) || 'Daily plan',
+                description,
+                priority: 'Medium',
+                start_date: document.getElementById('dp-new-start').value || null,
+                deadline: document.getElementById('dp-new-end').value || null,
+                emp_id: userId,
+                assigned_by_id: Number(document.getElementById('dp-new-assigned-by').value) || null,
+                status: 'Not yet started',
+                progress: 0,
+                est_hours: 8,
+                initial_issue: null,
+            });
+            created = res.data;
+            if (!Array.isArray(created.issues)) created.issues = [];
+            product.tasks.push(created);
+            added.unshift({ taskId: created.id, userId });
+        }
+
+        // A new plan dated on the selected day is already listed as a scheduled task; a task can only be in the plan once.
+        editDailyPlanRows(items => added.forEach(item => {
+            const existing = items.find(row => row.taskId === item.taskId);
+            if (existing) existing.userId = item.userId;
+            else items.push(item);
+        }));
+        document.getElementById('dp-new-desc').value = '';
+        closeModal('modal-daily-plan-add');
+        refreshWorkspaceAfterChange();
+        showToast(`Added ${added.length} plan${added.length === 1 ? '' : 's'} · not saved yet`);
+    });
 };
 
 window.saveDailyPlan = async function() {
@@ -1839,7 +1970,7 @@ function dashboardModuleMatchesFilters(m) {
     const status = dashboardFilterValue('dash-module-status-filter');
     return (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && (productFilter === 'all' || m.product === productFilter)
+        && (productFilter === 'all' || String(m.id) === productFilter)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]);
 }
@@ -1866,13 +1997,14 @@ function syncDashboardModuleProductOptions() {
     if (!select) return 'all';
 
     const currentValue = select.value || 'all';
-    const productNames = [...new Set(projects.map(module => module.product).filter(Boolean))]
-        .sort((left, right) => left.localeCompare(right));
+    const products = projects
+        .filter(module => module.name)
+        .sort((left, right) => left.name.localeCompare(right.name));
 
-    select.innerHTML = '<option value="all">By product</option>' + productNames
-        .map(product => `<option value="${escapeHtml(product)}">${escapeHtml(product)}</option>`)
+    select.innerHTML = '<option value="all">By product</option>' + products
+        .map(module => `<option value="${module.id}">${escapeHtml(module.name)}</option>`)
         .join('');
-    select.value = productNames.includes(currentValue) ? currentValue : 'all';
+    select.value = products.some(module => String(module.id) === currentValue) ? currentValue : 'all';
 
     return select.value;
 }
@@ -1888,7 +2020,7 @@ function renderDashboardModules() {
     const candidates = projects.filter(m =>
         (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && (productFilter === 'all' || m.product === productFilter)
+        && (productFilter === 'all' || String(m.id) === productFilter)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]));
     setDashboardCardMeta('dash-modules-count', 'dash-modules-order', 'dash-modules-sort-label', candidates.length, projects.length, 'product');
@@ -2815,7 +2947,7 @@ function populateModuleDropdowns() {
         }
         const allLabel = activePageId === 'dashboard' ? 'All products' : 'Jump to a product…';
         hdrMod.innerHTML = `<option value="">${allLabel}</option>` +
-            projects.map(p => `<option value="${p.id}">${escapeHtml(p.code)}: ${escapeHtml(p.name)}</option>`).join('');
+            projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
         hdrMod.value = activePageId === 'task-detail' && activeProjectId ? String(activeProjectId)
             : activePageId === 'dashboard' && dashboardFocusedModuleId !== null ? String(dashboardFocusedModuleId)
             : '';
@@ -6483,7 +6615,7 @@ window.renderReportsPage = function() {
                             </div>
                         </td>
                         <td class="py-3 px-3">
-                            <span class="px-2 py-0.5 rounded text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-400/20">${escapeHtml(r.module || 'Axis')}</span>
+                            <span class="inline-block max-w-full px-2 py-0.5 rounded text-xs font-medium leading-snug break-words bg-sky-500/10 text-sky-300 border border-sky-400/20" title="${escapeHtml(r.module || 'Axis')}">${escapeHtml(r.module || 'Axis')}</span>
                         </td>
                         <td class="py-3 px-3">${scopeHtml}</td>
                         <td class="py-3 px-3">${blockerHtml}</td>
@@ -6557,19 +6689,34 @@ function formatShortDate(dateStr) {
 // =====================================================================
 // SMART TELEGRAM REPORT PARSER & BUILDER
 // =====================================================================
-window.openCreateReportDrawer = function() {
+/**
+ * A report is either daily or weekly, never both: the drawer offers only the chosen type.
+ * @param {"Daily"|"Weekly"} reportType
+ */
+function lockReportDrawerType(reportType) {
+    const typeEl = document.getElementById('rep-modal-type');
+    if (!typeEl) return;
+    const label = reportType === 'Daily' ? 'Daily report' : 'Weekly report';
+    typeEl.innerHTML = `<option value="${reportType}">${label}</option>`;
+    typeEl.value = reportType;
+    typeEl.disabled = false; // one option only, but styled like any other field (no greyed-out look)
+}
+
+/** @param {"Daily"|"Weekly"} reportType Which kind of report the drawer starts as. */
+window.openCreateReportDrawer = function(reportType = 'Weekly') {
+    const isDaily = reportType === 'Daily';
     const idInput = document.getElementById('rep-modal-id');
     if (idInput) idInput.value = '';
 
     AxisDrawer.configure('modal-report', {
-        title: 'New report',
+        title: isDaily ? 'New daily report' : 'New weekly report',
         breadcrumb: 'Reports',
         description: 'Share structured progress, test cases, pages tested and blockers.',
         submitLabel: 'Send report'
     });
 
-    const typeEl = document.getElementById('rep-modal-type');
-    if (typeEl) typeEl.value = 'Weekly';
+    // The report type follows the page's Daily / Weekly menu and is the only option offered.
+    lockReportDrawerType(isDaily ? 'Daily' : 'Weekly');
 
     const recEl = document.getElementById('rep-modal-recipient');
     if (recEl) recEl.value = 'Dear Bong and team';
@@ -6602,9 +6749,9 @@ window.openCreateReportDrawer = function() {
     fri.setDate(mon.getDate() + 4);
 
     const fromInput = document.getElementById('rep-modal-date-from');
-    if (fromInput) fromInput.value = mon.toISOString().split('T')[0];
+    if (fromInput) fromInput.value = isDaily ? todayIsoDate() : mon.toISOString().split('T')[0];
     const toInput = document.getElementById('rep-modal-date-to');
-    if (toInput) toInput.value = fri.toISOString().split('T')[0];
+    if (toInput) toInput.value = isDaily ? todayIsoDate() : fri.toISOString().split('T')[0];
 
     reportBuilderSections = [];
     renderReportBuilderSections();
@@ -6759,10 +6906,7 @@ window.parseTelegramText = function() {
         if (recEl) recEl.value = recipientMatch[1].trim();
     }
 
-    // 2. Report Type
-    const isDaily = /daily\s+report/i.test(text);
-    const typeEl = document.getElementById('rep-modal-type');
-    if (typeEl) typeEl.value = isDaily ? 'Daily' : 'Weekly';
+    // 2. The report type is fixed by the button that opened the drawer; pasted text never changes it.
 
     // 3. Date Range
     const dateRangeMatch = text.match(/\((\d{1,2}\s+[A-Za-z]+)\s*[–\-—]\s*(\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)\)/);
@@ -7360,8 +7504,7 @@ window.editReportById = function(id, e) {
         submitLabel: 'Save changes'
     });
 
-    const typeEl = document.getElementById('rep-modal-type');
-    if (typeEl) typeEl.value = report.type;
+    lockReportDrawerType(report.type === 'Daily' ? 'Daily' : 'Weekly');
 
     const handlerEl = document.getElementById('rep-modal-handler');
     if (handlerEl && report.handler) handlerEl.value = report.handler;
@@ -7552,15 +7695,47 @@ window.renderTeamTable = function() {
                     </span>`}
                 </div>
             </td>
-            ${canManageTeam ? `
             <td class="py-3.5 px-3 text-center whitespace-nowrap space-x-1.5">
+                <button type="button" onclick="openTeamMemberDetails(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-white/5 text-slate-200 border-white/10">Details</button>
+                ${canManageTeam ? `
                 <button type="button" onclick="openTeamMemberEdit(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-500/15 text-sky-200 border-sky-400/30">Edit</button>
                 ${currentUser?.id !== m.id ? `
-                <button type="button" onclick="deleteTeamMember(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-500/15 text-rose-300 border-rose-400/30">Remove</button>` : ''}
-            </td>` : ''}
+                <button type="button" onclick="deleteTeamMember(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-500/15 text-rose-300 border-rose-400/30">Remove</button>` : ''}` : ''}
+            </td>
         </tr>
     `).join('');
 
+};
+
+let viewingTeamMemberId = null;
+
+window.openTeamMemberDetails = function(id) {
+    const m = teamMembers.find(x => x.id === id);
+    if (!m) return;
+    viewingTeamMemberId = id;
+    const d = document.getElementById('drawer-team-member-view');
+    const set = (key, value) => { const el = d.querySelector(`[data-member-view="${key}"]`); if (el) el.textContent = value; };
+    const tasks = projects.flatMap(p => p.tasks || []).filter(t => t.employeeId === id);
+
+    set('name', m.name);
+    set('title', m.title || '—');
+    set('department', m.departmentName || m.department || '—');
+    set('position', m.positionName || (m.position === 'leader' ? 'Leader' : 'Developer'));
+    set('status', m.status === 'inactive' ? 'Inactive' : 'Active');
+    set('presence', m.presence?.label || 'Offline');
+    set('description', m.description || '—');
+    set('email', m.email || '—');
+    set('access', !m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked');
+    set('open', String(tasks.filter(t => t.status !== 'Finished').length));
+    set('finished', String(tasks.filter(t => t.status === 'Finished').length));
+
+    AxisDrawer.open('drawer-team-member-view', { title: m.name, description: m.title || '' });
+};
+
+window.openTeamMemberEditFromView = function() {
+    const id = viewingTeamMemberId;
+    AxisDrawer.close('drawer-team-member-view');
+    if (id !== null) openTeamMemberEdit(id);
 };
 
 let editingTeamMemberId = null;
