@@ -93,21 +93,60 @@ class AxisWorkspaceController extends Controller
      * @var list<string>
      */
     private const API_ROUTES = [
-        'projects.store', 'projects.update', 'projects.destroy',
-        'modules.store', 'modules.update', 'modules.destroy', 'modules.reorder',
-        'tasks.store', 'tasks.update', 'tasks.timer.toggle', 'tasks.timer.reset', 'tasks.destroy',
-        'issues.store', 'issues.update', 'issues.cycle', 'issues.destroy',
-        'reports.store', 'reports.show', 'reports.update', 'reports.destroy',
-        'daily-plans.show', 'daily-plans.update', 'daily-plans.send',
-        'team.store', 'team.update', 'team.toggle-login', 'team.password', 'team.destroy', 'user-roles.update',
+        'projects.store',
+        'projects.update',
+        'projects.destroy',
+        'modules.store',
+        'modules.update',
+        'modules.destroy',
+        'modules.reorder',
+        'tasks.store',
+        'tasks.update',
+        'tasks.timer.toggle',
+        'tasks.timer.reset',
+        'tasks.destroy',
+        'issues.store',
+        'issues.update',
+        'issues.cycle',
+        'issues.destroy',
+        'reports.store',
+        'reports.show',
+        'reports.update',
+        'reports.destroy',
+        'daily-plans.show',
+        'daily-plans.update',
+        'daily-plans.send',
+        'team.store',
+        'team.update',
+        'team.toggle-login',
+        'team.password',
+        'team.destroy',
+        'user-roles.update',
         'presence.index',
         'roles.index',
-        'departments.index', 'departments.store', 'departments.update', 'departments.destroy',
-        'positions.index', 'positions.store', 'positions.update', 'positions.destroy',
-        'teams.index', 'teams.store', 'teams.update', 'teams.members', 'teams.destroy',
-        'work-queues.index', 'work-queues.store', 'work-queues.update', 'work-queues.members', 'work-queues.destroy',
-        'record-shares.index', 'record-shares.store', 'record-shares.destroy',
-        'feature-upgrades.index', 'feature-upgrades.update',
+        'departments.index',
+        'departments.store',
+        'departments.update',
+        'departments.destroy',
+        'positions.index',
+        'positions.store',
+        'positions.update',
+        'positions.destroy',
+        'teams.index',
+        'teams.store',
+        'teams.update',
+        'teams.members',
+        'teams.destroy',
+        'work-queues.index',
+        'work-queues.store',
+        'work-queues.update',
+        'work-queues.members',
+        'work-queues.destroy',
+        'record-shares.index',
+        'record-shares.store',
+        'record-shares.destroy',
+        'feature-upgrades.index',
+        'feature-upgrades.update',
     ];
 
     /**
@@ -125,8 +164,8 @@ class AxisWorkspaceController extends Controller
         $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
         $restrictRecords = $hasWorkspaceRole
-            && ! $currentUser->hasWorkspacePermission(WorkspacePermission::RecordsViewAll);
-        $hasLegacyAccess = ! $isSignedIn || ! $hasWorkspaceRole;
+            && !$currentUser->hasWorkspacePermission(WorkspacePermission::RecordsViewAll);
+        $hasLegacyAccess = !$isSignedIn || !$hasWorkspaceRole;
         $canAccessAdministration = $isSignedIn && ($hasLegacyAccess
             || $currentUser->hasWorkspacePermission(WorkspacePermission::AdministrationAccess));
         $canViewWorkQueues = $isSignedIn && ($hasLegacyAccess
@@ -158,12 +197,14 @@ class AxisWorkspaceController extends Controller
             ->with(['project', 'tasks.issueNotes', 'tasks.employee', 'tasks.assignedBy']);
         if ($restrictRecords) {
             $moduleQuery
-                ->with(['tasks' => function ($query) use ($sharedTaskIds, $currentUser): void {
-                    $query->where(function ($taskQuery) use ($sharedTaskIds, $currentUser): void {
-                        $taskQuery->whereIn('project_tasks.id', $sharedTaskIds)
-                            ->orWhere('project_tasks.emp_id', $currentUser->id);
-                    });
-                }]);
+                ->with([
+                    'tasks' => function ($query) use ($sharedTaskIds, $currentUser): void {
+                        $query->where(function ($taskQuery) use ($sharedTaskIds, $currentUser): void {
+                            $taskQuery->whereIn('project_tasks.id', $sharedTaskIds)
+                                ->orWhere('project_tasks.emp_id', $currentUser->id);
+                        });
+                    }
+                ]);
         }
         $projects = $moduleQuery->orderBy('sort_order')->orderBy('name')->get();
 
@@ -171,7 +212,7 @@ class AxisWorkspaceController extends Controller
         if ($restrictRecords) {
             $projectQuery->where(function ($query) use ($sharedProjectIds, $projects): void {
                 $query->whereIn('id', $sharedProjectIds)
-                    ->orWhereHas('modules', fn ($moduleQuery) => $moduleQuery->whereIn('modules.id', $projects->pluck('id')->all()));
+                    ->orWhereHas('modules', fn($moduleQuery) => $moduleQuery->whereIn('modules.id', $projects->pluck('id')->all()));
             });
         }
         $axisProjects = $projectQuery->orderBy('name')->get();
@@ -193,8 +234,8 @@ class AxisWorkspaceController extends Controller
         if ($currentUser !== null) {
             $currentUser->setAttribute('presence', app(UserPresence::class)->forUser($currentUser));
         }
-        $activeEmployees = $teamMembers->filter(fn (User $member): bool => $member->status === EmployeeStatus::Active);
-        $leaders = $activeEmployees->filter(fn (User $member): bool => $member->isLeader())->values();
+        $activeEmployees = $teamMembers->filter(fn(User $member): bool => $member->status === EmployeeStatus::Active);
+        $leaders = $activeEmployees->filter(fn(User $member): bool => $member->isLeader())->values();
         $assignees = $activeEmployees->sortBy('name')->values();
 
         $roles = $canAccessAdministration
@@ -222,7 +263,7 @@ class AxisWorkspaceController extends Controller
         $activeProject = $projects->firstWhere('id', $activeProjectId) ?? $projects->sortBy('id')->first();
 
         $handlers = $activeEmployees->pluck('name')
-            ->filter(fn ($name): bool => is_string($name) && $name !== '')
+            ->filter(fn($name): bool => is_string($name) && $name !== '')
             ->unique()
             ->values();
 
@@ -260,14 +301,14 @@ class AxisWorkspaceController extends Controller
                 'canManageProjects' => $canManageProjects,
                 'roleKeys' => $isSignedIn ? ($currentUser?->roles->pluck('slug')->all() ?? []) : [],
                 'permissionLabels' => collect(WorkspacePermission::cases())
-                    ->mapWithKeys(fn (WorkspacePermission $permission): array => [$permission->value => $permission->label()])
+                    ->mapWithKeys(fn(WorkspacePermission $permission): array => [$permission->value => $permission->label()])
                     ->all(),
                 'upgradeStateLabels' => collect(FeatureUpgradeState::cases())
-                    ->mapWithKeys(fn (FeatureUpgradeState $state): array => [$state->value => $state->label()])
+                    ->mapWithKeys(fn(FeatureUpgradeState $state): array => [$state->value => $state->label()])
                     ->all(),
                 'permissions' => $isSignedIn ? collect(WorkspacePermission::cases())
-                    ->filter(fn (WorkspacePermission $permission): bool => $currentUser?->hasWorkspacePermission($permission) ?? false)
-                    ->map(fn (WorkspacePermission $permission): string => $permission->value)
+                    ->filter(fn(WorkspacePermission $permission): bool => $currentUser?->hasWorkspacePermission($permission) ?? false)
+                    ->map(fn(WorkspacePermission $permission): string => $permission->value)
                     ->values()
                     ->all() : [],
                 'canAccessAdministration' => $canAccessAdministration,
@@ -281,7 +322,7 @@ class AxisWorkspaceController extends Controller
                 'telegramConfigured' => SendDailyPlanToTelegram::isConfigured(),
                 'handlers' => $handlers,
                 'routes' => collect(self::API_ROUTES)
-                    ->mapWithKeys(fn (string $name): array => [$name => $this->routeTemplate('admin.api.'.$name)]),
+                    ->mapWithKeys(fn(string $name): array => [$name => $this->routeTemplate('admin.api.' . $name)]),
                 'pageUrls' => [
                     'dashboard' => route('admin.dashboard', absolute: false),
                     'setup' => route('admin.setup.index', absolute: false),
@@ -322,7 +363,7 @@ class AxisWorkspaceController extends Controller
         $teamMembers = User::query()->orderBy('id')->get();
         $presenceService->applyToUsers($teamMembers);
 
-        $presence = $teamMembers->mapWithKeys(fn (User $member): array => [
+        $presence = $teamMembers->mapWithKeys(fn(User $member): array => [
             $member->id => $member->getAttribute('presence'),
         ]);
 
@@ -335,7 +376,7 @@ class AxisWorkspaceController extends Controller
     private function routeTemplate(string $name): string
     {
         $route = app('router')->getRoutes()->getByName($name);
-        $parameters = collect($route?->parameterNames() ?? [])->mapWithKeys(fn (string $p): array => [$p => '__ID__']);
+        $parameters = collect($route?->parameterNames() ?? [])->mapWithKeys(fn(string $p): array => [$p => '__ID__']);
 
         return route($name, $parameters->all(), absolute: false);
     }

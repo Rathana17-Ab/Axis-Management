@@ -30,7 +30,7 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')->name('logout');
 // Opening /logout directly (history, autocomplete, a restored tab, the Back button) is a GET;
 // send it somewhere useful instead of a 405 error. Signing out itself stays POST-only.
-Route::get('/logout', fn () => redirect()->route(auth()->check() ? 'admin.dashboard' : 'login'))
+Route::get('/logout', fn() => redirect()->route(auth()->check() ? 'admin.dashboard' : 'login'))
     ->name('logout.redirect');
 
 Route::get('/forgot-password', [PasswordResetController::class, 'showRequestForm'])
