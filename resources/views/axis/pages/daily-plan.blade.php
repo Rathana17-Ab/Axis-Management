@@ -14,12 +14,24 @@
             <label for="daily-plan-date" class="sr-only">Plan date</label>
             <input type="date" id="daily-plan-date" oninput="dailyPlanDateInput(this)" onchange="dailyPlanDateInput(this)" onblur="dailyPlanDateBlur(this)" aria-label="Plan date" class="ent-input h-11 w-44 px-3 rounded-xl">
             @if ($canManageTasks)
-                <button type="button" id="daily-plan-add-btn" onclick="openDailyPlanAdd()" class="btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
+                <button type="button" id="daily-plan-add-btn" data-dp-view="plans" onclick="openDailyPlanAdd()" class="axis-view-off btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add new plan
                 </button>
-                <button type="button" onclick="openDailyPlanTaskCreate()" class="btn-glass h-11 px-4 rounded-xl text-xs font-semibold">New task</button>
+                <button type="button" id="daily-plan-add-task-btn" data-dp-view="tasks" onclick="openDailyPlanAddTask()" class="btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
+                    <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add task
+                </button>
+                <button type="button" data-dp-view="tasks" onclick="openDailyPlanTaskCreate()" class="btn-glass h-11 px-4 rounded-xl text-xs font-semibold">New task</button>
             @endif
         </div>
+    </div>
+
+    <div class="axis-view-switch axis-view-switch--labeled inline-flex items-center" role="tablist" aria-label="Daily Plan view">
+        <button type="button" role="tab" id="dp-view-plans" data-dp-switch="plans" aria-selected="false" onclick="setDailyPlanView('plans')" class="axis-view-switch__btn">
+            <i class="fa-regular fa-clipboard" aria-hidden="true"></i>Plans <span class="axis-view-switch__count" id="dp-view-count-plans">0</span>
+        </button>
+        <button type="button" role="tab" id="dp-view-tasks" data-dp-switch="tasks" aria-selected="true" onclick="setDailyPlanView('tasks')" class="axis-view-switch__btn is-active">
+            <i class="fa-solid fa-list-check" aria-hidden="true"></i>Tasks <span class="axis-view-switch__count" id="dp-view-count-tasks">0</span>
+        </button>
     </div>
 
     <section class="ent-card" aria-labelledby="daily-plan-tasks-heading">
@@ -37,19 +49,19 @@
                     placeholder="Search task, product or person…" aria-label="Search the plan">
                 <button type="button" id="dp-flt-clear-search" onclick="document.getElementById('dp-flt-search').value = ''; setDailyPlanFilter('search', '')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
             </label>
-            <select id="dp-flt-product" onchange="setDailyPlanFilter('product', this.value)" class="ent-input axis-select-control" aria-label="Filter by product">
+            <select id="dp-flt-product" data-dp-view="tasks" onchange="setDailyPlanFilter('product', this.value)" class="ent-input axis-select-control" aria-label="Filter by product">
                 <option value="all">All products</option>
             </select>
             <select id="dp-flt-assignee" onchange="setDailyPlanFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Filter by person">
                 <option value="all">Everyone</option>
             </select>
-            <select id="dp-flt-status" onchange="setDailyPlanFilter('status', this.value)" class="ent-input axis-select-control" aria-label="Filter by status">
+            <select id="dp-flt-status" data-dp-view="tasks" onchange="setDailyPlanFilter('status', this.value)" class="ent-input axis-select-control" aria-label="Filter by status">
                 <option value="all">All statuses</option>
                 @foreach (\App\Enums\WorkStatus::cases() as $workStatus)
                     <option value="{{ $workStatus->value }}">{{ $workStatus->value }}</option>
                 @endforeach
             </select>
-            <select id="dp-flt-priority" onchange="setDailyPlanFilter('priority', this.value)" class="ent-input axis-select-control" aria-label="Filter by priority">
+            <select id="dp-flt-priority" data-dp-view="tasks" onchange="setDailyPlanFilter('priority', this.value)" class="ent-input axis-select-control" aria-label="Filter by priority">
                 <option value="all">All priorities</option>
                 @foreach (\App\Enums\TaskPriority::cases() as $taskPriority)
                     <option value="{{ $taskPriority->value }}">{{ $taskPriority->value }}</option>
@@ -57,7 +69,7 @@
             </select>
             <button type="button" id="dp-flt-reset" onclick="clearDailyPlanFilters()" class="hidden btn-glass px-3 py-2 text-xs font-semibold">Clear filters</button>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" data-dp-view="tasks">
             <table class="w-full ent-table text-left border-collapse">
                 <thead>
                     <tr>
@@ -69,11 +81,28 @@
                         <th class="py-3 px-3">Status</th>
                         <th class="py-3 px-3">Task dates</th>
                         @if ($canManageTasks)
-                            <th class="py-3 px-3"><span class="sr-only">Remove</span></th>
+                            <th class="py-3 px-3 text-right">Actions</th>
                         @endif
                     </tr>
                 </thead>
                 <tbody id="daily-plan-tasks-tbody"></tbody>
+            </table>
+        </div>
+        <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
+            <table class="w-full ent-table text-left border-collapse">
+                <thead>
+                    <tr>
+                        <th class="py-3 px-3">Plan</th>
+                        <th class="py-3 px-3">Assigned to</th>
+                        <th class="py-3 px-3">Assigned by</th>
+                        <th class="py-3 px-3">Estimate</th>
+                        <th class="py-3 px-3">Plan dates</th>
+                        @if ($canManageTasks)
+                            <th class="py-3 px-3 text-right">Actions</th>
+                        @endif
+                    </tr>
+                </thead>
+                <tbody id="daily-plan-plans-tbody"></tbody>
             </table>
         </div>
 

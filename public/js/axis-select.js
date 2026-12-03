@@ -1,0 +1,231 @@
+/*
+| AXIS — styled dropdown menus
+| The browser's own <select> list is a plain rectangle that ignores the theme. This keeps every
+| <select> exactly where it is (so layouts, values, events and show/hide logic are untouched) and
+| only swaps the open list for a rounded, themed menu (.axis-select-menu, see axis-sales-theme.css).
+|
+| Choosing an item sets the real select and fires `input` + `change`, so inline onchange handlers
+| and listeners keep working. Opt a select out with data-native-select. Multi-selects and list
+| boxes (multiple / size > 1) always stay native.
+*/
+(function () {
+    'use strict';
+
+    const CHECK = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
+
+    let menu = null;
+    let owner = null;
+    let rows = [];
+    let activeIndex = -1;
+    let typed = '';
+    let typedTimer = null;
+
+    function isEligible(el) {
+        return el instanceof HTMLSelectElement
+            && !el.multiple
+            && !(el.size > 1)
+            && !el.disabled
+            && !el.hasAttribute('data-native-select');
+    }
+
+    function isOpen() {
+        return menu !== null;
+    }
+
+    function close(refocus) {
+        if (!menu) return;
+        const select = owner;
+        menu.remove();
+        menu = null;
+        owner = null;
+        rows = [];
+        activeIndex = -1;
+        if (select) {
+            select.classList.remove('is-open');
+            select.removeAttribute('aria-expanded');
+            if (refocus && select.isConnected) select.focus({ preventScroll: true });
+        }
+    }
+
+    function setActive(index, scroll) {
+        if (!rows.length) return;
+        activeIndex = Math.max(0, Math.min(rows.length - 1, index));
+        rows.forEach((row, i) => row.el.classList.toggle('is-active', i === activeIndex));
+        if (scroll) rows[activeIndex].el.scrollIntoView({ block: 'nearest' });
+    }
+
+    function step(from, direction) {
+        let i = from;
+        do {
+            i += direction;
+            if (i < 0 || i >= rows.length) return from;
+        } while (rows[i].disabled);
+        return i;
+    }
+
+    function choose(index) {
+        const row = rows[index];
+        if (!row || row.disabled || !owner) return;
+        const select = owner;
+        const changed = select.selectedIndex !== row.optionIndex;
+        close(true);
+        if (!changed) return;
+        select.selectedIndex = row.optionIndex;
+        select.dispatchEvent(new Event('input', { bubbles: true }));
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function position(select) {
+        const rect = select.getBoundingClientRect();
+        const gap = 6;
+        const margin = 10;
+        menu.style.minWidth = Math.round(rect.width) + 'px';
+        menu.style.maxWidth = Math.min(420, window.innerWidth - margin * 2) + 'px';
+        menu.style.maxHeight = '';
+
+        const wanted = Math.min(menu.scrollHeight, 288);
+        const below = window.innerHeight - rect.bottom - gap - margin;
+        const above = rect.top - gap - margin;
+        const openUp = below < Math.min(wanted, 180) && above > below;
+        const room = Math.max(120, openUp ? above : below);
+        menu.style.maxHeight = Math.min(288, room) + 'px';
+
+        const height = Math.min(menu.scrollHeight, Math.min(288, room));
+        const top = openUp ? rect.top - gap - height : rect.bottom + gap;
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - menu.offsetWidth - margin));
+        menu.style.top = Math.max(margin, top) + 'px';
+        menu.style.left = left + 'px';
+        menu.classList.toggle('is-up', openUp);
+    }
+
+    function open(select) {
+        close(false);
+        owner = select;
+        menu = document.createElement('div');
+        menu.className = 'axis-select-menu';
+        menu.setAttribute('role', 'listbox');
+        if (select.getAttribute('aria-label')) menu.setAttribute('aria-label', select.getAttribute('aria-label'));
+
+        rows = [];
+        Array.from(select.options).forEach((option, optionIndex) => {
+            if (option.hidden) return;
+            const selected = optionIndex === select.selectedIndex;
+            const disabled = option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled);
+            const el = document.createElement('div');
+            el.className = 'axis-select-menu__item' + (selected ? ' is-selected' : '') + (disabled ? ' is-disabled' : '');
+            el.setAttribute('role', 'option');
+            el.setAttribute('aria-selected', selected ? 'true' : 'false');
+            if (disabled) el.setAttribute('aria-disabled', 'true');
+            const check = document.createElement('span');
+            check.className = 'axis-select-menu__check';
+            check.innerHTML = selected ? CHECK : '';
+            const label = document.createElement('span');
+            label.className = 'axis-select-menu__label';
+            label.textContent = option.textContent.trim() || ' ';
+            el.append(check, label);
+            menu.appendChild(el);
+            rows.push({ el, optionIndex, disabled, text: label.textContent.toLowerCase() });
+        });
+
+        if (!rows.length) {
+            menu = null;
+            owner = null;
+            return;
+        }
+
+        document.body.appendChild(menu);
+        select.classList.add('is-open');
+        select.setAttribute('aria-expanded', 'true');
+        position(select);
+
+        const selectedRow = rows.findIndex(row => row.optionIndex === select.selectedIndex);
+        setActive(selectedRow >= 0 ? selectedRow : step(-1, 1), true);
+    }
+
+    // Capture phase so the browser's own list never opens.
+    document.addEventListener('mousedown', event => {
+        const target = event.target;
+        if (menu && target instanceof Node && menu.contains(target)) {
+            event.preventDefault();
+            return;
+        }
+        if (isEligible(target) && event.button === 0) {
+            event.preventDefault();
+            const wasOpen = isOpen() && owner === target;
+            target.focus({ preventScroll: true });
+            if (wasOpen) close(false); else open(target);
+            return;
+        }
+        if (isOpen()) close(false);
+    }, true);
+
+    document.addEventListener('click', event => {
+        if (!menu || !(event.target instanceof Node) || !menu.contains(event.target)) return;
+        const item = event.target.closest('.axis-select-menu__item');
+        if (!item) return;
+        choose(rows.findIndex(row => row.el === item));
+    });
+
+    document.addEventListener('mousemove', event => {
+        if (!menu || !(event.target instanceof Element)) return;
+        const item = event.target.closest('.axis-select-menu__item');
+        if (!item) return;
+        const index = rows.findIndex(row => row.el === item);
+        if (index !== -1 && index !== activeIndex && !rows[index].disabled) setActive(index, false);
+    });
+
+    window.addEventListener('keydown', event => {
+        if (menu) {
+            const key = event.key;
+            if (key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                close(true);
+            } else if (key === 'ArrowDown') {
+                event.preventDefault();
+                setActive(step(activeIndex, 1), true);
+            } else if (key === 'ArrowUp') {
+                event.preventDefault();
+                setActive(step(activeIndex, -1), true);
+            } else if (key === 'Home') {
+                event.preventDefault();
+                setActive(step(-1, 1), true);
+            } else if (key === 'End') {
+                event.preventDefault();
+                setActive(step(rows.length, -1), true);
+            } else if (key === 'Enter' || key === ' ') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                choose(activeIndex);
+            } else if (key === 'Tab') {
+                close(false);
+            } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                // Type to jump to the next item that starts with what was typed.
+                clearTimeout(typedTimer);
+                typed += key.toLowerCase();
+                typedTimer = setTimeout(() => { typed = ''; }, 600);
+                const start = typed.length === 1 ? activeIndex + 1 : activeIndex;
+                const order = rows.map((_, i) => (start + i) % rows.length);
+                const hit = order.find(i => !rows[i].disabled && rows[i].text.startsWith(typed));
+                if (hit !== undefined) setActive(hit, true);
+            }
+            return;
+        }
+
+        const target = event.target;
+        if (!isEligible(target)) return;
+        if (event.key === 'Enter' || event.key === ' ' || (event.key === 'ArrowDown' && event.altKey)) {
+            event.preventDefault();
+            open(target);
+        }
+    }, true);
+
+    // The list is anchored to the field, so it closes rather than drifting when the page moves.
+    window.addEventListener('resize', () => close(false));
+    window.addEventListener('scroll', event => {
+        if (menu && !(event.target instanceof Node && menu.contains(event.target))) close(false);
+    }, true);
+    window.addEventListener('blur', () => close(false));
+
+    window.AxisSelect = { close };
+})();

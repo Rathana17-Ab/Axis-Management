@@ -1179,9 +1179,12 @@ function renderSetupPage() {
  * The saved plan for the selected date and the leader's working copy of its rows.
  * Until a plan is saved (or edited), the rows are the tasks scheduled on that date.
  */
-const dailyPlanState = { date: null, loading: false, saving: false, saved: null, items: [], dirty: false, pollTimer: null, polls: 0 };
+const dailyPlanState = { date: null, loading: false, saving: false, saved: null, items: [], dirty: false, pollTimer: null, polls: 0, view: 'tasks' };
 const telegramConfigured = AXIS_BOOT.telegramConfigured === true;
 const DAILY_PLAN_MAX_POLLS = 20;
+
+/* The list the page last showed. */
+dailyPlanState.view = (() => { try { return localStorage.getItem('axis.dailyPlanView') === 'plans' ? 'plans' : 'tasks'; } catch (e) { return 'tasks'; } })();
 
 function todayIsoDate() {
     const today = new Date();
@@ -1207,14 +1210,80 @@ function dailyPlanRows() {
         ? dailyPlanState.items
         : tasksScheduledOn(dailyPlanState.date).map(task => ({ taskId: task.id, userId: task.employeeId ?? null }));
     return items.map(item => {
+        if (item.taskId == null) {
+            return { key: dailyPlanItemKey(item), standalone: true, product: null, task: planOnlyTask(item), userId: item.userId, item };
+        }
         const { p, t } = findTaskWithModule(item.taskId);
-        return t ? { product: p, task: t, userId: item.userId } : null;
+        return t ? { key: String(t.id), standalone: false, product: p, task: t, userId: item.userId, item } : null;
     }).filter(Boolean);
+}
+
+/**
+ * A plan can stand alone: it lives only in the Daily Plan and is not a task in any product.
+ * Its row id is a key such as "new-1" (added now) or "plan-7" (saved); tasks use their own id.
+ */
+let dailyPlanKeyCounter = 0;
+function newDailyPlanKey() {
+    dailyPlanKeyCounter += 1;
+    return `new-${dailyPlanKeyCounter}`;
+}
+
+function dailyPlanItemKey(item) {
+    return item.taskId != null ? String(item.taskId) : String(item.key);
+}
+
+/** Shape a stand-alone plan like a task, so the table can draw it with the same code. */
+function planOnlyTask(item) {
+    const plan = item.plan || {};
+    return {
+        id: dailyPlanItemKey(item),
+        standalone: true,
+        name: plan.title || 'Plan',
+        description: plan.description || '',
+        priority: null,
+        status: null,
+        progress: null,
+        startDate: plan.startDate || null,
+        endDate: plan.deadline || null,
+        estHours: plan.estHours ?? null,
+        employeeId: item.userId ?? null,
+        assignedById: plan.assignedById ?? null,
+        issueEncountered: plan.issueEncountered || '',
+        issueResolution: plan.issueResolution || '',
+    };
+}
+
+/**
+ * The id if it is an active employee, otherwise null. A task can still point at someone who has left
+ * or no longer exists, and the server refuses to save the plan with such a person in it.
+ */
+function activeEmployeeId(id) {
+    const member = teamMembers.find(m => m.id === Number(id));
+    return member && member.status !== 'inactive' ? member.id : null;
+}
+
+/** What the server saves for each row: an existing task, or a whole stand-alone plan. */
+function dailyPlanPayloadItems(rows) {
+    return rows.map(row => {
+        if (!row.standalone) return { task_id: row.task.id, user_id: activeEmployeeId(row.userId) };
+        const plan = row.item.plan || {};
+        return {
+            title: plan.title,
+            description: plan.description || null,
+            user_id: activeEmployeeId(row.userId),
+            assigned_by_id: activeEmployeeId(plan.assignedById),
+            start_date: plan.startDate || null,
+            deadline: plan.deadline || null,
+            est_hours: plan.estHours ?? null,
+            issue_encountered: plan.issueEncountered || null,
+            issue_resolution: plan.issueResolution || null,
+        };
+    });
 }
 
 /** Copy the visible rows into the working copy before the leader changes it. */
 function editDailyPlanRows(change) {
-    dailyPlanState.items = dailyPlanRows().map(row => ({ taskId: row.task.id, userId: row.userId }));
+    dailyPlanState.items = dailyPlanRows().map(row => ({ ...row.item, userId: row.userId }));
     change(dailyPlanState.items);
     dailyPlanState.dirty = true;
     renderDailyPlanTable();
@@ -1293,7 +1362,9 @@ function applySavedDailyPlan(plan, { statusCheck = false } = {}) {
     dailyPlanState.saved = plan;
     if (!statusCheck) dailyPlanState.polls = 0;
     if (!statusCheck || !dailyPlanState.dirty) {
-        dailyPlanState.items = plan ? plan.items.map(item => ({ taskId: item.taskId, userId: item.userId })) : [];
+        dailyPlanState.items = plan ? plan.items.map(item => (item.taskId == null
+            ? { taskId: null, key: `plan-${item.id}`, userId: item.userId, plan: item.plan }
+            : { taskId: item.taskId, userId: item.userId })) : [];
         dailyPlanState.dirty = false;
     }
     scheduleDailyPlanStatusCheck();
@@ -1341,7 +1412,8 @@ function dailyPlanTelegramStatusHtml() {
 
 /** "5 tasks · 3 people · 24h est" — what the day adds up to before the date/save note. */
 function dailyPlanTotalsText(rows) {
-    const tasks = `${rows.length} task${rows.length === 1 ? '' : 's'}`;
+    const noun = dailyPlanState.view === 'plans' ? 'plan' : 'task';
+    const tasks = `${rows.length} ${noun}${rows.length === 1 ? '' : 's'}`;
     const people = new Set(rows.map(row => row.userId).filter(Boolean)).size;
     const estimated = rows.reduce((sum, row) => sum + (parseFloat(row.task.estHours) || 0), 0);
     const parts = [tasks];
@@ -1366,18 +1438,31 @@ function dailyPlanSummaryText(rows) {
 function dailyPlanTaskCellHtml(product, task) {
     const name = escapeHtml(task.name);
     const summary = taskSummary(task);
+    // A stand-alone plan is not a task in any product, so its name is plain text and there is no page to open.
+    const title = task.standalone
+        ? `<span class="block w-full truncate text-left text-sm font-semibold text-slate-100" title="${name}">${name}</span>`
+        : `<button type="button" onclick="focusTaskRow(${product.id}, ${task.id})" class="block w-full truncate text-left text-sm font-semibold text-sky-300 hover:text-sky-200" title="${name}">${name}</button>`;
+    const reference = task.standalone ? 'PLAN' : `TASK-${task.id}`;
+    const issue = task.issueEncountered
+        ? `<div class="mt-0.5 truncate text-[11px] text-slate-400" title="${escapeHtml(task.issueEncountered + (task.issueResolution ? ' → ' + task.issueResolution : ''))}"><span class="font-semibold text-amber-300">Issue:</span> ${escapeHtml(task.issueEncountered)}${task.issueResolution ? ` <span class="text-slate-500">→</span> ${escapeHtml(task.issueResolution)}` : ''}</div>`
+        : '';
     return `
         <div class="min-w-[220px] max-w-[300px]">
-            <button type="button" onclick="focusTaskRow(${product.id}, ${task.id})" class="block w-full truncate text-left text-sm font-semibold text-sky-300 hover:text-sky-200" title="${name}">${name}</button>
+            ${title}
             <div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
-                <span class="shrink-0 font-mono">TASK-${task.id}</span>
+                <span class="shrink-0 font-mono">${reference}</span>
                 ${summary ? `<span class="shrink-0 text-slate-600">·</span><span class="truncate text-slate-400" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>` : ''}
             </div>
+            ${issue}
         </div>`;
 }
 
 /** Progress bar with logged time and estimate underneath — detail without an extra column. */
 function dailyPlanProgressHtml(task) {
+    if (task.standalone) {
+        const planned = parseFloat(task.estHours) || 0;
+        return `<span class="text-xs text-slate-400">${planned > 0 ? `${Number(planned.toFixed(2))}h est` : 'No estimate'}</span>`;
+    }
     const pct = Math.round(Math.min(100, Math.max(0, parseFloat(task.progress) || 0)));
     const estimate = parseFloat(task.estHours) || 0;
     const barColor = pct >= 100 ? 'bg-emerald-400' : 'bg-cyan-400';
@@ -1399,65 +1484,132 @@ function dailyPlanProgressHtml(task) {
 
 /** Priority as a small colored dot with neutral text, so rows stay quiet. */
 function dailyPlanPriorityHtml(priority) {
+    if (!priority) return '<span class="text-sm text-slate-500">—</span>';
     const label = escapeHtml(priority);
     const dot = { High: 'bg-rose-400', Medium: 'bg-amber-400', Low: 'bg-sky-400' }[priority] || 'bg-slate-400';
     return `<span class="inline-flex items-center gap-1.5 text-sm text-slate-300" title="${label} priority"><span class="h-1.5 w-1.5 rounded-full ${dot}" aria-hidden="true"></span>${label}</span>`;
 }
 
-function renderDailyPlanTable() {
-    const taskBody = document.getElementById('daily-plan-tasks-tbody');
-    const summary = document.getElementById('daily-plan-summary');
-    if (!taskBody || !summary || !dailyPlanState.date) return;
+/** Which list the page shows: "plans" (stand-alone plans) or "tasks" (tasks from the products). */
+const DAILY_PLAN_VIEW_KEY = 'axis.dailyPlanView';
 
-    // `rows` is the whole plan (what gets saved); `shown` is only what the filters let through.
-    const rows = dailyPlanState.loading ? [] : dailyPlanRows();
+window.setDailyPlanView = function(view) {
+    if (view !== 'plans' && view !== 'tasks') return;
+    dailyPlanState.view = view;
+    try { localStorage.setItem(DAILY_PLAN_VIEW_KEY, view); } catch (e) { /* keep for this visit */ }
+    renderDailyPlanTable();
+};
+
+/** Who works on the row that day: a dropdown for leaders, plain text for everyone else. */
+function dailyPlanAssigneeHtml(key, name, userId) {
+    return canManageTasks
+        ? `<select onchange="setDailyPlanAssignee('${key}', this.value)" aria-label="Who works on ${name} that day" class="ent-input h-8 px-2 text-xs rounded-lg w-44 max-w-full">
+                <option value="" ${userId ? '' : 'selected'}>Unassigned</option>
+                ${employees([userId]).map(m => `<option value="${m.id}" ${m.id === userId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+           </select>`
+        : escapeHtml(employeeName(userId) || 'Unassigned');
+}
+
+/** Edit and Delete for a row. Deleting a task only takes it out of the plan; deleting a plan removes it. */
+function dailyPlanActionsHtml(key, task, name) {
+    if (!canManageTasks) return '';
+    return `
+        <td class="py-3 px-3 text-right whitespace-nowrap">
+            <button type="button" onclick="editDailyPlanRow('${key}')" class="axis-row-btn" title="Edit" aria-label="Edit ${name}">
+                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+            </button>
+            <button type="button" onclick="removeDailyPlanTask('${key}')" class="axis-row-btn axis-row-btn--danger" title="${task.standalone ? 'Delete' : 'Remove from the plan'}" aria-label="${task.standalone ? 'Delete' : 'Remove'} ${name}${task.standalone ? '' : ' from the plan'}">
+                <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+            </button>
+        </td>`;
+}
+
+function dailyPlanDatesHtml(task) {
+    return `${task.startDate ? escapeHtml(shortDate(task.startDate)) : 'No start'} to ${task.endDate ? escapeHtml(shortDate(task.endDate)) : 'No deadline'}`;
+}
+
+/** One row of the Tasks list. */
+function dailyPlanTaskRowHtml({ key, product, task, userId }) {
+    const name = escapeHtml(task.name);
+    return `
+        <tr class="transition-colors hover:bg-white/[0.03]">
+            <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${product ? escapeHtml(product.name) : '<span class="text-slate-500">—</span>'}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
+            <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
+            <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
+            <td class="py-3 px-3">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
+            ${dailyPlanActionsHtml(key, task, name)}
+        </tr>`;
+}
+
+/** One row of the Plans list: no product, priority, progress or status, because a plan is not a task. */
+function dailyPlanPlanRowHtml({ key, task, userId }) {
+    const name = escapeHtml(task.name);
+    const estimate = parseFloat(task.estHours) || 0;
+    return `
+        <tr class="transition-colors hover:bg-white/[0.03]">
+            <td class="py-3 px-3">${dailyPlanTaskCellHtml(null, task)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(employeeName(task.assignedById) || '—')}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${estimate > 0 ? `${Number(estimate.toFixed(2))}h` : '<span class="text-slate-500">—</span>'}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
+            ${dailyPlanActionsHtml(key, task, name)}
+        </tr>`;
+}
+
+function renderDailyPlanTable() {
+    const view = dailyPlanState.view;
+    const isPlans = view === 'plans';
+    const body = document.getElementById(isPlans ? 'daily-plan-plans-tbody' : 'daily-plan-tasks-tbody');
+    const summary = document.getElementById('daily-plan-summary');
+    if (!body || !summary || !dailyPlanState.date) return;
+
+    // `allRows` is the whole day (what gets saved); `rows` is the list on screen; `shown` is what the filters let through.
+    const allRows = dailyPlanState.loading ? [] : dailyPlanRows();
+    const rows = allRows.filter(row => row.standalone === isPlans);
+    const noun = isPlans ? 'plan' : 'task';
+
+    document.querySelectorAll('[data-dp-view]').forEach(el => el.classList.toggle('axis-view-off', el.dataset.dpView !== view));
+    document.querySelectorAll('[data-dp-switch]').forEach(button => {
+        const active = button.dataset.dpSwitch === view;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const planCount = document.getElementById('dp-view-count-plans');
+    const taskCount = document.getElementById('dp-view-count-tasks');
+    if (planCount) planCount.textContent = allRows.filter(row => row.standalone).length;
+    if (taskCount) taskCount.textContent = allRows.filter(row => !row.standalone).length;
+    const heading = document.getElementById('daily-plan-tasks-heading');
+    if (heading) heading.textContent = isPlans ? 'Daily plans' : 'Planned tasks';
+    const search = document.getElementById('dp-flt-search');
+    if (search) search.placeholder = isPlans ? 'Search plan or person…' : 'Search task, product or person…';
+
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = canManageTasks ? 8 : 7;
+    const columns = (isPlans ? 5 : 7) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
     if (telegramStatus) telegramStatus.innerHTML = dailyPlanTelegramStatusHtml();
 
-    taskBody.innerHTML = dailyPlanState.loading
+    const date = escapeHtml(shortDate(dailyPlanState.date));
+    body.innerHTML = dailyPlanState.loading
         ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">Loading…</td></tr>`
         : rows.length && !shown.length
-            ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">No tasks match the filters. <button type="button" onclick="clearDailyPlanFilters()" class="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Clear filters</button></td></tr>`
+            ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">No ${noun}s match the filters. <button type="button" onclick="clearDailyPlanFilters()" class="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Clear filters</button></td></tr>`
         : shown.length
-            ? shown.map(({ product, task, userId }) => {
-                const name = escapeHtml(task.name);
-                const assignee = canManageTasks
-                    ? `<select onchange="setDailyPlanAssignee(${task.id}, this.value)" aria-label="Who works on ${name} that day" class="ent-input h-8 px-2 text-xs rounded-lg w-44 max-w-full">
-                            <option value="" ${userId ? '' : 'selected'}>Unassigned</option>
-                            ${employees([userId]).map(m => `<option value="${m.id}" ${m.id === userId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-                       </select>`
-                    : escapeHtml(employeeName(userId) || 'Unassigned');
-                return `
-                    <tr class="transition-colors hover:bg-white/[0.03]">
-                        <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
-                        <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(product.name)}</td>
-                        <td class="py-3 px-3 text-sm text-slate-300">${assignee}</td>
-                        <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
-                        <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
-                        <td class="py-3 px-3">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
-                        <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : 'No start'} to ${task.endDate ? escapeHtml(shortDate(task.endDate)) : 'No deadline'}</td>
-                        ${canManageTasks ? `
-                        <td class="py-3 px-3 text-right">
-                            <button type="button" onclick="removeDailyPlanTask(${task.id})" class="axis-row-btn axis-row-btn--danger" title="Remove from the plan" aria-label="Remove ${name} from the plan">
-                                <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-                            </button>
-                        </td>` : ''}
-                    </tr>`;
-            }).join('')
+            ? shown.map(isPlans ? dailyPlanPlanRowHtml : dailyPlanTaskRowHtml).join('')
             : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canManageTasks
-                ? `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}. Use Add new plan to add one.`
-                : `No tasks planned for ${escapeHtml(shortDate(dailyPlanState.date))}.`}</td></tr>`;
+                ? `No ${noun}s for ${date}. Use ${isPlans ? 'Add new plan' : 'Add task'} to add one.`
+                : `No ${noun}s for ${date}.`}</td></tr>`;
 
-    renderDailyPlanControls(rows);
+    renderDailyPlanControls(allRows);
 
     if (activePageId === 'daily-plan') {
         const badge = document.getElementById('header-page-badge');
-        if (badge) badge.textContent = `${rows.length} task${rows.length === 1 ? '' : 's'}`;
+        if (badge) badge.textContent = `${rows.length} ${noun}${rows.length === 1 ? '' : 's'}`;
     }
 }
 
@@ -1467,11 +1619,16 @@ const dailyPlanFilters = { search: '', product: 'all', assignee: 'all', status: 
 function dailyPlanRowMatchesFilters({ product, task, userId }) {
     const f = dailyPlanFilters;
     const query = f.search.trim().toLowerCase();
-    return (f.product === 'all' || String(product.id) === f.product)
+    if (dailyPlanState.view === 'plans') {
+        return (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
+            && (!query || [task.name, task.description, employeeName(userId), employeeName(task.assignedById)]
+                .some(value => String(value || '').toLowerCase().includes(query)));
+    }
+    return (f.product === 'all' || (product && String(product.id) === f.product))
         && (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
         && (f.status === 'all' || task.status === f.status)
         && (f.priority === 'all' || task.priority === f.priority)
-        && (!query || [task.name, `TASK-${task.id}`, task.description, product.name, employeeName(userId)]
+        && (!query || [task.name, task.standalone ? 'PLAN' : `TASK-${task.id}`, task.description, product?.name, employeeName(userId)]
             .some(value => String(value || '').toLowerCase().includes(query)));
 }
 
@@ -1481,7 +1638,7 @@ function renderDailyPlanFilterBar(rows) {
     const assigneeSelect = document.getElementById('dp-flt-assignee');
     if (!productSelect || !assigneeSelect) return;
 
-    const products = [...new Map(rows.map(row => [row.product.id, row.product])).values()]
+    const products = [...new Map(rows.filter(row => row.product).map(row => [row.product.id, row.product])).values()]
         .sort((a, b) => a.name.localeCompare(b.name));
     const people = [...new Set(rows.map(row => row.userId).filter(Boolean))]
         .map(id => ({ id, name: employeeName(id) || 'Former employee' }))
@@ -1506,7 +1663,8 @@ function renderDailyPlanFilterBar(rows) {
     if (statusSelect) statusSelect.value = dailyPlanFilters.status;
     if (prioritySelect) prioritySelect.value = dailyPlanFilters.priority;
 
-    const active = Object.entries(dailyPlanFilters).some(([key, value]) => value !== (key === 'search' ? '' : 'all'));
+    const visibleFilters = dailyPlanState.view === 'plans' ? ['search', 'assignee'] : Object.keys(dailyPlanFilters);
+    const active = visibleFilters.some(key => dailyPlanFilters[key] !== (key === 'search' ? '' : 'all'));
     document.getElementById('dp-flt-reset')?.classList.toggle('hidden', !active);
     document.getElementById('dp-flt-clear-search')?.classList.toggle('hidden', dailyPlanFilters.search === '');
 }
@@ -1548,22 +1706,40 @@ function renderDailyPlanControls(rows) {
     if (hint) hint.textContent = telegramConfigured ? '' : "Telegram isn't set up yet, so the plan is only saved.";
 }
 
-window.setDailyPlanAssignee = function(taskId, value) {
+window.setDailyPlanAssignee = function(key, value) {
     if (!canManageTasks) return;
+    const name = dailyPlanRows().find(row => row.key === key)?.task.name || 'the task';
     editDailyPlanRows(items => {
-        const item = items.find(x => x.taskId === taskId);
+        const item = items.find(x => dailyPlanItemKey(x) === key);
         if (item) item.userId = value ? Number(value) : null;
     });
-    showToast(`${employeeName(value) || 'Nobody'} assigned to ${findTaskById(taskId)?.name || 'the task'} · not saved yet`);
+    showToast(`${employeeName(value) || 'Nobody'} assigned to ${name} · not saved yet`);
 };
 
-/** Removing a task is saved right away (without posting to Telegram), so it stays removed after a refresh. */
-window.removeDailyPlanTask = async function(taskId) {
+/**
+ * Delete from the Actions column. A task is only taken out of this plan (the task itself stays);
+ * a stand-alone plan has nowhere else to live, so it is deleted. Either way it is saved right away
+ * (without posting to Telegram), so it stays gone after a refresh.
+ */
+window.removeDailyPlanTask = async function(key) {
     if (!canManageTasks || dailyPlanState.saving) return;
+    const row = dailyPlanRows().find(r => r.key === key);
+    if (!row) return;
+    const name = row.task.name || 'the task';
+
+    const confirmed = await AxisDrawer.confirm({
+        title: row.standalone ? 'Delete this plan?' : 'Remove from the plan?',
+        breadcrumb: 'Daily Plan',
+        message: row.standalone
+            ? `"${name}" only exists in the Daily Plan, so it will be deleted.`
+            : `"${name}" will be taken out of this plan. The task itself is not deleted.`,
+        confirmLabel: row.standalone ? 'Delete' : 'Remove'
+    });
+    if (!confirmed) return;
+
     const date = dailyPlanState.date;
-    const name = findTaskById(taskId)?.name || 'the task';
     editDailyPlanRows(items => {
-        const index = items.findIndex(x => x.taskId === taskId);
+        const index = items.findIndex(x => dailyPlanItemKey(x) === key);
         if (index !== -1) items.splice(index, 1);
     });
 
@@ -1572,13 +1748,13 @@ window.removeDailyPlanTask = async function(taskId) {
     try {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
             save_only: true,
-            items: dailyPlanRows().map(row => ({ task_id: row.task.id, user_id: row.userId })),
+            items: dailyPlanPayloadItems(dailyPlanRows()),
         });
         if (dailyPlanState.date !== date) return;
         applySavedDailyPlan(body.data);
-        showToast(`Removed ${name} from the plan`);
+        showToast(row.standalone ? `Deleted ${name}` : `Removed ${name} from the plan`);
     } catch (err) {
-        showToast(err.message || 'Could not remove the task. It is still in the saved plan.');
+        showToast(err.message || 'Could not remove it. It is still in the saved plan.');
     } finally {
         dailyPlanState.saving = false;
         renderDailyPlanTable();
@@ -1587,27 +1763,91 @@ window.removeDailyPlanTask = async function(taskId) {
 
 /** Open tasks that are not yet in the plan, grouped by product. */
 function dailyPlanAddableTasks() {
-    const planned = new Set(dailyPlanRows().map(row => row.task.id));
+    const planned = new Set(dailyPlanRows().filter(row => !row.standalone).map(row => row.task.id));
     return projects
         .map(product => ({ product, tasks: (product.tasks || []).filter(task => !planned.has(task.id) && task.status !== 'Finished') }))
         .filter(group => group.tasks.length);
 }
 
+/**
+ * Change the plan's rows and save them straight away, without posting to Telegram, so the change
+ * is still there after a refresh. If saving fails the rows go back to how they were.
+ */
+async function persistDailyPlanChange(change) {
+    const date = dailyPlanState.date;
+    const before = { items: dailyPlanState.items, dirty: dailyPlanState.dirty };
+    editDailyPlanRows(change);
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
+            save_only: true,
+            items: dailyPlanPayloadItems(dailyPlanRows()),
+        });
+        if (dailyPlanState.date === date) applySavedDailyPlan(body.data);
+    } catch (err) {
+        Object.assign(dailyPlanState, before);
+        renderDailyPlanTable();
+        throw err;
+    }
+}
+
+/** The row being edited in the Add new plan drawer, or null when a new plan is being added. */
+let dailyPlanEditingKey = null;
+
+function setDailyPlanDrawerField(id, value) {
+    const field = document.getElementById(id);
+    if (field) field.value = value ?? '';
+}
+
+/** Put the Add new plan drawer into "add" or "edit" wording and fill it from a plan (or blank it). */
+function fillDailyPlanDrawer(row) {
+    const plan = row?.item?.plan || {};
+    dailyPlanEditingKey = row ? row.key : null;
+    AxisDrawer.configure('modal-daily-plan-add', row
+        ? { title: 'Edit plan', description: 'Change this plan. It is saved when you save the Daily Plan.', submitLabel: 'Save changes' }
+        : { title: 'Add new plan', description: 'Describe the work, who does it and when.', submitLabel: 'Add new plan' });
+
+    const selectedDate = document.getElementById('daily-plan-date')?.value || todayIsoDate();
+    setDailyPlanDrawerField('dp-new-desc', plan.description || '');
+    // A new plan starts with the signed-in leader; an edited plan keeps its own people.
+    setDailyPlanDrawerField('dp-new-user', row ? (row.userId ?? '') : (AXIS_BOOT.currentUserId ?? ''));
+    setDailyPlanDrawerField('dp-new-assigned-by', row ? (plan.assignedById ?? '') : (AXIS_BOOT.currentUserId ?? ''));
+    setDailyPlanDrawerField('dp-new-start', plan.startDate || selectedDate);
+    setDailyPlanDrawerField('dp-new-end', plan.deadline || plan.startDate || selectedDate);
+    syncDateRangeField(document.getElementById('dp-new-schedule'));
+    setDailyPlanDrawerField('dp-new-est', plan.estHours ?? 8);
+    setDailyPlanDrawerField('dp-new-issue-enc', plan.issueEncountered || '');
+    setDailyPlanDrawerField('dp-new-issue-fix', plan.issueResolution || '');
+}
+
 window.openDailyPlanAdd = function() {
     if (!canManageTasks || dailyPlanState.loading) return;
-    const search = document.getElementById('dp-add-search');
-    if (search) search.value = '';
-    const selectedDate = document.getElementById('daily-plan-date')?.value;
-    if (selectedDate) {
-        document.getElementById('dp-new-start').value = selectedDate;
-        document.getElementById('dp-new-end').value = selectedDate;
-        syncDateRangeField(document.getElementById('dp-new-schedule'));
-    }
-    renderDailyPlanAddList();
+    fillDailyPlanDrawer(null);
     openModal('modal-daily-plan-add');
 };
 
-/** Checkbox list in the Add Plan drawer. Ticks survive searching because they are read from the DOM only on submit. */
+/** Edit from the Actions column: a stand-alone plan opens here; a task opens its own edit drawer. */
+window.editDailyPlanRow = function(key) {
+    if (!canManageTasks || dailyPlanState.loading) return;
+    const row = dailyPlanRows().find(r => r.key === key);
+    if (!row) return;
+    if (!row.standalone) {
+        openTaskEdit(row.task.id);
+        return;
+    }
+    fillDailyPlanDrawer(row);
+    openModal('modal-daily-plan-add');
+};
+
+/** Add Task: a separate drawer for putting tasks that already exist into the plan. */
+window.openDailyPlanAddTask = function() {
+    if (!canManageTasks || dailyPlanState.loading) return;
+    const search = document.getElementById('dp-add-search');
+    if (search) search.value = '';
+    renderDailyPlanAddList();
+    openModal('modal-daily-plan-add-task');
+};
+
+/** Checkbox list in the Add Task drawer. Ticks survive searching because they are read from the DOM only on submit. */
 window.renderDailyPlanAddList = function() {
     const list = document.getElementById('dp-add-list');
     if (!list) return;
@@ -1640,60 +1880,75 @@ window.renderDailyPlanAddList = function() {
         : `<p class="py-8 text-center text-sm text-slate-400">${query ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
 };
 
-/** Add new plan: create a task from the form (user, assigned by, description, dates) and ticked existing tasks, then put them in the plan. */
+/**
+ * Add new plan / Save changes: a plan that lives only in the Daily Plan (no product, not a task).
+ * Nothing is sent to the server here; it is saved with the rest of the plan.
+ */
 window.submitDailyPlanAdd = function(e) {
+    if (!canManageTasks) return;
+    e?.preventDefault();
+    const description = document.getElementById('dp-new-desc').value.trim();
+    const issueEncountered = (document.getElementById('dp-new-issue-enc')?.value || '').trim();
+    const issueResolution = (document.getElementById('dp-new-issue-fix')?.value || '').trim();
+
+    if (!description) {
+        AxisDrawer.showErrors('modal-daily-plan-add', { description: ['Describe the plan.'] });
+        return;
+    }
+    if (issueResolution && !issueEncountered) {
+        AxisDrawer.showErrors('modal-daily-plan-add', { 'initial_issue.encountered': ['Say what went wrong before describing the fix.'] });
+        return;
+    }
+
+    const userId = Number(document.getElementById('dp-new-user').value) || null;
+    const plan = {
+        title: description.split('\n')[0].replace(/^[*\-\s]+/, '').slice(0, 255) || 'Daily plan',
+        description,
+        assignedById: Number(document.getElementById('dp-new-assigned-by').value) || null,
+        startDate: document.getElementById('dp-new-start').value || null,
+        deadline: document.getElementById('dp-new-end').value || null,
+        estHours: parseFloat(document.getElementById('dp-new-est').value) || 8,
+        issueEncountered: issueEncountered || null,
+        issueResolution: issueResolution || null,
+    };
+
+    AxisDrawer.submit('modal-daily-plan-add', async () => {
+        const editingKey = dailyPlanEditingKey;
+        await persistDailyPlanChange(items => {
+            const existing = editingKey ? items.find(x => dailyPlanItemKey(x) === editingKey) : null;
+            if (existing) {
+                existing.plan = plan;
+                existing.userId = userId;
+            } else {
+                items.push({ taskId: null, key: newDailyPlanKey(), userId, plan });
+            }
+        });
+        dailyPlanEditingKey = null;
+        closeModal('modal-daily-plan-add');
+        refreshWorkspaceAfterChange();
+        showToast(editingKey ? 'Plan updated' : 'Plan added');
+    });
+};
+
+/** Add Task: put the ticked existing tasks into the plan as they are. */
+window.submitDailyPlanAddTask = function(e) {
     if (!canManageTasks) return;
     e?.preventDefault();
     const ids = [...document.querySelectorAll('#dp-add-list input[name="dp-add-task"]:checked')].map(box => Number(box.value));
     const tasks = ids.map(findTaskById).filter(Boolean);
-    const description = document.getElementById('dp-new-desc').value.trim();
-    const moduleId = Number(document.getElementById('dp-new-product')?.value);
-    const product = projects.find(x => x.id === moduleId);
 
-    if (!description && !tasks.length) {
-        AxisDrawer.showErrors('modal-daily-plan-add', { description: ['Describe the plan, or tick an existing task below.'] });
-        return;
-    }
-    if (description && !product) {
-        AxisDrawer.showErrors('modal-daily-plan-add', { module: ['Choose the product this plan belongs to.'] });
+    if (!tasks.length) {
+        AxisDrawer.showErrors('modal-daily-plan-add-task', { tasks: ['Tick at least one task to add.'] });
         return;
     }
 
-    AxisDrawer.submit('modal-daily-plan-add', async () => {
-        const added = tasks.map(task => ({ taskId: task.id, userId: task.employeeId ?? null }));
-        let created = null;
-        if (description) {
-            const projectId = await AxisAPI.idOf(product);
-            const userId = Number(document.getElementById('dp-new-user').value) || null;
-            const res = await AxisAPI.request(AxisAPI.url('tasks.store', projectId), 'POST', {
-                name: description.split('\n')[0].replace(/^[*\-\s]+/, '').slice(0, 255) || 'Daily plan',
-                description,
-                priority: 'Medium',
-                start_date: document.getElementById('dp-new-start').value || null,
-                deadline: document.getElementById('dp-new-end').value || null,
-                emp_id: userId,
-                assigned_by_id: Number(document.getElementById('dp-new-assigned-by').value) || null,
-                status: 'Not yet started',
-                progress: 0,
-                est_hours: 8,
-                initial_issue: null,
-            });
-            created = res.data;
-            if (!Array.isArray(created.issues)) created.issues = [];
-            product.tasks.push(created);
-            added.unshift({ taskId: created.id, userId });
-        }
-
-        // A new plan dated on the selected day is already listed as a scheduled task; a task can only be in the plan once.
-        editDailyPlanRows(items => added.forEach(item => {
-            const existing = items.find(row => row.taskId === item.taskId);
-            if (existing) existing.userId = item.userId;
-            else items.push(item);
+    AxisDrawer.submit('modal-daily-plan-add-task', async () => {
+        await persistDailyPlanChange(items => tasks.forEach(task => {
+            if (!items.some(row => row.taskId === task.id)) items.push({ taskId: task.id, userId: task.employeeId ?? null });
         }));
-        document.getElementById('dp-new-desc').value = '';
-        closeModal('modal-daily-plan-add');
+        closeModal('modal-daily-plan-add-task');
         refreshWorkspaceAfterChange();
-        showToast(`Added ${added.length} plan${added.length === 1 ? '' : 's'} · not saved yet`);
+        showToast(`Added ${tasks.length} task${tasks.length === 1 ? '' : 's'} to the plan`);
     });
 };
 
@@ -1710,7 +1965,7 @@ window.saveDailyPlan = async function() {
     renderDailyPlanTable();
     try {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
-            items: rows.map(row => ({ task_id: row.task.id, user_id: row.userId })),
+            items: dailyPlanPayloadItems(rows),
         });
         if (dailyPlanState.date !== date) return;
         applySavedDailyPlan(body.data);
@@ -1953,10 +2208,6 @@ window.setDashboardModuleProjectFilter = function() {
     renderDashboardModules();
 };
 
-window.setDashboardModuleProductFilter = function() {
-    renderDashboardModules();
-};
-
 window.setDashboardModuleStatusFilter = function() {
     renderDashboardModules();
 };
@@ -1970,11 +2221,10 @@ window.setDashboardModuleOrder = function(value) {
 function dashboardModuleMatchesFilters(m) {
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
-    const productFilter = dashboardFilterValue('dash-module-product-filter');
     const status = dashboardFilterValue('dash-module-status-filter');
     return (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && (productFilter === 'all' || String(m.id) === productFilter)
+        && dashboardProductVisible(m)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]);
 }
@@ -1990,28 +2240,83 @@ function revealDashboardModule(m) {
     if (search) search.value = '';
     const project = document.getElementById('dash-module-project-filter');
     if (project) project.value = 'all';
-    const product = document.getElementById('dash-module-product-filter');
-    if (product) product.value = 'all';
+    dashboardTickedProductIds.clear();
     const status = document.getElementById('dash-module-status-filter');
     if (status) status.value = 'all';
 }
 
-function syncDashboardModuleProductOptions() {
-    const select = document.getElementById('dash-module-product-filter');
-    if (!select) return 'all';
+/**
+ * "All products" on Main Task: tick the products whose cards should be shown here.
+ * An empty set means every product. Nothing leaves the page; the cards below just narrow down.
+ */
+const dashboardTickedProductIds = new Set();
 
-    const currentValue = select.value || 'all';
+function dashboardProductVisible(module) {
+    return dashboardTickedProductIds.size === 0 || dashboardTickedProductIds.has(module.id);
+}
+
+function renderDashboardProductPicker() {
+    const list = document.getElementById('dash-product-picker-list');
+    const label = document.getElementById('dash-product-picker-label');
+    const all = document.getElementById('dash-product-all');
+    if (!list || !label) return;
+
     const products = projects
         .filter(module => module.name)
+        .slice()
         .sort((left, right) => left.name.localeCompare(right.name));
+    // Products that no longer exist cannot stay ticked.
+    [...dashboardTickedProductIds].forEach(id => {
+        if (!products.some(module => module.id === id)) dashboardTickedProductIds.delete(id);
+    });
 
-    select.innerHTML = '<option value="all">By product</option>' + products
-        .map(module => `<option value="${module.id}">${escapeHtml(module.name)}</option>`)
-        .join('');
-    select.value = products.some(module => String(module.id) === currentValue) ? currentValue : 'all';
+    const everyProduct = dashboardTickedProductIds.size === 0;
+    list.innerHTML = products.length
+        ? products.map(module => `
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-white/10">
+                <input type="checkbox" value="${module.id}" onchange="toggleDashboardProduct(${module.id})" ${everyProduct || dashboardTickedProductIds.has(module.id) ? 'checked' : ''}>
+                <span class="min-w-0 flex-1 truncate" title="${escapeHtml(module.name)}">${escapeHtml(module.name)}</span>
+            </label>`).join('')
+        : '<p class="px-2.5 py-3 text-xs text-slate-400">No products yet.</p>';
+    if (all) all.checked = everyProduct;
 
-    return select.value;
+    label.textContent = everyProduct ? 'All products'
+        : dashboardTickedProductIds.size === 1 ? (products.find(module => dashboardTickedProductIds.has(module.id))?.name || '1 product')
+        : `${dashboardTickedProductIds.size} products`;
 }
+
+/** Tick or untick one product. Unticking while "all" is on keeps every other product; ticking them all goes back to "all". */
+window.toggleDashboardProduct = function(moduleId) {
+    const allIds = projects.filter(module => module.name).map(module => module.id);
+    const next = dashboardTickedProductIds.size === 0 ? new Set(allIds) : new Set(dashboardTickedProductIds);
+    if (next.has(moduleId)) next.delete(moduleId); else next.add(moduleId);
+
+    dashboardTickedProductIds.clear();
+    if (next.size > 0 && next.size < allIds.length) next.forEach(id => dashboardTickedProductIds.add(id));
+    renderDashboardModules();
+};
+
+window.setDashboardAllProducts = function() {
+    dashboardTickedProductIds.clear();
+    renderDashboardModules();
+};
+
+window.toggleDashboardProductPicker = function(force) {
+    const menu = document.getElementById('dash-product-picker-menu');
+    const button = document.getElementById('dash-product-picker-btn');
+    if (!menu || !button) return;
+    const open = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !open);
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+
+document.addEventListener('click', event => {
+    const picker = document.getElementById('dash-product-picker');
+    if (picker && !picker.contains(event.target)) toggleDashboardProductPicker(false);
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') toggleDashboardProductPicker(false);
+});
 
 function renderDashboardModules() {
     const container = document.getElementById('dash-modules-cards');
@@ -2019,12 +2324,12 @@ function renderDashboardModules() {
 
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
-    const productFilter = syncDashboardModuleProductOptions();
+    renderDashboardProductPicker();
     const status = dashboardFilterValue('dash-module-status-filter');
     const candidates = projects.filter(m =>
         (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && (productFilter === 'all' || String(m.id) === productFilter)
+        && dashboardProductVisible(m)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]));
     setDashboardCardMeta('dash-modules-count', 'dash-modules-order', 'dash-modules-sort-label', candidates.length, projects.length, 'product');
@@ -5263,7 +5568,7 @@ function renderTasksTableRows(flashCard = false) {
                 <button type="button" onclick="resetTaskDetailFilters()" class="btn-glass px-3.5 py-1.5 text-xs font-semibold mt-1">Reset filters</button>
             </div>
         `;
-        tbody.innerHTML = `<tr><td colspan="${canManageTasks ? 9 : 8}">${emptyHtml}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${canManageTasks ? 10 : 9}">${emptyHtml}</td></tr>`;
         if (cardsWrap) cardsWrap.innerHTML = `<div class="col-span-2">${emptyHtml}</div>`;
         return;
     }
@@ -5658,16 +5963,14 @@ function readOnlyTaskProgressHtml(prog, barColor) {
 
 function readOnlyTaskAssigneeHtml(t) {
     return `
-        <div class="flex items-center gap-3 w-[260px]">
+        <div class="flex items-center gap-3 w-[220px]">
             <span class="w-8 h-8 rounded-full ${avatarToneFor(t.handler)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(t.handler))}</span>
-            <div class="min-w-0 flex-1 space-y-1">
-                <div class="text-sm font-medium text-slate-100 truncate">${escapeHtml(t.handler || 'Unassigned')}</div>
-                <div class="flex items-center gap-1.5 text-xs min-w-0">
-                    <span class="text-slate-500 shrink-0">Assigned by</span>
-                    <span class="truncate ${t.assignedBy ? 'text-slate-200' : 'text-slate-400 italic'}">${escapeHtml(t.assignedBy || 'Not recorded')}</span>
-                </div>
-            </div>
+            <div class="min-w-0 flex-1 text-sm font-medium text-slate-100 truncate">${escapeHtml(t.handler || 'Unassigned')}</div>
         </div>`;
+}
+
+function readOnlyTaskAssignedByHtml(t) {
+    return `<div class="w-[180px] truncate text-sm ${t.assignedBy ? 'text-slate-200' : 'text-slate-400 italic'}">${escapeHtml(t.assignedBy || 'Not recorded')}</div>`;
 }
 
 function readOnlyTaskPriorityHtml(t, priority) {
@@ -5759,22 +6062,18 @@ function renderTaskRow(t) {
             </td>
             <td class="py-3 px-3">
                 ${canManageTasks ? `
-                <div class="flex items-center gap-3 w-[260px]">
+                <div class="flex items-center gap-3 w-[220px]">
                     <span class="w-8 h-8 rounded-full ${avatarToneFor(t.handler)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(t.handler))}</span>
-                    <div class="min-w-0 flex-1 space-y-1">
-                        <div class="relative">
-                            <select onchange="updateTaskAssignment(${t.id}, 'emp_id', this.value)" title="${escapeHtml(t.handler || 'Unassigned')}" aria-label="Assignee"
-                                class="axis-assignee-select ${GHOST_FIELD} appearance-none w-full pl-1.5 pr-5 py-0.5 text-sm font-medium text-slate-100 truncate cursor-pointer">${handlerOptions}</select>
-                            ${chevron}
-                        </div>
-                        <div class="relative flex items-center gap-1.5">
-                            <span class="text-xs text-slate-500 pl-1.5 shrink-0 whitespace-nowrap">Assigned by</span>
-                            <select onchange="updateTaskAssignment(${t.id}, 'assigned_by_id', this.value)" title="Assigned by ${escapeHtml(t.assignedBy || 'not recorded')}" aria-label="Assigned by"
-                                class="axis-assignee-select ${GHOST_FIELD} appearance-none w-full min-w-0 pl-1 pr-5 py-0.5 text-xs ${t.assignedById ? 'text-slate-200' : 'text-slate-400 italic'} truncate cursor-pointer">${assignerOptions}</select>
-                            ${chevron}
-                        </div>
-                    </div>
+                    <select onchange="updateTaskAssignment(${t.id}, 'emp_id', this.value)" title="Assignee: ${escapeHtml(t.handler || 'Unassigned')}. Click to change." aria-label="Assignee"
+                        class="axis-assignee-select axis-person-field min-w-0 flex-1 ${t.employeeId ? '' : 'is-empty'}">${handlerOptions}</select>
                 </div>` : readOnlyTaskAssigneeHtml(t)}
+            </td>
+            <td class="py-3 px-3">
+                ${canManageTasks ? `
+                <div class="w-[180px]">
+                    <select onchange="updateTaskAssignment(${t.id}, 'assigned_by_id', this.value)" title="Assigned by: ${escapeHtml(t.assignedBy || 'not recorded')}. Click to change." aria-label="Assigned by"
+                        class="axis-assignee-select axis-person-field ${t.assignedById ? '' : 'is-empty'}">${assignerOptions}</select>
+                </div>` : readOnlyTaskAssignedByHtml(t)}
             </td>
             <td class="py-3 px-3">
                 ${canManageTasks ? `

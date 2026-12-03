@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Models\User;
 use App\Support\UserPresence;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -44,17 +46,33 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request, UserPresence $presence): RedirectResponse
     {
         $user = $request->user();
-        $lastActivity = $user?->sessions()->max('last_activity');
 
         Auth::guard('web')->logout();
 
-        if ($user !== null && $lastActivity !== null) {
-            $presence->recordSignOut($user, (int) $lastActivity);
+        if ($user !== null) {
+            $this->recordSignOutPresence($presence, $user);
         }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /**
+     * Remember when the member was last active. Presence is cosmetic, so a failure here
+     * (for example a missing sessions or cache table) is reported but never blocks sign-out.
+     */
+    private function recordSignOutPresence(UserPresence $presence, User $user): void
+    {
+        try {
+            $lastActivity = $user->sessions()->max('last_activity');
+
+            if ($lastActivity !== null) {
+                $presence->recordSignOut($user, (int) $lastActivity);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

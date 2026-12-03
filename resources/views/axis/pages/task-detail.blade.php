@@ -163,6 +163,7 @@
                                         <th class="py-3 px-3">Status</th>
                                         <th class="py-3 px-3">Progress</th>
                                         <th class="py-3 px-3">Assignee</th>
+                                        <th class="py-3 px-3">Assigned by</th>
                                         <th class="py-3 px-3">Priority</th>
                                         <th class="py-3 px-3">Time</th>
                                         <th class="py-3 px-3" aria-sort="none" data-task-sort="deadline">

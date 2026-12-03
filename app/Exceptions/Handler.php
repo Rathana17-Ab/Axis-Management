@@ -4,6 +4,7 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -26,6 +27,17 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        // A tab left open past the session lifetime posts a stale token. For sign-out that
+        // is harmless: the member is already effectively signed out, so send them to sign-in
+        // instead of showing "419 Page Expired".
+        $this->renderable(function (TokenMismatchException $e, Request $request) {
+            if ($request->routeIs('logout') && ! $request->expectsJson()) {
+                return redirect()->route('login');
+            }
+
+            return null;
         });
     }
 

@@ -159,3 +159,44 @@ test('keeps a signed out member recently active after the session is removed', f
     expect(app(UserPresence::class)->forUser($user))
         ->toMatchArray(['state' => 'away', 'label' => 'Last seen recently']);
 });
+
+test('still signs out when the presence lookup fails', function () {
+    $this->mock(UserPresence::class)
+        ->shouldReceive('recordSignOut')
+        ->andThrow(new RuntimeException('cache table is missing'));
+
+    $user = User::factory()->create();
+
+    DB::table('sessions')->insert([
+        'id' => Str::random(40),
+        'user_id' => $user->id,
+        'ip_address' => '127.0.0.1',
+        'user_agent' => 'axis-test',
+        'payload' => '',
+        'last_activity' => now()->subMinutes(2)->timestamp,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('logout'))
+        ->assertRedirect(route('login'));
+
+    $this->assertGuest();
+});
+
+test('sends a member to sign-in instead of a 419 page when the logout token has expired', function () {
+    $this->actingAs(User::factory()->create())
+        ->withMiddleware()
+        ->from(route('admin.dashboard'))
+        ->post(route('logout'), ['_token' => 'stale-token'])
+        ->assertRedirect(route('login'));
+});
+
+test('opening the logout address directly redirects instead of erroring', function () {
+    $this->get('/logout')->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create())
+        ->get('/logout')
+        ->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticated();
+});

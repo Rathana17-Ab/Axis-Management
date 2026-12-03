@@ -9,13 +9,21 @@
                             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Product overview.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 max-w-full">
-                            <button type="button" onclick="switchPage('modules')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
-                                <i class="fa-solid fa-cubes text-[11px]" aria-hidden="true"></i>
-                                <span>All products</span>
-                            </button>
-                            <select id="dash-module-product-filter" onchange="setDashboardModuleProductFilter(this.value)" class="ent-input h-9 w-44 max-w-full px-2 text-[11px] rounded-lg" aria-label="Filter dashboard products by product">
-                                <option value="all">By product</option>
-                            </select>
+                            <div class="relative shrink-0" id="dash-product-picker">
+                                <button type="button" id="dash-product-picker-btn" onclick="toggleDashboardProductPicker()" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2" aria-haspopup="true" aria-expanded="false" aria-controls="dash-product-picker-menu">
+                                    <i class="fa-solid fa-cubes text-[11px]" aria-hidden="true"></i>
+                                    <span id="dash-product-picker-label">All products</span>
+                                    <i class="fa-solid fa-chevron-down text-[9px] opacity-70" aria-hidden="true"></i>
+                                </button>
+                                <div id="dash-product-picker-menu" class="hidden ent-card axis-account-menu absolute left-0 z-40 mt-2 w-64 max-w-[calc(100vw-24px)] p-1.5" role="group" aria-label="Choose which products to show">
+                                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold hover:bg-white/10">
+                                        <input type="checkbox" id="dash-product-all" onchange="setDashboardAllProducts()">
+                                        <span>All products</span>
+                                    </label>
+                                    <div class="my-1 border-t border-white/10" aria-hidden="true"></div>
+                                    <div id="dash-product-picker-list" class="max-h-64 overflow-y-auto"></div>
+                                </div>
+                            </div>
                             <button type="button" onclick="switchPage('reports')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-file-lines text-[11px]" aria-hidden="true"></i>
                                 <span>Reports</span>
@@ -64,7 +72,7 @@
                                             <span id="dash-modules-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">0 products</span>
                                         </div>
                                         <p class="text-xs text-slate-400">
-                                            Click a product to open its task list.
+                                            Tick products in "All products" to choose which cards to show. Click a card to open its task list.
                                             <span id="dash-modules-sort-label" class="text-slate-500">· Sorted by: Order number</span>
                                         </p>
                                     </div>

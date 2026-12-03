@@ -80,7 +80,9 @@ class DailyPlan extends Model
         /** @var list<array{text: string, isTask: bool}> $lines */
         $lines = [];
         $number = 0;
-        foreach ($this->items->groupBy(fn (DailyPlanItem $item): int => (int) $item->task->module_id) as $moduleItems) {
+        [$standaloneItems, $taskItems] = $this->items->partition(fn (DailyPlanItem $item): bool => $item->isStandalone());
+
+        foreach ($taskItems->groupBy(fn (DailyPlanItem $item): int => (int) $item->task->module_id) as $moduleItems) {
             $module = $moduleItems->first()->task->module;
             $projectName = $module->project?->name;
             $lines[] = ['text' => '', 'isTask' => false];
@@ -90,6 +92,16 @@ class DailyPlan extends Model
             ];
 
             foreach ($moduleItems as $item) {
+                $number++;
+                $lines[] = ['text' => $this->itemLine($number, $item), 'isTask' => true];
+            }
+        }
+
+        if ($standaloneItems->isNotEmpty()) {
+            $lines[] = ['text' => '', 'isTask' => false];
+            $lines[] = ['text' => '🔹 <b>Other plans</b>', 'isTask' => false];
+
+            foreach ($standaloneItems as $item) {
                 $number++;
                 $lines[] = ['text' => $this->itemLine($number, $item), 'isTask' => true];
             }
@@ -118,21 +130,23 @@ class DailyPlan extends Model
     private function itemLine(int $number, DailyPlanItem $item): string
     {
         $task = $item->task;
-        $priorityIcon = match ($task->priority) {
-            TaskPriority::High => '🔴',
-            TaskPriority::Medium => '🟡',
-            TaskPriority::Low => '🟢',
-        };
+        $details = [$this->escape($item->assignee?->name ?? 'Unassigned')];
 
-        $details = [
-            $this->escape($item->assignee?->name ?? 'Unassigned'),
-            $priorityIcon.' '.$task->priority->value,
-        ];
-        if ($task->deadline !== null) {
-            $details[] = 'due '.$task->deadline->format('j M');
+        if ($task !== null) {
+            $priorityIcon = match ($task->priority) {
+                TaskPriority::High => '🔴',
+                TaskPriority::Medium => '🟡',
+                TaskPriority::Low => '🟢',
+            };
+            $details[] = $priorityIcon.' '.$task->priority->value;
         }
 
-        return '  '.$number.'. '.$this->escape($task->name).' — '.implode(' · ', $details);
+        $deadline = $task?->deadline ?? $item->deadline;
+        if ($deadline !== null) {
+            $details[] = 'due '.$deadline->format('j M');
+        }
+
+        return '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title).' — '.implode(' · ', $details);
     }
 
     /**

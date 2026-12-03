@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\EmployeePosition;
 use App\Enums\EmployeeStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,8 +31,17 @@ class SaveDailyPlanRequest extends FormRequest
         return [
             'save_only' => ['sometimes', 'boolean'],
             'items' => $itemRules,
-            'items.*.task_id' => ['required', 'integer', 'distinct', Rule::exists('project_tasks', 'id')],
+            // An item is either an existing task, or a plan that lives only in the Daily Plan (it has a title and no task).
+            'items.*.task_id' => ['sometimes', 'integer', 'distinct', Rule::exists('project_tasks', 'id')],
             'items.*.user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('status', EmployeeStatus::Active->value)],
+            'items.*.title' => ['required_without:items.*.task_id', 'nullable', 'string', 'max:255'],
+            'items.*.description' => ['nullable', 'string', 'max:10000'],
+            'items.*.assigned_by_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('position', EmployeePosition::Leader->value)->where('status', EmployeeStatus::Active->value)],
+            'items.*.start_date' => ['nullable', 'date'],
+            'items.*.deadline' => ['nullable', 'date'],
+            'items.*.est_hours' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'items.*.issue_encountered' => ['required_with:items.*.issue_resolution', 'nullable', 'string', 'max:10000'],
+            'items.*.issue_resolution' => ['nullable', 'string', 'max:10000'],
         ];
     }
 

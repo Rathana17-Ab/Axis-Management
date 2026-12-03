@@ -80,6 +80,47 @@ it('shows the selected-date task schedule on Daily Plan', function () {
         ->assertSee('id="daily-plan-tasks-tbody"', false);
 });
 
+it('offers estimated time and an optional issue log in the Add new plan drawer', function () {
+    $this->actingAs(User::factory()->leader()->create())
+        ->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertSee('id="dp-new-est"', false)
+        ->assertSee('id="dp-new-issue-enc"', false)
+        ->assertSee('id="dp-new-issue-fix"', false)
+        ->assertDontSee('Or add existing tasks');
+});
+
+it('keeps adding existing tasks to the Daily Plan in its own Add task drawer', function () {
+    $this->actingAs(User::factory()->leader()->create())
+        ->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertSee('id="daily-plan-add-task-btn"', false)
+        ->assertSee('id="modal-daily-plan-add-task"', false)
+        ->assertSee('id="dp-add-list"', false);
+});
+
+it('lets Main Task tick which products to show as cards instead of opening the products list', function () {
+    $this->actingAs(User::factory()->leader()->create())
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('id="dash-product-picker-btn"', false)
+        ->assertSee('id="dash-product-all"', false)
+        ->assertSee('id="dash-product-picker-list"', false)
+        ->assertSee('id="dash-modules-cards"', false)
+        ->assertDontSee('id="dash-module-product-filter"', false);
+});
+
+it('splits the Daily Plan into a Plans list and a Tasks list with a switch', function () {
+    $this->actingAs(User::factory()->leader()->create())
+        ->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertSee('id="dp-view-plans"', false)
+        ->assertSee('id="dp-view-tasks"', false)
+        ->assertSee('id="daily-plan-plans-tbody"', false)
+        ->assertSee('id="daily-plan-tasks-tbody"', false)
+        ->assertSee('Assigned by');
+});
+
 it('gives only leaders the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
     config(['services.telegram.bot_token' => 'token', 'services.telegram.daily_plan_chat_id' => '-100123']);
     $member = $isLeader ? User::factory()->leader()->create() : User::factory()->create();
@@ -560,7 +601,7 @@ it('keeps initials in the account menus when no photo is uploaded', function () 
         ->assertDontSee("openModal('modal-profile-photo')", false);
 });
 
-it('renders a theme menu with Dark, Light and Warm Paper and applies the saved theme before first paint', function () {
+it('renders a theme menu with Dark, Light, Warm Paper and Light Mint and applies the saved theme before first paint', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.projects.index'))
@@ -571,9 +612,11 @@ it('renders a theme menu with Dark, Light and Warm Paper and applies the saved t
         ->assertSee('data-theme-option="dark"', false)
         ->assertSee('data-theme-option="light"', false)
         ->assertSee('data-theme-option="paper"', false)
+        ->assertSee('data-theme-option="mint"', false)
         ->assertSee('Warm Paper')
+        ->assertSee('Light Mint')
         ->assertSee("localStorage.getItem('axis.theme')", false)
-        ->assertSee("setAttribute('data-theme', 'paper')", false);
+        ->assertSee("setAttribute('data-theme', theme)", false);
 });
 
 it('does not render the typography inspector', function () {

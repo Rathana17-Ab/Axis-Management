@@ -33,6 +33,7 @@
 
     {{-- Micro-interaction engines: runButtonLifecycle and triggerIconLifecycle --}}
     <script src="{{ asset('js/axis-ui-engine.js') }}?v={{ filemtime(public_path('js/axis-ui-engine.js')) }}"></script>
+    <script src="{{ asset('js/axis-select.js') }}?v={{ filemtime(public_path('js/axis-select.js')) }}"></script>
     <script src="{{ asset('js/axis-drawer.js') }}?v={{ filemtime(public_path('js/axis-drawer.js')) }}"></script>
     @stack('scripts')
 </body>

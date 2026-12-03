@@ -61,8 +61,16 @@ class DailyPlanController extends Controller
 
             $plan->items()->delete();
             $plan->items()->createMany(collect($items)->values()->map(fn (array $item, int $index): array => [
-                'project_task_id' => $item['task_id'],
+                'project_task_id' => $item['task_id'] ?? null,
                 'user_id' => $item['user_id'] ?? null,
+                'title' => isset($item['task_id']) ? null : $item['title'],
+                'description' => isset($item['task_id']) ? null : ($item['description'] ?? null),
+                'assigned_by_id' => isset($item['task_id']) ? null : ($item['assigned_by_id'] ?? null),
+                'start_date' => isset($item['task_id']) ? null : ($item['start_date'] ?? null),
+                'deadline' => isset($item['task_id']) ? null : ($item['deadline'] ?? null),
+                'est_hours' => isset($item['task_id']) ? null : ($item['est_hours'] ?? null),
+                'issue_encountered' => isset($item['task_id']) ? null : ($item['issue_encountered'] ?? null),
+                'issue_resolution' => isset($item['task_id']) ? null : ($item['issue_resolution'] ?? null),
                 'sort_order' => $index + 1,
             ])->all());
 
@@ -123,6 +131,7 @@ class DailyPlanController extends Controller
         $sharedTaskIds = RecordShare::idsByTypeFor($user)[(new ProjectTask)->getMorphClass()] ?? [];
 
         return $plan->setRelation('items', $plan->items->filter(fn (DailyPlanItem $item): bool => $item->user_id === $user->id
+            || $item->assigned_by_id === $user->id
             || $item->task?->emp_id === $user->id
             || in_array($item->project_task_id, $sharedTaskIds, true))->values());
     }
