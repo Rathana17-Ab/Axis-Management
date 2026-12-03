@@ -459,3 +459,113 @@ html[data-theme="paper"]:not(.dark) select.axis-status-select option,
 html[data-theme="paper"]:not(.dark) select.axis-assignee-select option,
 html[data-theme="paper"]:not(.dark) select.axis-priority-select option { background-color: #FFFCF5; }
 html[data-theme="paper"]:not(.dark) [class*="hover:bg-white/"]:hover { background-color: #EFE6D2; }
+
+/*
+| AXIS — Light Mint theme
+| A light theme: the root drops `.dark` and gains data-theme="mint". It keeps the light theme's
+| layout and swaps the cool blue-white surfaces and blue accents for mint surfaces and deep green.
+| Every rule is scoped to html[data-theme="mint"], so the other themes are untouched.
+*/
+html[data-theme="mint"]:not(.dark) {
+    --sales-bg1: #E6F4EC;
+    --sales-bg2: #F4FAF7;
+    --sales-glass: rgba(255, 255, 255, 0.90);
+    --sales-glass2: rgba(255, 255, 255, 0.96);
+    --sales-border: #CFE5DA;
+    --sales-divider: #DCEDE4;
+    --sales-text: #0F2A20;
+    --sales-muted: #3F5E50;
+    --sales-faint: #4F6E60;
+    --sales-primary: #047857;
+    --sales-primary-strong: #065F46;
+    --sales-primary-deep: #064E3B;
+    --sales-signal: #0F766E;
+    --sales-shadow: 0 14px 34px -12px rgba(15, 60, 40, 0.18);
+    --sales-surface: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(238, 247, 242, 0.96));
+
+    --light-bg: #F4FAF7;
+    --light-surface: #FFFFFF;
+    --light-surface-soft: #EEF7F2;
+    --light-border: #CFE5DA;
+    --light-border-strong: #A9CDBB;
+    --light-text: #0F2A20;
+    --light-muted: #3F5E50;
+    --light-faint: #4F6E60;
+    --light-primary-dark: #047857;
+}
+html[data-theme="mint"]:not(.dark) body {
+    background-image:
+        radial-gradient(circle at 8% 10%, rgba(16, 185, 129, 0.08), transparent 27%),
+        radial-gradient(circle at 88% 0%, rgba(15, 118, 110, 0.05), transparent 24%),
+        linear-gradient(135deg, #E6F4EC, #F4FAF7);
+}
+html[data-theme="mint"]:not(.dark) ::selection { background: rgba(5, 150, 105, 0.20); }
+html[data-theme="mint"]:not(.dark) ::-webkit-scrollbar-track { background: #E4F1EA; }
+html[data-theme="mint"]:not(.dark) ::-webkit-scrollbar-thumb { background: #A9CDBB; }
+html[data-theme="mint"]:not(.dark) ::-webkit-scrollbar-thumb:hover { background: #8FBBA4; }
+html[data-theme="mint"]:not(.dark) .axis-hscroll { scrollbar-color: #A9CDBB transparent; }
+
+/* Bars and panels */
+html[data-theme="mint"]:not(.dark) .axis-topbar { background: rgba(255, 255, 255, 0.96); }
+html[data-theme="mint"]:not(.dark) .axis-topbar--nav { background: #FFFFFF; }
+html[data-theme="mint"]:not(.dark) .axis-drawer__footer,
+html[data-theme="mint"]:not(.dark) .axis-palette__footer { background: #EEF7F2; }
+html[data-theme="mint"]:not(.dark) .axis-drawer__overlay { background: rgba(10, 35, 25, 0.38); }
+html[data-theme="mint"]:not(.dark) .axis-modal-overlay { background: rgba(10, 35, 25, 0.36); }
+html[data-theme="mint"]:not(.dark) .axis-side-backdrop:not(.hidden) { background: rgba(10, 35, 25, 0.32); }
+html[data-theme="mint"]:not(.dark) .sticky-filter-dock {
+    background: linear-gradient(180deg, #FFFFFF 0%, #EEF7F2 100%);
+    box-shadow: 0 14px 30px -12px rgba(15, 60, 40, 0.28), 0 0 0 1px rgba(5, 150, 105, 0.08) inset;
+}
+html[data-theme="mint"]:not(.dark) #page-task-detail .axis-task-detail-toolbar {
+    background: #FFFFFF;
+    box-shadow: 0 14px 30px -12px rgba(15, 60, 40, 0.28), 0 0 0 1px rgba(5, 150, 105, 0.08) inset;
+}
+html[data-theme="mint"]:not(.dark) .axis-profile-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(238, 247, 242, 0.97) 100%);
+}
+html[data-theme="mint"]:not(.dark) .axis-account-menu {
+    background: #FFFFFF;
+    box-shadow: 0 14px 34px -12px rgba(15, 60, 40, 0.26);
+}
+
+/* Tables */
+html[data-theme="mint"]:not(.dark) .ent-table th { background-color: #EAF4EE; }
+html[data-theme="mint"]:not(.dark) .axis-wide-table {
+    --cell-bg: #FFFFFF;
+    --cell-bg-hover: #EAF6EF;
+    --head-bg: #EAF4EE;
+}
+html[data-theme="mint"]:not(.dark) #page-task-detail .axis-task-table .border-transparent:hover { background-color: #EEF7F2; }
+html[data-theme="mint"]:not(.dark) #page-task-detail .axis-task-table .border-transparent:focus { background-color: #E6F5EC; }
+html[data-theme="mint"]:not(.dark) .axis-board-col { background: #EAF4EE; }
+html[data-theme="mint"]:not(.dark) .axis-progress-track__rail { background: #D5E8DD; }
+
+/* Cards and chips */
+html[data-theme="mint"]:not(.dark) .axis-list-card,
+html[data-theme="mint"]:not(.dark) .axis-team-chip,
+html[data-theme="mint"]:not(.dark) .axis-note-tab,
+html[data-theme="mint"]:not(.dark) .axis-note-empty,
+html[data-theme="mint"]:not(.dark) .axis-note,
+html[data-theme="mint"]:not(.dark) .axis-note-composer { background-color: #EDF6F1; }
+html[data-theme="mint"]:not(.dark) .axis-list-card:hover,
+html[data-theme="mint"]:not(.dark) .axis-team-chip:hover { background-color: #E2F0E8; }
+html[data-theme="mint"]:not(.dark) .dash-module-card {
+    background: #FFFFFF;
+    box-shadow: 0 8px 20px rgba(15, 60, 40, 0.10);
+}
+html[data-theme="mint"]:not(.dark) .dash-module-card:hover {
+    background: #FBFEFC;
+    box-shadow: 0 12px 26px rgba(15, 60, 40, 0.14);
+}
+html[data-theme="mint"]:not(.dark) .dash-card-stat { background: #EEF7F2; }
+html[data-theme="mint"]:not(.dark) .axis-report-subitem { background-color: #FFFFFF; }
+
+/* Native controls and hover tints */
+html[data-theme="mint"]:not(.dark) .ent-input option,
+html[data-theme="mint"]:not(.dark) .axis-input option,
+html[data-theme="mint"]:not(.dark) select.axis-input option,
+html[data-theme="mint"]:not(.dark) select.axis-status-select option,
+html[data-theme="mint"]:not(.dark) select.axis-assignee-select option,
+html[data-theme="mint"]:not(.dark) select.axis-priority-select option { background-color: #FFFFFF; }
+html[data-theme="mint"]:not(.dark) [class*="hover:bg-white/"]:hover { background-color: #E2F0E8; }

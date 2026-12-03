@@ -1069,13 +1069,17 @@ const THEMES = {
     dark: { label: 'Dark', icon: 'fa-moon' },
     light: { label: 'Light', icon: 'fa-sun' },
     paper: { label: 'Warm Paper', icon: 'fa-book-open' },
+    mint: { label: 'Light Mint', icon: 'fa-seedling' },
 };
+
+/** Themes that also set a data-theme attribute on the root. */
+const DATA_THEMES = ['paper', 'mint'];
 
 window.setTheme = function(theme, save = true) {
     if (!THEMES[theme]) theme = 'dark';
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
-    if (theme === 'paper') root.setAttribute('data-theme', 'paper'); else root.removeAttribute('data-theme');
+    if (DATA_THEMES.includes(theme)) root.setAttribute('data-theme', theme); else root.removeAttribute('data-theme');
 
     const button = document.getElementById('header-theme-toggle');
     if (button) {

@@ -15,11 +15,11 @@
         (function () {
             try {
                 var theme = localStorage.getItem('axis.theme');
-                if (theme === 'light' || theme === 'paper') {
+                if (theme === 'light' || theme === 'paper' || theme === 'mint') {
                     document.documentElement.classList.remove('dark');
                 }
-                if (theme === 'paper') {
-                    document.documentElement.setAttribute('data-theme', 'paper');
+                if (theme === 'paper' || theme === 'mint') {
+                    document.documentElement.setAttribute('data-theme', theme);
                 }
             } catch (e) { /* keep the default dark theme */ }
         })();
