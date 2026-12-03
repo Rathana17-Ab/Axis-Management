@@ -68,37 +68,14 @@ it('posts the plan to the group and remembers the message', function () {
         ->telegram_sent_at->not->toBeNull();
 });
 
-it('edits the existing post when the plan was sent before', function () {
-    Http::fake(['*/editMessageText' => Http::response(['ok' => true, 'result' => ['message_id' => 501]])]);
+it('posts a new message every time, even when the plan was sent before and is unchanged', function () {
+    Http::fake(['*/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 902]])]);
     $plan = plannedDay(['telegram_message_id' => 501]);
 
     SendDailyPlanToTelegram::dispatchSync($plan);
 
-    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/editMessageText') && $request['message_id'] === 501);
-    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/sendMessage'));
-    expect($plan->fresh()->telegram_status)->toBe(TelegramDeliveryStatus::Sent);
-});
-
-it('treats an unchanged post as sent', function () {
-    Http::fake(['*/editMessageText' => Http::response(['ok' => false, 'description' => 'Bad Request: message is not modified'], 400)]);
-    $plan = plannedDay(['telegram_message_id' => 501]);
-
-    SendDailyPlanToTelegram::dispatchSync($plan);
-
-    expect($plan->fresh())
-        ->telegram_status->toBe(TelegramDeliveryStatus::Sent)
-        ->telegram_message_id->toBe(501);
-});
-
-it('posts again when the earlier post was deleted from the group', function () {
-    Http::fake([
-        '*/editMessageText' => Http::response(['ok' => false, 'description' => 'Bad Request: message to edit not found'], 400),
-        '*/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 902]]),
-    ]);
-    $plan = plannedDay(['telegram_message_id' => 501]);
-
-    SendDailyPlanToTelegram::dispatchSync($plan);
-
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/sendMessage'));
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/editMessageText'));
     expect($plan->fresh())
         ->telegram_status->toBe(TelegramDeliveryStatus::Sent)
         ->telegram_message_id->toBe(902);

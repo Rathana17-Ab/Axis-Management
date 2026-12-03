@@ -18,8 +18,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Post a saved daily plan to the team's Telegram group through the bot,
- * or update the post that was already sent for that plan.
+ * Post a saved daily plan to the team's Telegram group through the bot.
+ * Every send is a new message, so the group is notified even when the plan is unchanged.
  */
 class SendDailyPlanToTelegram implements ShouldQueue
 {
@@ -58,7 +58,7 @@ class SendDailyPlanToTelegram implements ShouldQueue
     }
 
     /**
-     * Send one plan at a time, so a quick second save edits the first post instead of posting twice.
+     * Send one plan at a time, so quick repeated saves are posted in order.
      *
      * @return list<object>
      */
@@ -84,25 +84,6 @@ class SendDailyPlanToTelegram implements ShouldQueue
             'parse_mode' => 'HTML',
             'link_preview_options' => ['is_disabled' => true],
         ];
-
-        $messageId = $this->dailyPlan->telegram_message_id;
-
-        if ($messageId !== null) {
-            $response = $this->telegram()->post('editMessageText', [...$payload, 'message_id' => $messageId]);
-
-            if ($response->successful() || $this->descriptionContains($response, 'message is not modified')) {
-                $this->markSent($messageId);
-
-                return;
-            }
-
-            // The earlier post was deleted from the group: post the plan again below.
-            if (! $this->descriptionContains($response, 'message to edit not found')) {
-                $this->failOrRetry($response);
-
-                return;
-            }
-        }
 
         $response = $this->telegram()->post('sendMessage', $payload);
 
@@ -155,15 +136,7 @@ class SendDailyPlanToTelegram implements ShouldQueue
     }
 
     /**
-     * Whether Telegram's error description contains the given text.
-     */
-    private function descriptionContains(Response $response, string $text): bool
-    {
-        return Str::contains((string) $response->json('description'), $text, ignoreCase: true);
-    }
-
-    /**
-     * Mark the plan as posted and remember the message, so later saves edit the same post.
+     * Mark the plan as posted and remember the latest message.
      */
     private function markSent(int $messageId): void
     {

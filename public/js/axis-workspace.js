@@ -1699,7 +1699,6 @@ function renderDailyPlanControls(rows) {
     if (label) {
         label.textContent = dailyPlanState.saving ? 'Saving…'
             : !telegramConfigured ? 'Save plan'
-            : dailyPlanState.saved?.telegram?.status === 'sent' ? 'Save & update Telegram'
             : 'Save & send to Telegram';
     }
     const hint = document.getElementById('daily-plan-save-hint');
