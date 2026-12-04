@@ -13,7 +13,7 @@
                                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
                                     <input type="text" id="rep-search-filter" oninput="renderReportsPage()" placeholder="Search reports..." class="ent-input pl-8 pr-3 py-1.5 text-xs w-40">
                                 </div>
-                                <select id="rep-type-filter" onchange="renderReportsPage()" class="ent-input px-3 py-1.5 text-xs">
+                                <select id="rep-type-filter" onchange="changeReportTypeFilter()" class="ent-input px-3 py-1.5 text-xs">
                                     <option value="all">Daily &amp; weekly</option>
                                     <option value="Weekly">Weekly reports</option>
                                     <option value="Daily">Daily reports</option>

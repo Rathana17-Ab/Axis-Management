@@ -132,6 +132,10 @@
                 <button type="button" onclick="closeModal('modal-report')" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors">
                     Cancel
                 </button>
+                <button type="button" id="rep-save-send" onclick="saveReportAndSendToTelegram(event)" class="hidden px-4 py-1.5 rounded-lg text-xs font-semibold text-sky-300 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 transition-colors items-center gap-1.5 [&:not(.hidden)]:flex">
+                    <i class="fa-brands fa-telegram text-xs"></i>
+                    <span>Save &amp; send to Telegram</span>
+                </button>
                 <button type="submit" class="btn-primary-glass px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5" data-drawer-submit>
                     <i class="fa-solid fa-paper-plane text-[10px]"></i>
                     <span data-drawer-submit-label>Send report</span>

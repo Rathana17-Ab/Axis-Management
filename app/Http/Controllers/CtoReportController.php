@@ -7,8 +7,10 @@ use App\Http\Requests\UpdateCtoReportRequest;
 use App\Http\Resources\CtoReportResource;
 use App\Models\CtoReport;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 
 class CtoReportController extends Controller
 {
@@ -77,6 +79,42 @@ class CtoReportController extends Controller
             'success' => true,
             'message' => 'Report deleted successfully.',
         ]);
+    }
+
+    /**
+     * Post the report to the team's Telegram group. Only someone who may edit the report can send it.
+     */
+    public function sendToTelegram(CtoReport $report): JsonResponse
+    {
+        $this->authorizeReportEdit($report);
+
+        $token = config('services.telegram.bot_token');
+        // Falls back to the daily plan chat, so it also works while an older cached config has no report chat yet.
+        $chatId = config('services.telegram.report_chat_id') ?: config('services.telegram.daily_plan_chat_id');
+
+        if (blank($token) || blank($chatId)) {
+            return response()->json(['message' => 'Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_DAILY_PLAN_CHAT_ID to .env.'], 422);
+        }
+
+        try {
+            $response = Http::baseUrl('https://api.telegram.org/bot'.$token.'/')
+                ->acceptJson()->asJson()->connectTimeout(5)->timeout(15)
+                ->post('sendMessage', [
+                    'chat_id' => $chatId,
+                    'text' => $report->toTelegramMessage(),
+                    'parse_mode' => 'HTML',
+                    'link_preview_options' => ['is_disabled' => true],
+                ]);
+        } catch (ConnectionException) {
+            // The request URL contains the bot token, so the exception text is never shown.
+            return response()->json(['message' => 'Could not reach Telegram. Try again later.'], 502);
+        }
+
+        if (! $response->successful()) {
+            return response()->json(['message' => 'Telegram: '.($response->json('description') ?? 'HTTP '.$response->status())], 502);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Report sent to Telegram.']);
     }
 
     /**

@@ -252,6 +252,7 @@ html:not(.dark) .axis-note__status.is-open { color: var(--light-warning); backgr
 html:not(.dark) .axis-note__status.is-investigating { color: var(--light-primary-dark); background: rgba(14, 116, 144, 0.08); border-color: rgba(14, 116, 144, 0.28); }
 html:not(.dark) .axis-note__status.is-resolved { color: var(--light-success); background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.28); }
 html:not(.dark) #axis-confirm-drawer .axis-drawer__icon { color: var(--light-danger); background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.24); }
+html:not(.dark) #axis-confirm-drawer:not([data-mode="delete"]) .axis-drawer__icon { color: var(--light-primary-dark); background: rgba(14, 116, 144, 0.08); border-color: rgba(14, 116, 144, 0.24); }
 html:not(.dark) .axis-palette__item.is-selected { background: var(--light-surface-soft); color: var(--light-text); }
 
 /* Utility classes generated from Blade and workspace JS. The sales theme forces

@@ -9,6 +9,7 @@ use App\Http\Controllers\FeatureUpgradeController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PositionController;
+use App\Http\Controllers\ProfileNameController;
 use App\Http\Controllers\ProfilePasswordController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProjectController;
@@ -30,7 +31,7 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')->name('logout');
 // Opening /logout directly (history, autocomplete, a restored tab, the Back button) is a GET;
 // send it somewhere useful instead of a 405 error. Signing out itself stays POST-only.
-Route::get('/logout', fn() => redirect()->route(auth()->check() ? 'admin.dashboard' : 'login'))
+Route::get('/logout', fn () => redirect()->route(auth()->check() ? 'admin.dashboard' : 'login'))
     ->name('logout.redirect');
 
 Route::get('/forgot-password', [PasswordResetController::class, 'showRequestForm'])
@@ -54,6 +55,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/profile', [AxisWorkspaceController::class, 'index'])->name('profile');
     Route::post('/profile/photo', [ProfilePhotoController::class, 'store'])->name('profile.photo.store');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
+    Route::patch('/profile/name', [ProfileNameController::class, 'update'])->name('profile.name.update');
     Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password.update');
     Route::get('/project', [AxisWorkspaceController::class, 'index'])->name('projects.index');
     Route::get('/modules', [AxisWorkspaceController::class, 'index'])->name('modules.index');
@@ -103,6 +105,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/cto-reports/{report}', [CtoReportController::class, 'show'])->name('reports.show');
         Route::patch('/cto-reports/{report}', [CtoReportController::class, 'update'])->name('reports.update');
         Route::delete('/cto-reports/{report}', [CtoReportController::class, 'destroy'])->name('reports.destroy');
+        Route::post('/cto-reports/{report}/telegram', [CtoReportController::class, 'sendToTelegram'])->name('reports.telegram');
 
         Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
         Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');

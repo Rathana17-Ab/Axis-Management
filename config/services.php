@@ -34,6 +34,8 @@ return [
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'daily_plan_chat_id' => env('TELEGRAM_DAILY_PLAN_CHAT_ID'),
+        // Reports go to the same group unless a separate chat is given.
+        'report_chat_id' => env('TELEGRAM_REPORT_CHAT_ID', env('TELEGRAM_DAILY_PLAN_CHAT_ID')),
     ],
 
 ];

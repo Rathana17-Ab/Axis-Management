@@ -627,6 +627,34 @@ button:hover .fa-pause {
     animation: tableFilterFlash 0.85s var(--ease-spring);
 }
 
+/* Date field with a calendar icon on the left. The browser's own icon is invisible but still covers the field, so a click anywhere opens the picker. */
+.axis-date-pick {
+    position: relative;
+    display: inline-block;
+}
+.axis-date-pick__icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: #94A3B8;
+    pointer-events: none;
+    transition: color 0.15s ease;
+}
+.axis-date-pick:focus-within .axis-date-pick__icon { color: #38BDF8; }
+.axis-date-pick input[type="date"] { padding-left: 40px; }
+.axis-date-pick input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
 /* Ghost date fields in the task table: keep the picker clickable but only show its icon on row hover */
 .axis-ghost-date::-webkit-calendar-picker-indicator {
     opacity: 0;

@@ -304,3 +304,76 @@ it('lets a member change a legacy report filed under their name', function () {
         ->assertOk()
         ->assertJsonPath('data.summary', 'Updated legacy summary');
 });
+
+describe('send to Telegram', function () {
+    beforeEach(function () {
+        config([
+            'services.telegram.bot_token' => 'test-bot-token',
+            'services.telegram.report_chat_id' => '-1001234567890',
+        ]);
+    });
+
+    it('posts the report text to the Telegram group, escaped', function () {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 9]])]);
+        $author = User::factory()->create(['name' => 'Ti Tong']);
+        $report = CtoReport::factory()->authoredBy($author)->create(['summary' => 'Fixed login <b>bug</b>', 'module_name' => 'Axis Sales']);
+
+        $this->actingAs($author)
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.telegram.org/bottest-bot-token/sendMessage'
+            && $request['chat_id'] === '-1001234567890'
+            && str_contains($request['text'], 'Ti Tong · Axis Sales')
+            && str_contains($request['text'], 'Fixed login &lt;b&gt;bug&lt;/b&gt;'));
+    });
+
+    it('does not let another member send a report that is not theirs', function () {
+        Http::fake();
+        $report = CtoReport::factory()->authoredBy(User::factory()->create())->create();
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertForbidden();
+
+        Http::assertNothingSent();
+    });
+
+    it('reports Telegram errors without exposing the bot token', function () {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => false, 'description' => 'Bad Request: chat not found'], 400)]);
+        $author = User::factory()->create();
+        $report = CtoReport::factory()->authoredBy($author)->create();
+
+        $this->actingAs($author)
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'Telegram: Bad Request: chat not found');
+    });
+
+    it('uses the daily plan chat when no report chat is configured', function () {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+        config(['services.telegram.report_chat_id' => null, 'services.telegram.daily_plan_chat_id' => '-100999']);
+        $author = User::factory()->create();
+        $report = CtoReport::factory()->authoredBy($author)->create();
+
+        $this->actingAs($author)
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertOk();
+
+        Http::assertSent(fn ($request): bool => $request['chat_id'] === '-100999');
+    });
+
+    it('says so when Telegram is not set up', function () {
+        Http::fake();
+        config(['services.telegram.bot_token' => null]);
+        $author = User::factory()->create();
+        $report = CtoReport::factory()->authoredBy($author)->create();
+
+        $this->actingAs($author)
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertUnprocessable();
+
+        Http::assertNothingSent();
+    });
+});

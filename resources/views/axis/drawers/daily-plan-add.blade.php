@@ -60,10 +60,16 @@
         <div class="col-span-full">
             <div class="flex items-center justify-between gap-3">
                 <p class="text-xs text-slate-400">Written from the fields above as you fill them in. Edit it to change what Telegram shows; clear it to follow the fields again.</p>
-                <button type="button" onclick="loadDailyPlanSample()"
-                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/30 px-3 text-xs font-medium text-sky-300 hover:bg-sky-500/10">
-                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]" aria-hidden="true"></i>Load sample plan
-                </button>
+                <div class="flex shrink-0 items-center gap-2">
+                    <button type="button" onclick="formatDailyPlanTelegram()"
+                            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-400/30 px-3 text-xs font-medium text-sky-300 hover:bg-sky-500/10">
+                        <i class="fa-solid fa-align-left text-[10px]" aria-hidden="true"></i>Format
+                    </button>
+                    <button type="button" onclick="loadDailyPlanSample()"
+                            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-400/30 px-3 text-xs font-medium text-sky-300 hover:bg-sky-500/10">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]" aria-hidden="true"></i>Load sample plan
+                    </button>
+                </div>
             </div>
             <textarea id="dp-new-tg" rows="6" maxlength="2000" class="axis-input mt-3" aria-label="Telegram message" oninput="markDailyPlanTelegramEdited(this)"
                       placeholder="Implement controller endpoint&#10;• Create the controller and route&#10;• Add validation&#10;• Write tests"></textarea>

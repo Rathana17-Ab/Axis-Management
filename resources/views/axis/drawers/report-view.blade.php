@@ -49,10 +49,16 @@
                     <div class="text-[11px] text-slate-400">Standardized formatting with roles, progress &amp; page references.</div>
                 </div>
             </div>
-            <button type="button" onclick="copyActiveReportTelegram()" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
-                <i class="fa-solid fa-copy text-xs"></i>
-                <span>Copy for Telegram</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="copyActiveReportTelegram()" class="btn-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy text-xs"></i>
+                    <span>Copy</span>
+                </button>
+                <button type="button" id="repview-send-telegram" onclick="sendActiveReportToTelegram()" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                    <span>Send to Telegram</span>
+                </button>
+            </div>
         </div>
 
         {{-- Structured Sections Container --}}

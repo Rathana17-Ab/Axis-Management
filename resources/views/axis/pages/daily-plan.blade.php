@@ -12,7 +12,10 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <label for="daily-plan-date" class="sr-only">Plan date</label>
-            <input type="date" id="daily-plan-date" oninput="dailyPlanDateInput(this)" onchange="dailyPlanDateInput(this)" onblur="dailyPlanDateBlur(this)" aria-label="Plan date" class="ent-input h-11 w-44 px-3 rounded-xl">
+            <span class="axis-date-pick">
+                <i class="fa-regular fa-calendar axis-date-pick__icon" aria-hidden="true"></i>
+                <input type="date" id="daily-plan-date" oninput="dailyPlanDateInput(this)" onchange="dailyPlanDateInput(this)" onblur="dailyPlanDateBlur(this)" aria-label="Plan date" class="ent-input h-11 w-48 pr-3 rounded-xl">
+            </span>
             @if ($canManageTasks)
                 <button type="button" id="daily-plan-add-btn" data-dp-view="plans" onclick="openDailyPlanAdd()" class="axis-view-off btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add new plan

@@ -1520,6 +1520,7 @@ html.axis-drawer-open #toast-container { bottom: 92px; }
 #axis-confirm-drawer [data-confirm-message] { padding: 0; border: 0; background: none; }
 #axis-confirm-drawer [data-confirm-body] { color: var(--sales-text); }
 #axis-confirm-drawer .axis-drawer__icon { color: #FCA5A5; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.30); }
+#axis-confirm-drawer:not([data-mode="delete"]) .axis-drawer__icon { color: #7DD3FC; background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.30); }
 @media (max-width: 640px) {
     #axis-confirm-drawer .axis-drawer__body { padding-left: 20px; }
 }

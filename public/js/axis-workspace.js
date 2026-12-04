@@ -980,6 +980,11 @@ function pageUrlFor(pageId) {
     if (['task-detail', 'module-details'].includes(pageId)) {
         return (urls[pageId] || '').replace('__ID__', encodeURIComponent(activeProjectId));
     }
+    // The Daily and Weekly report links share one page, so the type is part of the URL; a refresh keeps the same list.
+    if (pageId === 'reports' && urls.reports) {
+        const reportType = document.getElementById('rep-type-filter')?.value;
+        return ['Daily', 'Weekly'].includes(reportType) ? `${urls.reports}?type=${reportType.toLowerCase()}` : urls.reports;
+    }
     if (pageId === 'modules' && urls.modules) {
         const projectFilter = document.getElementById('flt-project')?.value;
         return projectFilter && projectFilter !== 'all' ? `${urls.modules}?project=${encodeURIComponent(projectFilter)}` : urls.modules;
@@ -990,7 +995,7 @@ function pageUrlFor(pageId) {
 function syncPageUrl(pageId, mode) {
     const url = pageUrlFor(pageId);
     if (!url || mode === false) return;
-    const state = { axisPage: pageId, projectId: activeProjectId };
+    const state = { axisPage: pageId, projectId: activeProjectId, reportType: document.getElementById('rep-type-filter')?.value };
     if (mode === 'replace') {
         window.history.replaceState(state, '', url);
     } else if (window.location.pathname + window.location.search !== new URL(url, window.location.origin).pathname + new URL(url, window.location.origin).search) {
@@ -1002,6 +1007,8 @@ window.addEventListener('popstate', (e) => {
     const st = e.state;
     if (!st || !st.axisPage) return;
     if (st.projectId) activeProjectId = st.projectId;
+    const reportTypeSelect = document.getElementById('rep-type-filter');
+    if (reportTypeSelect && st.reportType) reportTypeSelect.value = st.reportType;
     switchPage(st.axisPage, false);
 });
 
@@ -1984,6 +1991,29 @@ window.syncDailyPlanTelegram = function() {
     const box = document.getElementById('dp-new-tg');
     if (!box || box.dataset.manual === '1') return;
     box.value = buildDailyPlanTelegramMessage();
+};
+
+/** Format: write the message again from the form in the standard layout. Asks first if that would replace text typed by hand. */
+window.formatDailyPlanTelegram = async function() {
+    const box = document.getElementById('dp-new-tg');
+    const formatted = buildDailyPlanTelegramMessage();
+    if (!formatted) {
+        showToast('Enter the plan name first.');
+        return;
+    }
+    if (box.value.trim() !== '' && box.value.trim() !== formatted) {
+        const confirmed = await AxisDrawer.confirm({
+            title: 'Replace the message?',
+            mode: 'assign',
+            icon: 'fa-align-left',
+            breadcrumb: 'Telegram message',
+            message: 'Format writes the message again from the fields above. Your changes to the message will be lost.',
+            confirmLabel: 'Format',
+        });
+        if (!confirmed) return;
+    }
+    box.dataset.manual = '';
+    box.value = formatted;
 };
 
 window.markDailyPlanTelegramEdited = function(box) {
@@ -7124,6 +7154,12 @@ window.openReportType = function(type) {
     switchPage('reports');
 };
 
+/** The type filter changed: redraw the list and put the type in the URL so a refresh keeps it. */
+window.changeReportTypeFilter = function() {
+    renderReportsPage();
+    syncPageUrl('reports', 'replace');
+};
+
 window.renderReportsPage = function() {
     const totalReports = ctoReports.length;
     const weeklyCount = ctoReports.filter(r => r.type === 'Weekly').length;
@@ -7238,6 +7274,10 @@ window.renderReportsPage = function() {
                                 <button type="button" onclick="copyReportTelegramById(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Copy for Telegram">
                                     <i class="fa-solid fa-copy"></i>
                                 </button>
+                                ${r.canEdit && telegramConfigured ? `
+                                <button type="button" onclick="sendReportToTelegram(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Send to Telegram" aria-label="Send report to Telegram">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>` : ''}
                                 <button type="button" onclick="openReportDetail(${r.id}); event.stopPropagation();" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 text-xs transition-colors" title="View details">
                                     <i class="fa-solid fa-eye"></i>
                                 </button>
@@ -7379,6 +7419,7 @@ window.openCreateReportDrawer = function(reportType = 'Weekly') {
     if (statusEl) statusEl.textContent = 'Ready to parse';
 
     setReportDrawerMode('paste');
+    document.getElementById('rep-save-send')?.classList.toggle('hidden', !telegramConfigured);
     AxisDrawer.open('modal-report');
 };
 
@@ -7894,7 +7935,12 @@ window.handleFormattedSummaryChange = function() {
 // =====================================================================
 // REPORT PERSISTENCE & ACTIONS
 // =====================================================================
-window.handleSaveReport = function(e) {
+/** Save the report, then post it to Telegram straight away. */
+window.saveReportAndSendToTelegram = function(e) {
+    handleSaveReport(e, true);
+};
+
+window.handleSaveReport = function(e, sendToTelegram = false) {
     e.preventDefault();
     AxisDrawer.submit('modal-report', async () => {
         if (summarySyncTimer !== null) {
@@ -7923,6 +7969,7 @@ window.handleSaveReport = function(e) {
             hours_logged: parseFloat(document.getElementById('rep-modal-hours').value) || 8
         };
 
+        let savedId = id;
         if (id) {
             // Update existing
             const res = await AxisAPI.request(AxisAPI.url('reports.update', id), 'PATCH', payload);
@@ -7933,7 +7980,17 @@ window.handleSaveReport = function(e) {
             // Create new
             const res = await AxisAPI.request(AxisAPI.url('reports.store'), 'POST', payload);
             ctoReports.unshift(res.data);
+            savedId = res.data.id;
             showToast('Weekly report submitted!');
+        }
+
+        if (sendToTelegram) {
+            try {
+                await AxisAPI.request(AxisAPI.url('reports.telegram', savedId), 'POST');
+                showToast('Report saved and sent to Telegram');
+            } catch (err) {
+                showToast(`Report saved, but not sent: ${err.message || 'Telegram failed.'}`);
+            }
         }
 
         closeModal('modal-report');
@@ -7954,6 +8011,9 @@ window.openReportDetail = function(id) {
         const button = document.getElementById(buttonId);
         if (button) button.style.display = canEdit ? '' : 'none';
     });
+
+    const sendButton = document.getElementById('repview-send-telegram');
+    if (sendButton) sendButton.style.display = canEdit && telegramConfigured ? '' : 'none';
 
     const typeBadge = document.getElementById('repview-type-badge');
     if (typeBadge) {
@@ -8045,6 +8105,36 @@ window.toggleRawTelegramPreview = function() {
     rawEl.classList.toggle('hidden', !isHidden);
     if (hintEl) hintEl.textContent = isHidden ? 'Hide text' : 'Show text';
     if (chevronEl) chevronEl.className = isHidden ? 'fa-solid fa-chevron-up text-[10px]' : 'fa-solid fa-chevron-down text-[10px]';
+};
+
+/** Post a report to the team's Telegram group. Asks first, because a message in the group cannot be taken back from here. */
+let sendingReportToTelegram = false;
+window.sendReportToTelegram = async function(id, e) {
+    if (e) e.stopPropagation();
+    const report = ctoReports.find(r => r.id == id);
+    if (!report || sendingReportToTelegram) return;
+    const confirmed = await AxisDrawer.confirm({
+        title: 'Send to Telegram?',
+        mode: 'assign',
+        icon: 'fa-paper-plane',
+        breadcrumb: 'Reports',
+        message: `The ${report.type.toLowerCase()} report by ${report.handler || 'Unknown'} will be posted in the Telegram group.`,
+        confirmLabel: 'Send',
+    });
+    if (!confirmed) return;
+    sendingReportToTelegram = true;
+    try {
+        await AxisAPI.request(AxisAPI.url('reports.telegram', id), 'POST');
+        showToast('Report sent to Telegram');
+    } catch (err) {
+        showToast(err.message || 'Could not send the report.');
+    } finally {
+        sendingReportToTelegram = false;
+    }
+};
+
+window.sendActiveReportToTelegram = function() {
+    if (activeReportDetailId) sendReportToTelegram(activeReportDetailId);
 };
 
 window.copyActiveReportTelegram = function() {
@@ -8150,6 +8240,7 @@ window.editReportById = function(id, e) {
     renderReportBuilderSections();
 
     setReportDrawerMode('builder');
+    document.getElementById('rep-save-send')?.classList.toggle('hidden', !telegramConfigured);
     AxisDrawer.open('modal-report');
 };
 
@@ -9215,6 +9306,12 @@ window.updateWorkspaceFeatureUpgrade = async function(featureId, state) {
 // INITIALIZE ON LOAD
 // =====================================================================
 window.addEventListener('DOMContentLoaded', () => {
+    // /admin/cto-reports?type=daily or ?type=weekly opens that list, so a refresh does not mix them up
+    const reportTypeSelect = document.getElementById('rep-type-filter');
+    const requestedReportType = new URLSearchParams(window.location.search).get('type');
+    const reportType = { daily: 'Daily', weekly: 'Weekly' }[(requestedReportType || '').toLowerCase()];
+    if (reportTypeSelect && reportType) reportTypeSelect.value = reportType;
+
     populateModuleDropdowns();
     initDashboardScrollButtons();
     renderProjectsTable();

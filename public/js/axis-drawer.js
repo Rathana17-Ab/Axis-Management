@@ -277,6 +277,8 @@ window.AxisDrawer = (function () {
             icon: options.icon || (mode === 'delete' ? 'fa-trash-can' : 'fa-circle-question'),
             mode,
         });
+        // Only a delete warns that it can't be undone; other confirmations are plain questions.
+        d.querySelector('[data-confirm-note]')?.classList.toggle('hidden', mode !== 'delete');
         const body = d.querySelector('[data-confirm-body]');
         if (body) {
             body.textContent = options.message || '';

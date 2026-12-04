@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -19,6 +20,12 @@ return new class extends Migration
         Schema::table('daily_plan_items', function (Blueprint $table): void {
             $table->dropForeign(['product_id']);
         });
+
+        // A value that is not a module id would make the new foreign key fail, so clear it first.
+        DB::table('daily_plan_items')
+            ->whereNotNull('product_id')
+            ->whereNotIn('product_id', DB::table('modules')->select('id'))
+            ->update(['product_id' => null]);
 
         Schema::table('daily_plan_items', function (Blueprint $table): void {
             $table->foreign('product_id')->references('id')->on('modules')->nullOnDelete();

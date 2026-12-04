@@ -90,6 +90,29 @@
                                 </div>
                             </div>
 
+                            <!-- Display name -->
+                            <form method="POST" action="{{ route('admin.profile.name.update') }}" class="mt-6 border-t border-sky-400/15 pt-5">
+                                @csrf
+                                @method('PATCH')
+
+                                <h3 class="text-sm font-bold text-white">Your name</h3>
+                                <p class="text-xs text-slate-400 mt-1">This is the name your team sees.</p>
+
+                                <div class="mt-4 max-w-md">
+                                    <label for="profile-name" class="axis-field__label">Name</label>
+                                    <div class="flex items-center gap-3">
+                                        <input id="profile-name" name="name" type="text" maxlength="255" required autocomplete="name"
+                                               value="{{ old('name', $currentUser?->name) }}"
+                                               aria-invalid="@error('name') true @else false @enderror"
+                                               class="axis-input h-10 min-w-0 flex-1 px-3 text-sm">
+                                        <button type="submit" id="profile-name-update" class="btn-primary-glass h-10 shrink-0 px-4 text-xs font-semibold">Save name</button>
+                                    </div>
+                                    @error('name')
+                                        <p class="axis-field__error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </form>
+
                             <!-- Account details -->
                             <dl class="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-sky-400/15 pt-5 sm:grid-cols-2">
                                 <div class="min-w-0">
