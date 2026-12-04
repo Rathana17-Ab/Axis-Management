@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateTeamMemberLoginRequest extends FormRequest
 {
@@ -32,7 +33,7 @@ class UpdateTeamMemberLoginRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email')->ignore($member->id),
             ],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
         ];
     }
 }

@@ -84,9 +84,9 @@ class ProjectTaskController extends Controller
     }
 
     /**
-     * Import a validated CSV of tasks into a module.
+     * Normalize a task list for preview without creating tasks.
      */
-    public function import(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
+    public function previewImport(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
     {
         $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
@@ -94,10 +94,34 @@ class ProjectTaskController extends Controller
         $file = $request->file('file');
 
         if (! $file instanceof UploadedFile) {
-            throw ValidationException::withMessages(['file' => 'Choose a CSV file to import.']);
+            throw ValidationException::withMessages(['file' => 'Choose a task list file to preview.']);
         }
 
-        $tasks = $importer->import($module, $file);
+        return response()->json(['data' => $importer->preview($file)]);
+    }
+
+    /**
+     * Import a validated task list into a module.
+     */
+    public function import(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
+    {
+        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
+        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+
+        $validated = $request->validated();
+        $file = $request->file('file');
+
+        if ($file instanceof UploadedFile) {
+            $tasks = $importer->import($module, $file);
+        } else {
+            $rows = $validated['rows'] ?? null;
+
+            if (! is_array($rows)) {
+                throw ValidationException::withMessages(['rows' => 'Add at least one task row to import.']);
+            }
+
+            $tasks = $importer->importRows($module, $rows);
+        }
 
         return response()->json([
             'imported' => $tasks->count(),

@@ -161,7 +161,7 @@
                                     </div>
                                     <div class="min-w-0">
                                         <label for="new-password" class="axis-field__label">New password</label>
-                                        <input id="new-password" name="password" type="password" autocomplete="new-password"
+                                        <input id="new-password" name="password" type="password" autocomplete="new-password" data-password-rules
                                                aria-invalid="@error('password') true @else false @enderror"
                                                class="axis-input h-10 px-3 text-sm">
                                         @error('password')
@@ -176,7 +176,7 @@
                                 </div>
 
                                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-                                    <p class="axis-field__hint">Use at least 8 characters.</p>
+                                    <p class="axis-field__hint">At least 8 characters with upper and lower case letters and a number.</p>
                                     <button type="submit" id="profile-password-update" class="btn-primary-glass h-10 px-4 text-xs font-semibold">Update password</button>
                                 </div>
                             </form>

@@ -45,13 +45,16 @@
             </div>
             <div id="daily-plan-telegram-status" class="text-xs text-right" aria-live="polite"></div>
         </div>
-        <div id="daily-plan-filter-bar" class="sticky-filter-dock axis-command-bar mx-3 my-3 flex flex-wrap items-center gap-2">
+        <div id="daily-plan-filter-bar" class="sticky-filter-dock axis-command-bar axis-daily-plan-filter-bar">
             <label class="axis-field-shell axis-command-search flex items-center">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="text" id="dp-flt-search" oninput="setDailyPlanFilter('search', this.value)"
                     placeholder="Search task, product or person…" aria-label="Search the plan">
                 <button type="button" id="dp-flt-clear-search" onclick="document.getElementById('dp-flt-search').value = ''; setDailyPlanFilter('search', '')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
             </label>
+            <select id="dp-flt-plan-name" data-dp-view="plans" onchange="setDailyPlanFilter('planName', this.value)" class="ent-input axis-select-control" aria-label="Filter by plan name">
+                <option value="all">All plans</option>
+            </select>
             <select id="dp-flt-product" data-dp-view="tasks" onchange="setDailyPlanFilter('product', this.value)" class="ent-input axis-select-control" aria-label="Filter by product">
                 <option value="all">All products</option>
             </select>
@@ -70,7 +73,7 @@
                     <option value="{{ $taskPriority->value }}">{{ $taskPriority->value }}</option>
                 @endforeach
             </select>
-            <button type="button" id="dp-flt-reset" onclick="clearDailyPlanFilters()" class="hidden btn-glass px-3 py-2 text-xs font-semibold">Clear filters</button>
+            <button type="button" id="dp-flt-reset" onclick="clearDailyPlanFilters()" class="hidden btn-glass h-11 px-3 text-xs font-semibold whitespace-nowrap">Clear filters</button>
         </div>
         <div class="overflow-x-auto" data-dp-view="tasks">
             <table class="w-full ent-table text-left border-collapse">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 
 class ProfilePasswordController extends Controller
 {
@@ -15,7 +16,9 @@ class ProfilePasswordController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed', 'different:current_password'],
+        ], [
+            'password.different' => 'Choose a password that is different from your current one.',
         ]);
 
         /** @var User $user */

@@ -148,7 +148,7 @@ class DailyPlan extends Model
     }
 
     /**
-     * One numbered task line: name, person, priority and deadline.
+     * One numbered task line with its assignee, metadata, and description.
      */
     private function itemLine(int $number, DailyPlanItem $item): string
     {
@@ -178,6 +178,21 @@ class DailyPlan extends Model
         }
 
         $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title).' — '.implode(' · ', $details);
+
+        if ($task !== null && filled($task->description)) {
+            $descriptionLines = array_values(array_filter(
+                array_map('trim', preg_split('/\R/u', trim($task->description)) ?: []),
+                fn (string $descriptionLine): bool => $descriptionLine !== '',
+            ));
+
+            if ($descriptionLines !== []) {
+                $line .= "\n      Description: ".$this->escape(array_shift($descriptionLines));
+
+                foreach ($descriptionLines as $descriptionLine) {
+                    $line .= "\n      ".$this->escape($descriptionLine);
+                }
+            }
+        }
 
         foreach ($this->otherTasks($item) as $otherTask) {
             $line .= "\n      • ".$this->escape($otherTask);

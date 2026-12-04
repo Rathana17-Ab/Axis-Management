@@ -2,7 +2,7 @@
 
 @section('content')
     <!-- Toast Notifications -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-[300] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-[300] flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- ===================================================================== -->
     <!-- MAIN AUTHENTICATED WORKSPACE (Opens Immediately)                      -->
@@ -30,6 +30,17 @@
                 @include('axis.pages.p18')
 
         </main>
+    </div>
+    <div id="axis-scroll-controls" class="fixed bottom-20 right-4 z-[60] hidden flex flex-col gap-1"
+         role="group" aria-label="Page scroll controls">
+        <button type="button" id="axis-scroll-top" class="axis-topbar-icon-btn !h-8 !w-8 !text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label="Scroll to top" title="Scroll to top" onclick="scrollWorkspaceMain('top')">
+            <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+        </button>
+        <button type="button" id="axis-scroll-bottom" class="axis-topbar-icon-btn !h-8 !w-8 !text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label="Scroll to bottom" title="Scroll to bottom" onclick="scrollWorkspaceMain('bottom')">
+            <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+        </button>
     </div>
 
     <!-- ===================================================================== -->

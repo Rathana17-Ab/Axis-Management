@@ -28,5 +28,7 @@
 </head>
 <body class="min-h-screen w-full flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
     @yield('content')
+    <script src="{{ asset('js/axis-paste-normalizer.js') }}?v={{ filemtime(public_path('js/axis-paste-normalizer.js')) }}"></script>
+    <script src="{{ asset('js/axis-password-rules.js') }}?v={{ filemtime(public_path('js/axis-password-rules.js')) }}"></script>
 </body>
 </html>

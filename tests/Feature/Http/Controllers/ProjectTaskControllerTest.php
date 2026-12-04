@@ -10,6 +10,8 @@ use App\Models\TaskIssueNote;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->leader()->create());
@@ -151,6 +153,98 @@ describe('import', function () {
             ->and($defaultedTask->est_hours)->toBe(8.0);
     });
 
+    it('normalizes common task-list headers and values and resolves assignees by full name', function () {
+        $module = Module::factory()->create();
+        $employee = User::factory()->create([
+            'name' => 'CSV Developer',
+            'email' => 'csv-developer@example.com',
+        ]);
+        $csv = implode("\r\n", [
+            'Tasks exported from another system',
+            'Task Name,Handler,Priority,Status,Progress %,Start Date,End Date,Est Hours,Unneeded field',
+            'Imported task,CSV Developer,Critical,Done,70%,12/04/2026,12/15/2026,3 hours,ignored',
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('imported', 1)
+            ->assertJsonPath('data.0.name', 'Imported task')
+            ->assertJsonPath('data.0.handler', 'CSV Developer')
+            ->assertJsonPath('data.0.priority', 'High')
+            ->assertJsonPath('data.0.status', 'Finished')
+            ->assertJsonPath('data.0.progress', 100);
+
+        $task = $module->tasks()->firstOrFail();
+
+        expect($task->emp_id)->toBe($employee->id)
+            ->and($task->start_date->toDateString())->toBe('2026-12-04')
+            ->and($task->deadline->toDateString())->toBe('2026-12-15')
+            ->and($task->est_hours)->toBe(3.0);
+    });
+
+    it('previews normalized XLSX task rows without creating tasks', function () {
+        $module = Module::factory()->create();
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['Task Title', 'Priority', 'State', 'Progress', 'Due Date'],
+            ['Excel task', 'Normal', 'In Progress', '40%', 46371],
+        ]);
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'axis-task-import-');
+
+        try {
+            IOFactory::createWriter($spreadsheet, 'Xlsx')->save($temporaryPath);
+            $content = file_get_contents($temporaryPath);
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+            unlink($temporaryPath);
+        }
+
+        $this->post(route('admin.api.tasks.import.preview', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.xlsx', $content),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Excel task')
+            ->assertJsonPath('data.0.assignee_email', null)
+            ->assertJsonPath('data.0.priority', 'Medium')
+            ->assertJsonPath('data.0.status', 'Processing')
+            ->assertJsonPath('data.0.progress', '40')
+            ->assertJsonPath('data.0.deadline', '2026-12-15');
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('forbids non-leaders from previewing task lists', function () {
+        $this->actingAs(User::factory()->create());
+        $module = Module::factory()->create();
+
+        $this->post(route('admin.api.tasks.import.preview', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', "Task Name\nImported task"),
+        ], ['Accept' => 'application/json'])
+            ->assertForbidden();
+    });
+
+    it('imports edited task rows entered manually', function () {
+        $module = Module::factory()->create();
+        $employee = User::factory()->create(['email' => 'manual-developer@example.com']);
+
+        $this->postJson(route('admin.api.tasks.import', $module), [
+            'rows' => [[
+                'name' => 'Manually entered task',
+                'assignee_email' => $employee->email,
+                'priority' => 'urgent',
+                'status' => 'done',
+                'progress' => '100%',
+            ]],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('imported', 1)
+            ->assertJsonPath('data.0.priority', 'High')
+            ->assertJsonPath('data.0.status', 'Finished')
+            ->assertJsonPath('data.0.progress', 100);
+    });
+
     it('returns 422 and imports no rows when any CSV assignee is inactive', function () {
         $module = Module::factory()->create();
         User::factory()->create(['email' => 'active@example.com']);
@@ -166,7 +260,7 @@ describe('import', function () {
         ], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'file' => 'Row 3: Assignee email must match an active employee.',
+                'file' => 'Row 3: Assignee must match an active employee by email or full name.',
             ]);
 
         expect($module->tasks()->count())->toBe(0);

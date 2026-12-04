@@ -59,6 +59,8 @@ it('posts the plan to the group and remembers the message', function () {
             '',
             '🔹 <b>Axis &lt;Sales&gt;</b> (EOT Axis)',
             '  1. Fix TL 04 filter — Dara · 🟡 Medium · due 3 Dec',
+            '      Description: *Primary scope',
+            '      - Sub-task',
             '',
             'Total: 1 task · 1 person',
         ]));

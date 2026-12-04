@@ -187,6 +187,18 @@ describe('update', function () {
             ->toContain('Total: 1 task');
     });
 
+    it('includes linked task descriptions in the Telegram message', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $task = ProjectTask::factory()->create([
+            'name' => 'Build the export task',
+            'description' => "Check the output\nConfirm <b>format</b>",
+        ]);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id]);
+
+        expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_TASKS))
+            ->toContain("Description: Check the output\n      Confirm &lt;b&gt;format&lt;/b&gt;");
+    });
+
     it('posts a hand-written Telegram message for a plan exactly as typed, escaped', function () {
         $leader = User::factory()->leader()->create();
 

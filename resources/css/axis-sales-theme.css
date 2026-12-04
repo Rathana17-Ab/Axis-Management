@@ -610,6 +610,53 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     .axis-command-actions { margin-left: 0; }
 }
 
+#page-daily-plan .axis-daily-plan-filter-bar {
+    display: grid;
+    grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(120px, 1fr)) auto;
+    align-items: center;
+    gap: 8px;
+    top: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 12px 20px;
+    border: 0;
+    border-bottom: 1px solid var(--sales-border);
+    border-radius: 0;
+    background: var(--sales-surface);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+#page-daily-plan .axis-daily-plan-filter-bar .axis-command-search,
+#page-daily-plan .axis-daily-plan-filter-bar .axis-select-control {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+}
+#page-daily-plan .axis-daily-plan-filter-bar.is-plans-view {
+    grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(120px, 1fr)) auto;
+}
+@media (max-width: 1024px) {
+    #page-daily-plan .axis-daily-plan-filter-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #page-daily-plan .axis-daily-plan-filter-bar .axis-command-search {
+        grid-column: 1 / -1;
+    }
+    #page-daily-plan .axis-daily-plan-filter-bar.is-plans-view {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    }
+}
+@media (max-width: 640px) {
+    #page-daily-plan .axis-daily-plan-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 12px;
+    }
+    #page-daily-plan .axis-daily-plan-filter-bar.is-plans-view {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 #page-task-detail .axis-task-detail-toolbar {
     display: grid;
     grid-template-columns: minmax(210px, 0.9fr) minmax(0, 3fr) auto;

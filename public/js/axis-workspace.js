@@ -216,7 +216,7 @@ window.AxisAPI = {
     fail(err, rollback) {
         console.error('[AxisAPI]', err);
         if (typeof rollback === 'function') rollback();
-        showToast(`Couldn't save: ${err.message || 'network error'}`);
+        showToast(`Couldn't save: ${err.message || 'network error'}`, 'error');
     }
 };
 
@@ -894,6 +894,73 @@ window.openHeaderSection = function() {
     }
 };
 
+let workspaceScrollUpdateFrame = null;
+
+function updateWorkspaceScrollControls() {
+    const scroller = document.getElementById('axis-main');
+    const controls = document.getElementById('axis-scroll-controls');
+    const topButton = document.getElementById('axis-scroll-top');
+    const bottomButton = document.getElementById('axis-scroll-bottom');
+
+    if (!scroller || !controls) return;
+
+    const canScroll = scroller.scrollHeight > scroller.clientHeight + 16;
+    controls.classList.toggle('hidden', !canScroll);
+
+    if (!canScroll) return;
+
+    const atTop = scroller.scrollTop <= 16;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 16;
+    if (topButton) topButton.disabled = atTop;
+    if (bottomButton) bottomButton.disabled = atBottom;
+}
+
+function scheduleWorkspaceScrollControlUpdate() {
+    if (workspaceScrollUpdateFrame !== null) return;
+
+    workspaceScrollUpdateFrame = requestAnimationFrame(() => {
+        workspaceScrollUpdateFrame = null;
+        updateWorkspaceScrollControls();
+    });
+}
+
+function initWorkspaceScrollControls() {
+    const scroller = document.getElementById('axis-main');
+    if (!scroller) return;
+
+    scroller.addEventListener('scroll', scheduleWorkspaceScrollControlUpdate, { passive: true });
+    window.addEventListener('resize', scheduleWorkspaceScrollControlUpdate);
+
+    const resizeObserver = window.ResizeObserver
+        ? new ResizeObserver(scheduleWorkspaceScrollControlUpdate)
+        : null;
+
+    if (resizeObserver) {
+        resizeObserver.observe(scroller);
+        scroller.querySelectorAll('.app-page').forEach(page => resizeObserver.observe(page));
+    }
+
+    const mutationObserver = new MutationObserver(scheduleWorkspaceScrollControlUpdate);
+    mutationObserver.observe(scroller, {
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+        childList: true,
+        subtree: true
+    });
+
+    scheduleWorkspaceScrollControlUpdate();
+}
+
+window.scrollWorkspaceMain = function(edge) {
+    const scroller = document.getElementById('axis-main');
+    if (!scroller || !['top', 'bottom'].includes(edge)) return;
+
+    scroller.scrollTo({
+        top: edge === 'top' ? 0 : scroller.scrollHeight,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+    });
+};
+
 window.switchPage = function(pageId, history = true) {
     // Server-rendered flags decide which pages this session may open.
     const guardedPages = {
@@ -973,6 +1040,7 @@ window.switchPage = function(pageId, history = true) {
 
     // Keep the browser URL in sync with the Laravel route for this page (deep-linkable & refresh-safe)
     syncPageUrl(pageId, history);
+    scheduleWorkspaceScrollControlUpdate();
 };
 
 function pageUrlFor(pageId) {
@@ -1311,8 +1379,14 @@ window.dailyPlanDateInput = function(input) {
     clearTimeout(dailyPlanDateTimer);
     const year = Number(String(input.value || "").slice(0, 4));
     if (!input.value || year < 1900) return;
-    dailyPlanDateTimer = setTimeout(renderDailyPlan, 500);
+    dailyPlanDateTimer = setTimeout(() => {
+        // A new date being opened is announced once its plan has loaded.
+        announceDailyPlanLoad = input.value !== dailyPlanState.date;
+        renderDailyPlan();
+    }, 500);
 };
+
+let announceDailyPlanLoad = false;
 
 /** When the field is left empty or incomplete, put the plan's current date back. */
 window.dailyPlanDateBlur = function(input) {
@@ -1352,14 +1426,23 @@ function renderDailyPlan() {
 }
 
 async function loadDailyPlan(date) {
+    const announce = announceDailyPlanLoad;
+    announceDailyPlanLoad = false;
     clearTimeout(dailyPlanState.pollTimer);
     Object.assign(dailyPlanState, { date, loading: true, saved: null, items: [], dirty: false, polls: 0 });
     renderDailyPlanTable();
     try {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.show', date), 'GET');
-        if (dailyPlanState.date === date) applySavedDailyPlan(body?.data || null);
+        if (dailyPlanState.date === date) {
+            applySavedDailyPlan(body?.data || null);
+            if (announce) {
+                const rows = dailyPlanRows();
+                const plans = rows.filter(row => row.standalone).length;
+                showToast(`Showing ${shortDate(date)} · ${rows.length - plans} task${rows.length - plans === 1 ? '' : 's'}, ${plans} plan${plans === 1 ? '' : 's'}`, 'info');
+            }
+        }
     } catch (err) {
-        if (dailyPlanState.date === date) showToast('Could not load the saved plan for this date.');
+        if (dailyPlanState.date === date) showToast('Could not load the saved plan for this date.', 'error');
     } finally {
         if (dailyPlanState.date === date) {
             dailyPlanState.loading = false;
@@ -1453,9 +1536,8 @@ function dailyPlanOtherTasks(task) {
         .filter((line, index) => !(index === 0 && line === (task.name || '').trim()));
 }
 
-/** Ticking "Other task" under a plan's name opens the list of its sub tasks; closing the popup unticks it. */
-window.openDailyPlanOtherTasks = function(key, box) {
-    if (!box.checked) return;
+/** Clicking the subtask link under a plan's name opens its list. */
+window.openDailyPlanOtherTasks = function(key) {
     const row = dailyPlanRows().find(r => r.key === key);
     if (!row) return;
     dailyPlanOtherEditingKey = key;
@@ -1517,20 +1599,15 @@ window.submitDailyPlanOtherTasks = function(e) {
     });
 };
 
-window.untickDailyPlanOtherTasks = function() {
-    document.querySelectorAll('input[data-dp-other]:checked').forEach(box => { box.checked = false; });
-};
-
 /** Task cell: name link, TASK id, and the first line of its details so the row is self-explanatory. */
 function dailyPlanTaskCellHtml(product, task) {
     const name = escapeHtml(task.name);
     const others = task.standalone ? dailyPlanOtherTasks(task) : [];
     const summary = task.standalone ? '' : taskSummary(task);
     const otherToggle = others.length
-        ? `<label class="mt-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-sky-300 hover:text-sky-200">
-                <input type="checkbox" data-dp-other onchange="openDailyPlanOtherTasks('${escapeHtml(String(task.id))}', this)">
-                <span>Other task (${others.length})</span>
-            </label>`
+        ? `<button type="button" class="mt-1 inline-flex text-[11px] font-medium text-sky-300 hover:text-sky-200"
+                onclick="openDailyPlanOtherTasks('${escapeHtml(String(task.id))}')"
+                title="Show ${others.length} other tasks" aria-label="Show other tasks for ${name}">Other task</button>`
         : '';
     // A stand-alone plan is not a task in any product, so its name is plain text and there is no page to open.
     const title = task.standalone
@@ -1685,8 +1762,15 @@ function renderDailyPlanTable() {
     if (taskCount) taskCount.textContent = allRows.filter(row => !row.standalone).length;
     const heading = document.getElementById('daily-plan-tasks-heading');
     if (heading) heading.textContent = isPlans ? 'Daily plans' : 'Planned tasks';
+    const filterBar = document.getElementById('daily-plan-filter-bar');
+    if (filterBar) filterBar.classList.toggle('is-plans-view', isPlans);
     const search = document.getElementById('dp-flt-search');
-    if (search) search.placeholder = isPlans ? 'Search plan or person…' : 'Search task, product or person…';
+    if (search) {
+        search.placeholder = isPlans ? 'Search plan or person…' : 'Search task, product or person…';
+        search.setAttribute('aria-label', isPlans ? 'Search plans or people' : 'Search the plan');
+    }
+    const clearSearch = document.getElementById('dp-flt-clear-search');
+    if (clearSearch) clearSearch.setAttribute('aria-label', 'Clear search');
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
@@ -1716,13 +1800,14 @@ function renderDailyPlanTable() {
 }
 
 /** Filters for the plan table. They only change what is shown, never what is saved. */
-const dailyPlanFilters = { search: '', product: 'all', assignee: 'all', status: 'all', priority: 'all' };
+const dailyPlanFilters = { search: '', planName: 'all', product: 'all', assignee: 'all', status: 'all', priority: 'all' };
 
 function dailyPlanRowMatchesFilters({ product, task, userId }) {
     const f = dailyPlanFilters;
     const query = f.search.trim().toLowerCase();
     if (dailyPlanState.view === 'plans') {
-        return (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
+        return (f.planName === 'all' || task.name === f.planName)
+            && (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
             && (!query || [task.name, task.description, employeeName(userId), employeeName(task.assignedById)]
                 .some(value => String(value || '').toLowerCase().includes(query)));
     }
@@ -1737,9 +1822,12 @@ function dailyPlanRowMatchesFilters({ product, task, userId }) {
 /** Fill the product and person dropdowns from the plan's own rows, keeping the current choices. */
 function renderDailyPlanFilterBar(rows) {
     const productSelect = document.getElementById('dp-flt-product');
+    const planNameSelect = document.getElementById('dp-flt-plan-name');
     const assigneeSelect = document.getElementById('dp-flt-assignee');
-    if (!productSelect || !assigneeSelect) return;
+    if (!productSelect || !planNameSelect || !assigneeSelect) return;
 
+    const planNames = [...new Set(rows.map(row => row.task.name).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
     const products = [...new Map(rows.filter(row => row.product).map(row => [row.product.id, row.product])).values()]
         .sort((a, b) => a.name.localeCompare(b.name));
     const people = [...new Set(rows.map(row => row.userId).filter(Boolean))]
@@ -1748,15 +1836,19 @@ function renderDailyPlanFilterBar(rows) {
     const hasUnassigned = rows.some(row => !row.userId);
 
     // A choice that no longer exists in the plan (e.g. its last task was removed) goes back to "all".
+    if (dailyPlanFilters.planName !== 'all' && !planNames.includes(dailyPlanFilters.planName)) dailyPlanFilters.planName = 'all';
     if (dailyPlanFilters.product !== 'all' && !products.some(p => String(p.id) === dailyPlanFilters.product)) dailyPlanFilters.product = 'all';
     if (dailyPlanFilters.assignee === 'none' ? !hasUnassigned
         : dailyPlanFilters.assignee !== 'all' && !people.some(p => String(p.id) === dailyPlanFilters.assignee)) dailyPlanFilters.assignee = 'all';
 
+    planNameSelect.innerHTML = '<option value="all">All plans</option>'
+        + planNames.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
     productSelect.innerHTML = '<option value="all">All products</option>'
         + products.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
     assigneeSelect.innerHTML = '<option value="all">Everyone</option>'
         + (hasUnassigned ? '<option value="none">Unassigned</option>' : '')
         + people.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+    planNameSelect.value = dailyPlanFilters.planName;
     productSelect.value = dailyPlanFilters.product;
     assigneeSelect.value = dailyPlanFilters.assignee;
 
@@ -1765,7 +1857,9 @@ function renderDailyPlanFilterBar(rows) {
     if (statusSelect) statusSelect.value = dailyPlanFilters.status;
     if (prioritySelect) prioritySelect.value = dailyPlanFilters.priority;
 
-    const visibleFilters = dailyPlanState.view === 'plans' ? ['search', 'assignee'] : Object.keys(dailyPlanFilters);
+    const visibleFilters = dailyPlanState.view === 'plans'
+        ? ['search', 'planName', 'assignee']
+        : ['search', 'product', 'assignee', 'status', 'priority'];
     const active = visibleFilters.some(key => dailyPlanFilters[key] !== (key === 'search' ? '' : 'all'));
     document.getElementById('dp-flt-reset')?.classList.toggle('hidden', !active);
     document.getElementById('dp-flt-clear-search')?.classList.toggle('hidden', dailyPlanFilters.search === '');
@@ -1778,7 +1872,7 @@ window.setDailyPlanFilter = function(key, value) {
 };
 
 window.clearDailyPlanFilters = function() {
-    Object.assign(dailyPlanFilters, { search: '', product: 'all', assignee: 'all', status: 'all', priority: 'all' });
+    Object.assign(dailyPlanFilters, { search: '', planName: 'all', product: 'all', assignee: 'all', status: 'all', priority: 'all' });
     const search = document.getElementById('dp-flt-search');
     if (search) search.value = '';
     renderDailyPlanTable();
@@ -2495,6 +2589,7 @@ function renderDashboardProductPicker() {
     const list = document.getElementById('dash-product-picker-list');
     const label = document.getElementById('dash-product-picker-label');
     const all = document.getElementById('dash-product-all');
+    const select = document.getElementById('dash-product-select');
     if (!list || !label) return;
 
     const products = projects
@@ -2519,6 +2614,19 @@ function renderDashboardProductPicker() {
     label.textContent = everyProduct ? 'All products'
         : dashboardTickedProductIds.size === 1 ? (products.find(module => dashboardTickedProductIds.has(module.id))?.name || '1 product')
         : `${dashboardTickedProductIds.size} products`;
+
+    if (select) {
+        const selectedValue = dashboardTickedProductIds.size === 0
+            ? 'all'
+            : dashboardTickedProductIds.size === 1 ? String([...dashboardTickedProductIds][0]) : 'multiple';
+        const multipleOption = dashboardTickedProductIds.size > 1
+            ? '<option value="multiple" disabled>Multiple products</option>'
+            : '';
+
+        select.innerHTML = `${multipleOption}<option value="all">All products</option>`
+            + products.map(module => `<option value="${module.id}">${escapeHtml(module.name)}</option>`).join('');
+        select.value = selectedValue;
+    }
 }
 
 /** Tick or untick one product. Unticking while "all" is on keeps every other product; ticking them all goes back to "all". */
@@ -2534,6 +2642,23 @@ window.toggleDashboardProduct = function(moduleId) {
 
 window.setDashboardAllProducts = function() {
     dashboardTickedProductIds.clear();
+    renderDashboardModules();
+};
+
+window.setDashboardSelectedProduct = function(value) {
+    if (value !== 'all') {
+        const selectedProduct = projects.find(module => String(module.id) === value && module.name);
+
+        if (!selectedProduct) {
+            return;
+        }
+
+        dashboardTickedProductIds.clear();
+        dashboardTickedProductIds.add(selectedProduct.id);
+    } else {
+        dashboardTickedProductIds.clear();
+    }
+
     renderDashboardModules();
 };
 
@@ -2636,13 +2761,13 @@ function renderDashboardModules() {
                         <h3 class="mt-1.5 text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
                         <span class="inline-flex mt-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
                     </div>
-                    <svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
+                    ${isVideoProduct(m) ? '' : `<svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
                         <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
                         <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4"
                                 stroke-dasharray="${progressCircumference}" stroke-dashoffset="${progressOffset}"
                                 stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
                         <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
-                    </svg>
+                    </svg>`}
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 mt-4 text-xs">
@@ -2987,6 +3112,11 @@ function progressBarHtml(pct, title = `${pct}% complete`) {
         <div class="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden"><div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div></div>
         <span class="text-xs font-mono font-semibold text-slate-200 w-9 text-right">${pct}%</span>
     </div>`;
+}
+
+/** Video products are produced, not tracked task-by-task, so they show no progress. */
+function isVideoProduct(m) {
+    return /video/i.test(m?.name || '');
 }
 
 /** Hover text for a module's bar: where the number comes from and how to move it. */
@@ -4341,9 +4471,9 @@ function renderModuleCard(p, compact = false, showProject = false) {
                     <p class="text-xs text-slate-400 truncate mt-0.5">${showProject && p.projectName ? `${escapeHtml(p.projectName)} · ` : ''}<span class="font-mono">${escapeHtml(p.code)}</span> · ${escapeHtml((p.product || '').replace(/^Axis\s+/, '') || 'No domain')}</p>
                 </div>
             </div>
-            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}${statusMismatchHtml(statusMismatchText(p.status, Math.round(computeProjectCompletion(p)), (p.tasks || []).length, 'task'))}</div>`}
+            ${compact ? '' : `<div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}${isVideoProduct(p) ? '' : statusMismatchHtml(statusMismatchText(p.status, Math.round(computeProjectCompletion(p)), (p.tasks || []).length, 'task'))}</div>`}
         </div>
-        <div class="mt-3">${progressBarHtml(Math.round(computeProjectCompletion(p)), moduleProgressExplain(p))}</div>
+        ${isVideoProduct(p) ? '' : `<div class="mt-3">${progressBarHtml(Math.round(computeProjectCompletion(p)), moduleProgressExplain(p))}</div>`}
         <dl class="grid grid-cols-3 gap-x-4 gap-y-2 mt-3 text-xs">
             <div class="min-w-0"><dt class="text-slate-500">Lead</dt><dd class="text-slate-100 truncate mt-0.5" title="${escapeHtml(p.manager)}">${escapeHtml(p.manager)}</dd></div>
             <div><dt class="text-slate-500">Tasks done</dt><dd class="text-slate-100 font-mono mt-0.5">${st.tasksDone} / ${st.tasksTotal}</dd></div>
@@ -4439,16 +4569,16 @@ function renderProjectRow(p, showProject = false) {
             <td class="py-3 px-3" onclick="event.stopPropagation()">
                 <div class="flex items-center gap-1.5">
                     ${moduleStatusControlHtml(p, name, `updateProjectStatus(${p.id}, this.value); renderProjectsTable();`)}
-                    ${statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task'))}
+                    ${(isVideoProduct(p) ? '' : statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task')))}
                 </div>
             </td>
             <td class="py-3 px-3">
-                <div class="flex items-center gap-2 w-[120px]" title="${escapeHtml(moduleProgressExplain(p))}">
+                ${isVideoProduct(p) ? '<span class="text-slate-500 text-xs">—</span>' : `<div class="flex items-center gap-2 w-[120px]" title="${escapeHtml(moduleProgressExplain(p))}">
                     <div class="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
                     </div>
                     <span class="text-xs font-mono font-semibold text-slate-200 w-9 text-right">${pct}%</span>
-                </div>
+                </div>`}
             </td>
             <td class="py-3 px-3">
                 <div class="flex items-center gap-2 whitespace-nowrap">
@@ -4734,19 +4864,7 @@ window.exportActiveTasksCSV = function() {
             (t.issues || []).length
         ]);
     });
-    const escapeCell = value => {
-        const text = String(value ?? '');
-        const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
-        return `"${safeText.replace(/"/g, '""')}"`;
-    };
-    const csv = rows.map(row => row.map(escapeCell).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${p.code}_${p.name.replace(/\s+/g, '_')}_Tasks.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTaskCsv(rows, `${p.code}_${p.name.replace(/\s+/g, '_')}_Tasks.csv`);
     showToast(`Downloaded ${p.code} tasks`);
 };
 
@@ -4763,6 +4881,37 @@ const TASK_IMPORT_HEADERS = [
     'est_hours'
 ];
 
+const TASK_IMPORT_FIELDS = [
+    { key: 'name', label: 'Task name', type: 'text', width: 'min-w-40' },
+    { key: 'description', label: 'Description', type: 'text', width: 'min-w-48' },
+    { key: 'assignee_email', label: 'Assignee', type: 'text', width: 'min-w-44' },
+    { key: 'assigned_by_email', label: 'Assigned by', type: 'text', width: 'min-w-44' },
+    { key: 'priority', label: 'Priority', type: 'select', width: 'min-w-28', options: ['High', 'Medium', 'Low'] },
+    { key: 'status', label: 'Status', type: 'select', width: 'min-w-36', options: ['Not yet started', 'Processing', 'Finished'] },
+    { key: 'progress', label: 'Progress', type: 'text', width: 'min-w-24', placeholder: '0-100' },
+    { key: 'start_date', label: 'Start date', type: 'date', width: 'min-w-36' },
+    { key: 'deadline', label: 'Deadline', type: 'date', width: 'min-w-36' },
+    { key: 'est_hours', label: 'Hours', type: 'text', width: 'min-w-24', placeholder: 'Hours' }
+];
+
+let taskImportRows = [];
+let taskImportIsManual = false;
+
+function downloadTaskCsv(rows, filename, includeBom = false) {
+    const escapeCell = value => {
+        const text = String(value ?? '');
+        const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
+        return `"${safeText.replace(/"/g, '""')}"`;
+    };
+    const csv = `${includeBom ? '\uFEFF' : ''}${rows.map(row => row.map(escapeCell).join(',')).join('\r\n')}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
 window.openTaskImportDrawer = function() {
     const fileInput = document.getElementById('task-import-file');
     const errors = document.getElementById('task-import-errors');
@@ -4770,7 +4919,169 @@ window.openTaskImportDrawer = function() {
     if (fileInput) fileInput.value = '';
     if (errors) errors.classList.add('hidden');
     if (errorList) errorList.replaceChildren();
+    taskImportRows = [];
+    taskImportIsManual = false;
+    document.getElementById('task-import-table-panel')?.classList.add('hidden');
+    document.getElementById('task-import-manual-toggle')?.classList.remove('hidden');
+    updateTaskImportControls();
     openModal('drawer-task-import');
+};
+
+function emptyTaskImportRow() {
+    return Object.fromEntries(TASK_IMPORT_HEADERS.map(header => [header, '']));
+}
+
+function updateTaskImportControls() {
+    const count = document.getElementById('task-import-row-count');
+    const addRowButton = document.getElementById('task-import-add-row');
+    const submitButton = document.querySelector('#drawer-task-import [data-drawer-submit]');
+
+    if (count) {
+        count.textContent = `${taskImportRows.length} of 500 rows · task name and assignee are required`;
+    }
+
+    if (addRowButton) addRowButton.disabled = taskImportRows.length >= 500;
+    if (submitButton) submitButton.disabled = taskImportRows.length === 0;
+}
+
+function renderTaskImportTable() {
+    const panel = document.getElementById('task-import-table-panel');
+    const body = document.getElementById('task-import-table-body');
+    if (!panel || !body) throw new Error('Could not display the task import preview.');
+
+    panel.classList.toggle('hidden', taskImportRows.length === 0 && !taskImportIsManual);
+    const tableRows = taskImportRows.map((row, rowIndex) => {
+        const tableRow = document.createElement('tr');
+
+        TASK_IMPORT_FIELDS.forEach(field => {
+            const cell = document.createElement('td');
+            cell.className = 'px-2 py-2 align-top';
+
+            let input;
+            if (field.type === 'select') {
+                input = document.createElement('select');
+                input.className = `axis-input ${field.width} text-xs`;
+                const options = [{ value: '', label: 'Use default' }, ...field.options.map(value => ({ value, label: value }))];
+                const currentValue = String(row[field.key] ?? '');
+                if (currentValue && !options.some(option => option.value === currentValue)) {
+                    options.push({ value: currentValue, label: `Check: ${currentValue}` });
+                }
+                options.forEach(option => {
+                    const element = document.createElement('option');
+                    element.value = option.value;
+                    element.textContent = option.label;
+                    input.appendChild(element);
+                });
+            } else {
+                input = document.createElement('input');
+                const value = String(row[field.key] ?? '');
+                input.type = field.type === 'date' && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) ? 'date' : 'text';
+                input.className = `axis-input ${field.width} text-xs`;
+                if (field.placeholder) input.placeholder = field.placeholder;
+                if (field.key === 'progress' || field.key === 'est_hours') input.inputMode = 'decimal';
+            }
+
+            input.value = String(row[field.key] ?? '');
+            input.setAttribute('aria-label', `${field.label}, row ${rowIndex + 1}`);
+            input.addEventListener(field.type === 'select' ? 'change' : 'input', () => {
+                taskImportRows[rowIndex][field.key] = input.value;
+                updateTaskImportControls();
+            });
+            cell.appendChild(input);
+            tableRow.appendChild(cell);
+        });
+
+        const actionCell = document.createElement('td');
+        actionCell.className = 'px-2 py-2 align-top';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'btn-glass px-2 py-2 text-xs';
+        removeButton.setAttribute('aria-label', `Remove task row ${rowIndex + 1}`);
+        removeButton.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        removeButton.addEventListener('click', () => {
+            taskImportRows.splice(rowIndex, 1);
+            renderTaskImportTable();
+        });
+        actionCell.appendChild(removeButton);
+        tableRow.appendChild(actionCell);
+
+        return tableRow;
+    });
+
+    body.replaceChildren(...tableRows);
+    updateTaskImportControls();
+}
+
+window.startManualTaskImport = function() {
+    if (taskImportRows.length > 0) {
+        showToast('Use Add row to continue editing the current task list.', 'info');
+        return;
+    }
+
+    taskImportIsManual = true;
+    taskImportRows = [emptyTaskImportRow()];
+    document.getElementById('task-import-manual-toggle')?.classList.add('hidden');
+    renderTaskImportTable();
+};
+
+window.addTaskImportRow = function() {
+    if (taskImportRows.length >= 500) return;
+    taskImportRows.push(emptyTaskImportRow());
+    taskImportIsManual = true;
+    renderTaskImportTable();
+};
+
+window.previewTaskImport = async function(event) {
+    event.preventDefault();
+
+    const project = projects.find(module => module.id === activeProjectId);
+    const fileInput = document.getElementById('task-import-file');
+    const previewButton = document.getElementById('task-import-preview-button');
+    const spinner = previewButton?.querySelector('[data-task-import-preview-spinner]');
+    const label = previewButton?.querySelector('[data-task-import-preview-label]');
+    const file = fileInput?.files?.[0];
+
+    if (!project) throw new Error('Open a product task list before importing tasks.');
+    if (!file) {
+        showTaskImportErrors({ file: ['Choose a task list file to preview.'] });
+        return;
+    }
+    if (taskImportRows.length > 0 && !window.confirm('Replace the current task rows with this file preview?')) {
+        return;
+    }
+
+    document.getElementById('task-import-errors')?.classList.add('hidden');
+    previewButton.disabled = true;
+    spinner?.classList.remove('hidden');
+    if (label) label.textContent = 'Reading file…';
+
+    try {
+        const moduleId = await AxisAPI.idOf(project);
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await AxisAPI.request(AxisAPI.url('tasks.import.preview', moduleId), 'POST', formData);
+
+        if (!Array.isArray(response.data)) {
+            throw new Error('The server returned an invalid task preview.');
+        }
+
+        taskImportRows = response.data;
+        taskImportIsManual = false;
+        document.getElementById('task-import-manual-toggle')?.classList.remove('hidden');
+        renderTaskImportTable();
+        showToast(`Loaded ${taskImportRows.length} rows for review.`, 'info');
+    } catch (error) {
+        if (error?.status === 422 && error.body?.errors) {
+            showTaskImportErrors(error.body.errors);
+            return;
+        }
+
+        AxisAPI.fail(error);
+    } finally {
+        previewButton.disabled = false;
+        spinner?.classList.add('hidden');
+        if (label) label.textContent = 'Preview file';
+    }
 };
 
 window.downloadTaskImportTemplate = function() {
@@ -4786,7 +5097,7 @@ window.downloadTaskImportTemplate = function() {
 function showTaskImportErrors(errors) {
     const panel = document.getElementById('task-import-errors');
     const list = document.getElementById('task-import-error-list');
-    if (!panel || !list) throw new Error('Could not display CSV validation details.');
+    if (!panel || !list) throw new Error('Could not display task import details.');
 
     const messages = Object.values(errors)
         .flatMap(value => Array.isArray(value) ? value : [value])
@@ -4805,23 +5116,21 @@ window.importProjectTasks = function(event) {
     return AxisDrawer.submit('drawer-task-import', async () => {
         const project = projects.find(module => module.id === activeProjectId);
         const fileInput = document.getElementById('task-import-file');
-        const errorPanel = document.getElementById('task-import-errors');
         const errorList = document.getElementById('task-import-error-list');
-        const file = fileInput?.files?.[0];
 
         if (!project) throw new Error('Open a product task list before importing tasks.');
-        if (!file) throw new Error('Choose a CSV file to import.');
+        if (taskImportRows.length === 0) throw new Error('Preview a file or add at least one task row before importing.');
 
-        errorPanel?.classList.add('hidden');
+        document.getElementById('task-import-errors')?.classList.add('hidden');
         errorList?.replaceChildren();
 
         const moduleId = await AxisAPI.idOf(project);
-        const formData = new FormData();
-        formData.append('file', file);
 
         let response;
         try {
-            response = await AxisAPI.request(AxisAPI.url('tasks.import', moduleId), 'POST', formData);
+            response = await AxisAPI.request(AxisAPI.url('tasks.import', moduleId), 'POST', {
+                rows: taskImportRows.map(row => ({ ...row }))
+            });
         } catch (error) {
             if (error?.status === 422 && error.body?.errors) {
                 showTaskImportErrors(error.body.errors);
@@ -4844,6 +5153,8 @@ window.importProjectTasks = function(event) {
         renderTasksTableRows();
         refreshDetailSummaryCards();
         if (fileInput) fileInput.value = '';
+        taskImportRows = [];
+        taskImportIsManual = false;
         closeModal('drawer-task-import');
         showToast(`Imported ${response.imported} tasks.`);
     });
@@ -5079,9 +5390,9 @@ window.renderModuleDetailsPage = function() {
         p,
         name,
         `updateProjectStatus(${p.id}, this.value); renderModuleDetailsPage();`
-    ) + statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task')));
+    ) + (isVideoProduct(p) ? '' : statusMismatchHtml(statusMismatchText(p.status, pct, (p.tasks || []).length, 'task'))));
 
-    setHtml('md-progress', progressBarHtml(pct, moduleProgressExplain(p)));
+    setHtml('md-progress', isVideoProduct(p) ? '<span class="text-xs text-slate-500">Not tracked for video products.</span>' : progressBarHtml(pct, moduleProgressExplain(p)));
     setText('md-timeline', `${shortDate(p.startDate)} → ${shortDate(p.deadline)}`);
     setText('md-tasks', `${st.tasksDone} / ${st.tasksTotal}`);
 
@@ -7157,6 +7468,8 @@ window.openReportType = function(type) {
 /** The type filter changed: redraw the list and put the type in the URL so a refresh keeps it. */
 window.changeReportTypeFilter = function() {
     renderReportsPage();
+    const type = document.getElementById('rep-type-filter')?.value;
+    showToast(['Daily', 'Weekly'].includes(type) ? `Showing ${type.toLowerCase()} reports` : 'Showing daily and weekly reports', 'info');
     syncPageUrl('reports', 'replace');
 };
 
@@ -7546,6 +7859,32 @@ function parseReportSectionsFromText(text) {
     return reportBuilderSections.reduce((sum, s) => sum + (s.items || []).length, 0);
 }
 
+function reportDetailValue(text, labels) {
+    const match = text.match(new RegExp(`^[\\t ]*(?:${labels})[\\t ]*[:：][\\t ]*(.+?)[\\t ]*$`, 'im'));
+
+    return match ? match[1].trim() : '';
+}
+
+function reportDateInputValue(value, year) {
+    const trimmedValue = value.trim();
+    if (!trimmedValue) return '';
+
+    const dateText = /\b\d{4}\b/.test(trimmedValue) ? trimmedValue : `${trimmedValue} ${year}`;
+    const isoDate = dateText.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+
+    if (isoDate) {
+        return `${isoDate[1]}-${isoDate[2].padStart(2, '0')}-${isoDate[3].padStart(2, '0')}`;
+    }
+
+    const date = new Date(dateText);
+
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 window.parseTelegramText = function() {
     const text = document.getElementById('rep-telegram-paste-text')?.value || '';
     if (!text.trim()) {
@@ -7554,69 +7893,97 @@ window.parseTelegramText = function() {
     }
 
     // 1. Recipient
-    const recipientMatch = text.match(/(Dear\s+[^,\n]+),?/i);
-    if (recipientMatch) {
+    const recipient = reportDetailValue(text, 'recipient|to')
+        || text.match(/(Dear\s+[^,\n]+),?/i)?.[1]?.trim();
+    if (recipient) {
         const recEl = document.getElementById('rep-modal-recipient');
-        if (recEl) recEl.value = recipientMatch[1].trim();
+        if (recEl) recEl.value = recipient;
     }
 
     // 2. The report type is fixed by the button that opened the drawer; pasted text never changes it.
 
-    // 3. Date Range
-    const dateRangeMatch = text.match(/\((\d{1,2}\s+[A-Za-z]+)\s*[–\-—]\s*(\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)\)/);
-    if (dateRangeMatch) {
-        const year = (text.match(/\b(202\d)\b/) || [null, new Date().getFullYear().toString()])[1];
-        const fromStr = dateRangeMatch[1] + ' ' + year;
-        const toStr = dateRangeMatch[2].includes(year) ? dateRangeMatch[2] : (dateRangeMatch[2] + ' ' + year);
+    // 3. Explicit date fields, date ranges, and single-day report dates.
+    const year = (text.match(/\b(20\d{2})\b/) || [null, new Date().getFullYear().toString()])[1];
+    const dateRangeMatch = text.match(/(\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)\s*(?:[–\-—]|\bto\b)\s*(\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)/i);
+    const fromValue = reportDetailValue(text, 'date\\s*from|start\\s*date')
+        || (dateRangeMatch ? dateRangeMatch[1] : '');
+    const toValue = reportDetailValue(text, 'date\\s*to|end\\s*date')
+        || (dateRangeMatch ? dateRangeMatch[2] : '');
+    const singleDate = reportDetailValue(text, 'report\\s*date|date')
+        || (!dateRangeMatch ? text.match(/\((\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)\)/)?.[1] : '');
+    const dateFrom = reportDateInputValue(fromValue || (singleDate ? singleDate : ''), year);
+    const dateTo = reportDateInputValue(toValue || (singleDate ? singleDate : ''), year);
 
-        const dFrom = new Date(fromStr);
-        const dTo = new Date(toStr);
-        if (!isNaN(dFrom.getTime())) {
-            const fEl = document.getElementById('rep-modal-date-from');
-            if (fEl) fEl.value = dFrom.toISOString().split('T')[0];
-        }
-        if (!isNaN(dTo.getTime())) {
-            const tEl = document.getElementById('rep-modal-date-to');
-            if (tEl) tEl.value = dTo.toISOString().split('T')[0];
-        }
+    if (dateFrom) {
+        const fromInput = document.getElementById('rep-modal-date-from');
+        if (fromInput) fromInput.value = dateFrom;
+    }
+    if (dateTo) {
+        const toInput = document.getElementById('rep-modal-date-to');
+        if (toInput) toInput.value = dateTo;
     }
 
     // 4. Project / Module
-    const projectMatch = text.match(/Axis\s+([A-Za-z0-9\s]+)/i);
-    if (projectMatch) {
-        const matchedName = projectMatch[0].trim();
-        const modEl = document.getElementById('rep-modal-module');
-        if (modEl) {
-            // Find closest match in projects list
-            for (let i = 0; i < modEl.options.length; i++) {
-                if (modEl.options[i].value.toLowerCase().includes(matchedName.toLowerCase()) ||
-                    matchedName.toLowerCase().includes(modEl.options[i].value.toLowerCase())) {
-                    modEl.selectedIndex = i;
+    const moduleCandidate = reportDetailValue(text, 'project(?:\\s*\\/\\s*system)?|system|module')
+        || text.match(/^[\\t ]*I?[\\t ]*Axis[\\t ]+system[\\t ]*[-–—:][\\t ]*(.+?)[\\t ]*$/im)?.[1]?.trim();
+    const modEl = document.getElementById('rep-modal-module');
+    if (moduleCandidate && modEl) {
+        const normalizeProjectName = value => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const candidateName = normalizeProjectName(moduleCandidate);
+        const options = Array.from(modEl.options);
+        const matchedOption = options.find(option => normalizeProjectName(option.value) === candidateName)
+            || options
+                .filter(option => {
+                    const optionName = normalizeProjectName(option.value);
+                    return optionName && (candidateName.includes(optionName) || optionName.includes(candidateName));
+                })
+                .sort((left, right) => normalizeProjectName(right.value).length - normalizeProjectName(left.value).length)[0];
+
+        if (matchedOption) {
+            modEl.value = matchedOption.value;
+        }
+    }
+
+    // 5. Total Hours
+    const hoursMatch = text.match(/(?:Total\s+time\s+used|Total\s+hours?|Hours\s+logged)\s*:\s*(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h)?/i);
+    if (hoursMatch) {
+        const hEl = document.getElementById('rep-modal-hours');
+        if (hEl) hEl.value = hoursMatch[1].replace(',', '.');
+    }
+
+    // 6. Reporter
+    const devSelect = document.getElementById('rep-modal-handler');
+    const handlerCandidate = reportDetailValue(text, 'developer\\s*\\/\\s*reporter|reporter|developer|handler');
+    if (handlerCandidate && devSelect) {
+        const matchedHandler = Array.from(devSelect.options)
+            .find(option => option.value.toLowerCase() === handlerCandidate.toLowerCase());
+        if (matchedHandler) devSelect.value = matchedHandler.value;
+    }
+
+    // Fall back to finding a known handler mentioned in the message.
+    if (devSelect && typeof HANDLERS !== 'undefined') {
+        if (!handlerCandidate) {
+            for (const h of HANDLERS) {
+                if (h && text.toLowerCase().includes(h.toLowerCase())) {
+                    devSelect.value = h;
                     break;
                 }
             }
         }
     }
 
-    // 5. Total Hours
-    const hoursMatch = text.match(/Total\s+time\s+used:\s*(\d+(?:\.\d+)?)\s*hours?/i);
-    if (hoursMatch) {
-        const hEl = document.getElementById('rep-modal-hours');
-        if (hEl) hEl.value = hoursMatch[1];
-    }
-
-    // Check if any specific developer name is mentioned in the report
-    const devSelect = document.getElementById('rep-modal-handler');
-    if (devSelect && typeof HANDLERS !== 'undefined') {
-        for (const h of HANDLERS) {
-            if (h && text.toLowerCase().includes(h.toLowerCase())) {
-                devSelect.value = h;
-                break;
-            }
+    // 7. Blockers / Notes
+    const blockerValue = reportDetailValue(text, 'blockers?(?:\\s*(?:\\/|&|and)\\s*notes?)?|issues?|roadblocks?');
+    if (blockerValue) {
+        const blockerEl = document.getElementById('rep-modal-blocker');
+        if (blockerEl) {
+            blockerEl.value = /^(?:none|no blockers?|no issues?|n\/?a|nil|-)$/i.test(blockerValue)
+                ? 'None'
+                : blockerValue;
         }
     }
 
-    // 6. Parse Hierarchical Sections & Items
+    // 8. Parse Hierarchical Sections & Items
     const totalItems = parseReportSectionsFromText(text);
     renderReportBuilderSections();
 
@@ -8400,11 +8767,20 @@ window.renderTeamTable = function() {
                 </div>
             </td>
             <td class="py-3.5 px-3 text-center whitespace-nowrap space-x-1.5">
-                <button type="button" onclick="openTeamMemberDetails(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-white/5 text-slate-200 border-white/10">Details</button>
+                <button type="button" onclick="openTeamMemberDetails(${m.id})" class="axis-row-btn"
+                    title="View details" aria-label="View details for ${escapeHtml(m.name)}">
+                    <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
+                </button>
                 ${canManageTeam ? `
-                <button type="button" onclick="openTeamMemberEdit(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-500/15 text-sky-200 border-sky-400/30">Edit</button>
+                <button type="button" onclick="openTeamMemberEdit(${m.id})" class="axis-row-btn"
+                    title="Edit member" aria-label="Edit ${escapeHtml(m.name)}">
+                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
+                </button>
                 ${currentUser?.id !== m.id ? `
-                <button type="button" onclick="deleteTeamMember(${m.id})" class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-500/15 text-rose-300 border-rose-400/30">Remove</button>` : ''}` : ''}
+                <button type="button" onclick="deleteTeamMember(${m.id})" class="axis-row-btn axis-row-btn--danger"
+                    title="Remove member" aria-label="Remove ${escapeHtml(m.name)}">
+                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                </button>` : ''}` : ''}
             </td>
         </tr>
     `).join('');
@@ -8788,21 +9164,39 @@ window.closeModal = function(id) {
     el.classList.remove('flex');
 };
 
-window.showToast = function(msg) {
+/** Wording that means something went wrong, so older calls that pass only a message still get the error look. */
+const TOAST_ERROR_PATTERN = /^(could not|couldn't|can't|cannot|unable|failed|not sent|save the plan first|enter |choose |you (do not|don't|can only)|telegram|no report text|something went wrong)|\b(failed|not saved|never saved|not set up|permission)\b/i;
+
+/**
+ * Show a short message at the bottom right. `type` is 'success' (default look), 'info' or 'error';
+ * when it is left out, failure wording is recognised and shown as an error. Errors stay a little longer.
+ */
+window.showToast = function(msg, type) {
     const box = document.getElementById('toast-container');
-    if (!box) return;
-    // The same message twice in a row (e.g. two quick edits) shows once.
+    if (!box || !msg) return;
+    const kind = type || (TOAST_ERROR_PATTERN.test(String(msg)) ? 'error' : 'success');
+    // The same message already on screen is not stacked again (e.g. two quick edits).
     if ([...box.children].some(child => child.dataset.toastMessage === msg && child.style.opacity !== '0')) return;
+    // Keep the stack short: the oldest goes first.
+    while (box.children.length >= 4) box.firstElementChild.remove();
+
+    const look = {
+        success: ['text-sky-200 border-sky-400/35', 'bg-emerald-400'],
+        info: ['text-sky-200 border-sky-400/35', 'bg-sky-400'],
+        error: ['text-rose-200 border-rose-400/45', 'bg-rose-400'],
+    }[kind] || ['text-sky-200 border-sky-400/35', 'bg-emerald-400'];
+
     const el = document.createElement('div');
     el.dataset.toastMessage = msg;
-    el.className = 'ent-card px-3.5 py-2 text-xs font-medium text-sky-200 border border-sky-400/35 shadow-xl flex items-center gap-2 pointer-events-auto';
-    el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>${escapeHtml(msg)}</span>`;
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    el.className = `ent-card px-3.5 py-2 text-xs font-medium ${look[0]} border shadow-xl flex items-center gap-2 pointer-events-auto`;
+    el.innerHTML = `<span class="w-2 h-2 shrink-0 rounded-full ${look[1]}"></span><span>${escapeHtml(msg)}</span>`;
     box.appendChild(el);
     setTimeout(() => {
         el.style.opacity = '0';
         el.style.transition = 'opacity 0.25s ease';
         setTimeout(() => el.remove(), 260);
-    }, 2400);
+    }, kind === 'error' ? 5000 : 2600);
 };
 
 window.exportProjectsCSV = function() {
@@ -9313,6 +9707,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (reportTypeSelect && reportType) reportTypeSelect.value = reportType;
 
     populateModuleDropdowns();
+    initWorkspaceScrollControls();
     initDashboardScrollButtons();
     renderProjectsTable();
     initModuleDragAndDrop();

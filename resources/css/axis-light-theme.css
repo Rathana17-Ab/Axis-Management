@@ -141,6 +141,12 @@ html:not(.dark) .axis-topbar__logo img {
     height: 28px;
 }
 
+/* Sign-in / reset pages: the white logo sits on the same brand-blue tile so it stays visible on light themes. */
+html:not(.dark) .axis-sidebar__logo {
+    background: var(--light-primary-dark);
+    border-radius: 12px;
+}
+
 /* Horizontal navigation: light navigation surfaces. */
 html:not(.dark) .axis-topbar--nav { background: #FFFFFF; }
 html:not(.dark) .axis-nav-link:hover {

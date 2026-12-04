@@ -3,9 +3,9 @@
 @section('title', 'Choose a new password — Axis Management')
 
 @section('content')
-    <main class="flex-1 flex items-center justify-center px-4 py-2">
-        <section class="axis-modal w-full max-w-md overflow-hidden" aria-labelledby="password-reset-title">
-            <div class="border-b border-sky-400/15 px-5 py-1.5">
+    <main class="flex-1 flex items-center justify-center px-4 py-4 sm:py-6">
+        <section class="axis-modal w-full max-w-xl overflow-hidden" aria-labelledby="password-reset-title">
+            <div class="border-b border-sky-400/15 px-5 py-3">
                 <div class="flex items-center gap-3">
                     <span class="axis-sidebar__logo !w-10 !h-10" aria-hidden="true">
                         <img src="{{ asset('images/brand/axis-symbol-white.png') }}?v={{ filemtime(public_path('images/brand/axis-symbol-white.png')) }}" alt="" width="40" height="40" class="block w-10 h-10 object-contain">
@@ -17,29 +17,26 @@
                 </div>
             </div>
 
-            <div class="px-5 py-2.5">
+            <div class="px-5 py-4">
                 @if (session('status') && ! $errors->any())
-                    <div class="mb-2 text-xs text-emerald-300 border border-emerald-400/25 bg-emerald-500/10 rounded-xl px-3 py-1.5" role="status">
+                    <div class="mb-4 text-xs text-emerald-300 border border-emerald-400/25 bg-emerald-500/10 rounded-xl px-3 py-2" role="status">
                         {{ session('status') }}
                     </div>
                 @endif
 
                 @if ($errors->any())
-                    <div class="mb-2 text-xs text-rose-200 bg-rose-500/10 border border-rose-400/30 rounded-xl px-3 py-1.5" role="alert">
+                    <div class="mb-4 text-xs text-rose-200 bg-rose-500/10 border border-rose-400/30 rounded-xl px-3 py-2" role="alert">
                         {{ $errors->first() }}
                     </div>
                 @endif
 
                 <h1 id="password-reset-title" class="text-base font-bold text-white">Choose a new password</h1>
                 <p class="text-xs text-slate-400 mt-1">Enter the code sent to your email, then choose a new password.</p>
-                <p class="mt-2 text-xs">
-                    <a href="{{ route('login') }}" class="font-semibold text-sky-300 hover:text-sky-200">Back to sign in</a>
-                </p>
 
-                <form method="POST" action="{{ route('password.update') }}" class="mt-2 space-y-3">
+                <form method="POST" action="{{ route('password.update') }}" class="mt-4 space-y-3">
                     @csrf
 
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label for="password-reset-email" class="block text-[11px] font-semibold text-slate-400 mb-1.5">Email</label>
                             <input id="password-reset-email" name="email" type="email" value="{{ old('email', $email) }}" autocomplete="username" readonly
@@ -61,11 +58,12 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label for="password-reset-password" class="block text-[11px] font-semibold text-slate-400 mb-1.5">New password</label>
                             <div class="relative">
                                 <input id="password-reset-password" name="password" type="password" autocomplete="new-password"
+                                       data-password-rules data-password-rules-layout="stacked"
                                        aria-invalid="@error('password') true @else false @enderror"
                                        class="axis-input w-full h-10 pl-3 pr-9 text-sm">
                                 <button type="button" data-password-toggle="password-reset-password" aria-controls="password-reset-password"
@@ -96,7 +94,7 @@
                     <button type="submit" class="btn-primary-glass h-10 w-full text-xs font-semibold">Reset password</button>
                 </form>
 
-                <div class="mt-2 flex items-center justify-between gap-3 text-xs text-slate-400">
+                <div class="mt-4 flex items-center justify-between gap-3 border-t border-sky-400/15 pt-3 text-xs text-slate-400">
                     <span>Didn’t receive the code?</span>
                     <form method="POST" action="{{ route('password.resend') }}">
                         @csrf
@@ -105,6 +103,9 @@
                     </form>
                 </div>
                 <p class="mt-1 text-[11px] text-slate-500">Codes expire after {{ $expireMinutes }} minutes. Wait {{ $resendSeconds }} seconds between requests.</p>
+                <p class="mt-3 text-center text-xs">
+                    <a href="{{ route('login') }}" class="font-semibold text-sky-300 hover:text-sky-200">Back to sign in</a>
+                </p>
             </div>
         </section>
     </main>

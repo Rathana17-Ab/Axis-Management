@@ -212,7 +212,7 @@ test('renders the verification form after a code request', function () {
 
     $this->get(route('password.reset'))
         ->assertOk()
-        ->assertSee('<section class="axis-modal w-full max-w-md overflow-hidden" aria-labelledby="password-reset-title">', false)
+        ->assertSee('<section class="axis-modal w-full max-w-xl overflow-hidden" aria-labelledby="password-reset-title">', false)
         ->assertSee('Choose a new password')
         ->assertSee('action="'.route('password.update').'"', false)
         ->assertSee('action="'.route('password.resend').'"', false)

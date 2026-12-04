@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        // One password rule for every place a password is chosen: 8+ characters, upper and lower case, a number.
+        Password::defaults(fn (): Password => Password::min(8)->mixedCase()->numbers());
 
         // migrate:fresh, migrate:refresh, migrate:reset and db:wipe erase every record, so they are blocked
         // everywhere except the test suite, which runs on a throwaway in-memory database.

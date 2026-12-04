@@ -1,8 +1,7 @@
-{{-- Other tasks of a plan. Opened by ticking "Other task" under a plan's name; filled and saved by openDailyPlanOtherTasks() / submitDailyPlanOtherTasks() in axis-workspace.js. --}}
+{{-- Other tasks of a plan. Opened by clicking "Other task" under a plan's name; filled and saved by openDailyPlanOtherTasks() / submitDailyPlanOtherTasks() in axis-workspace.js. --}}
 <x-axis.drawer id="modal-daily-plan-other-tasks" mode="edit" icon="fa-list-check" size="sm" layer="250"
                title="Other task" description="Sub tasks of this plan."
-               submit="submitDailyPlanOtherTasks(event)" submit-label="Save changes"
-               on-close="untickDailyPlanOtherTasks()">
+               submit="submitDailyPlanOtherTasks(event)" submit-label="Save changes">
     <x-axis.drawer.section title="Sub tasks">
         <div class="col-span-full space-y-2">
             <button type="button" id="dp-other-add" onclick="addDailyPlanOtherTaskRow()"
