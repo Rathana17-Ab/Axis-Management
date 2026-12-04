@@ -32,17 +32,18 @@ class DailyPlanResource extends JsonResource
             'items' => $this->items->map(fn (DailyPlanItem $item): array => [
                 'id' => $item->id,
                 'taskId' => $item->project_task_id,
+                'productId' => $item->product_id,
+                'productName' => $item->product?->name,
                 'userId' => $item->user_id,
                 'assignee' => $item->assignee?->name,
                 'plan' => $item->isStandalone() ? [
                     'title' => $item->title,
                     'description' => $item->description,
+                    'telegramMessage' => $item->telegram_message,
                     'assignedById' => $item->assigned_by_id,
                     'startDate' => $item->start_date?->toDateString(),
                     'deadline' => $item->deadline?->toDateString(),
                     'estHours' => $item->est_hours,
-                    'issueEncountered' => $item->issue_encountered,
-                    'issueResolution' => $item->issue_resolution,
                 ] : null,
             ])->values(),
         ];

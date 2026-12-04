@@ -20,6 +20,12 @@ class DailyPlan extends Model
      */
     public const TELEGRAM_MESSAGE_LIMIT = 4096;
 
+    public const SCOPE_ALL = 'all';
+
+    public const SCOPE_PLANS = 'plans';
+
+    public const SCOPE_TASKS = 'tasks';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -64,23 +70,40 @@ class DailyPlan extends Model
 
     /**
      * The plan as a Telegram HTML message, grouped by product and kept within Telegram's length limit.
+     * The scope picks what is listed: everything, only the plans that live in the Daily Plan, or only the tasks.
+     * With an item id, only that one plan or task is listed.
      */
-    public function toTelegramMessage(): string
+    public function toTelegramMessage(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
     {
         $this->loadMissing(['createdBy', 'items.assignee', 'items.task.module.project']);
+
+        // One row on its own: only that plan or task is listed, whatever list it was sent from.
+        if ($itemId !== null) {
+            $scope = $this->items->firstWhere('id', $itemId)?->isStandalone() ? self::SCOPE_PLANS : self::SCOPE_TASKS;
+        }
 
         $header = ['📋 <b>Daily Plan — '.$this->plan_date->format('D j M Y').'</b>'];
         if ($this->createdBy !== null) {
             $header[] = 'Assigned by: '.$this->escape($this->createdBy->name);
         }
 
-        $peopleCount = $this->items->pluck('user_id')->filter()->unique()->count();
-        $footer = 'Total: '.$this->countLabel($this->items->count(), 'task').' · '.$this->countLabel($peopleCount, 'person', 'people');
+        $plansOnly = $scope === self::SCOPE_PLANS;
+        $items = match ($scope) {
+            self::SCOPE_PLANS => $this->items->filter(fn (DailyPlanItem $item): bool => $item->isStandalone())->values(),
+            self::SCOPE_TASKS => $this->items->reject(fn (DailyPlanItem $item): bool => $item->isStandalone())->values(),
+            default => $this->items,
+        };
+        if ($itemId !== null) {
+            $items = $items->where('id', $itemId)->values();
+        }
+
+        $peopleCount = $items->pluck('user_id')->filter()->unique()->count();
+        $footer = 'Total: '.$this->countLabel($items->count(), $plansOnly ? 'plan' : 'task').' · '.$this->countLabel($peopleCount, 'person', 'people');
 
         /** @var list<array{text: string, isTask: bool}> $lines */
         $lines = [];
         $number = 0;
-        [$standaloneItems, $taskItems] = $this->items->partition(fn (DailyPlanItem $item): bool => $item->isStandalone());
+        [$standaloneItems, $taskItems] = $items->partition(fn (DailyPlanItem $item): bool => $item->isStandalone());
 
         foreach ($taskItems->groupBy(fn (DailyPlanItem $item): int => (int) $item->task->module_id) as $moduleItems) {
             $module = $moduleItems->first()->task->module;
@@ -99,7 +122,7 @@ class DailyPlan extends Model
 
         if ($standaloneItems->isNotEmpty()) {
             $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = ['text' => '🔹 <b>Other plans</b>', 'isTask' => false];
+            $lines[] = ['text' => $plansOnly ? '🔹 <b>Plans</b>' : '🔹 <b>Other plans</b>', 'isTask' => false];
 
             foreach ($standaloneItems as $item) {
                 $number++;
@@ -109,7 +132,7 @@ class DailyPlan extends Model
 
         if ($lines === []) {
             $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = ['text' => 'No tasks planned.', 'isTask' => false];
+            $lines[] = ['text' => $plansOnly ? 'No plans planned.' : 'No tasks planned.', 'isTask' => false];
         }
 
         $hiddenTasks = 0;
@@ -130,6 +153,14 @@ class DailyPlan extends Model
     private function itemLine(int $number, DailyPlanItem $item): string
     {
         $task = $item->task;
+
+        // A plan written out by hand is posted as typed (as plain text), instead of the generated line.
+        if ($item->isStandalone() && filled($item->telegram_message)) {
+            $rawLines = array_map(fn (string $line): string => $this->escape(rtrim($line)), preg_split('/\R/', trim((string) $item->telegram_message)) ?: []);
+
+            return '  '.$number.'. '.implode("\n      ", $rawLines);
+        }
+
         $details = [$this->escape($item->assignee?->name ?? 'Unassigned')];
 
         if ($task !== null) {
@@ -146,7 +177,37 @@ class DailyPlan extends Model
             $details[] = 'due '.$deadline->format('j M');
         }
 
-        return '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title).' — '.implode(' · ', $details);
+        $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title).' — '.implode(' · ', $details);
+
+        foreach ($this->otherTasks($item) as $otherTask) {
+            $line .= "\n      • ".$this->escape($otherTask);
+        }
+
+        return $line;
+    }
+
+    /**
+     * The other tasks of a plan that lives only in the Daily Plan: one per line of its description.
+     * Older plans also kept the plan name as the first line, which is not an other task.
+     *
+     * @return list<string>
+     */
+    private function otherTasks(DailyPlanItem $item): array
+    {
+        if (! $item->isStandalone()) {
+            return [];
+        }
+
+        $lines = collect(preg_split('/\R/', (string) $item->description) ?: [])
+            ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-]\s*/', '', trim($line))))
+            ->filter()
+            ->values();
+
+        if ($lines->first() === trim((string) $item->title)) {
+            $lines->shift();
+        }
+
+        return $lines->values()->all();
     }
 
     /**

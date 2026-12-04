@@ -3,17 +3,25 @@
 use App\Enums\RecordShareAbility;
 use App\Enums\TelegramDeliveryStatus;
 use App\Enums\WorkspaceRole;
+use App\Http\Middleware\VerifyCsrfToken;
 use App\Jobs\SendDailyPlanToTelegram;
 use App\Models\DailyPlan;
 use App\Models\DailyPlanItem;
+use App\Models\Module;
+use App\Models\Project;
 use App\Models\ProjectTask;
 use App\Models\RecordShare;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\SalesAccessSeeder;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
+    $this->withoutMiddleware([
+        VerifyCsrfToken::class,
+        ValidateCsrfToken::class,
+    ]);
     Queue::fake();
     config([
         'services.telegram.bot_token' => 'test-bot-token',
@@ -103,6 +111,8 @@ describe('update', function () {
         $leader = User::factory()->leader()->create();
         $assignee = User::factory()->create(['name' => 'Dara']);
         $task = ProjectTask::factory()->create();
+        Project::factory()->create();
+        $product = Module::factory()->create(['name' => 'Axis']);
 
         $this->actingAs($leader)
             ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), [
@@ -110,6 +120,7 @@ describe('update', function () {
                 'items' => [
                     ['task_id' => $task->id, 'user_id' => null],
                     [
+                        'product_id' => $product->id,
                         'title' => 'Fix the invoice export',
                         'description' => "*Fix the invoice export\n- Add a test",
                         'user_id' => $assignee->id,
@@ -117,18 +128,17 @@ describe('update', function () {
                         'start_date' => '2026-12-02',
                         'deadline' => '2026-12-03',
                         'est_hours' => 6.5,
-                        'issue_encountered' => 'Export times out',
-                        'issue_resolution' => 'Stream the rows',
                     ],
                 ],
             ])
             ->assertOk()
             ->assertJsonPath('data.items.0.plan', null)
             ->assertJsonPath('data.items.1.taskId', null)
+            ->assertJsonPath('data.items.1.productId', $product->id)
+            ->assertJsonPath('data.items.1.productName', 'Axis')
             ->assertJsonPath('data.items.1.assignee', 'Dara')
             ->assertJsonPath('data.items.1.plan.title', 'Fix the invoice export')
-            ->assertJsonPath('data.items.1.plan.estHours', 6.5)
-            ->assertJsonPath('data.items.1.plan.issueResolution', 'Stream the rows');
+            ->assertJsonPath('data.items.1.plan.estHours', 6.5);
 
         expect(ProjectTask::query()->count())->toBe(1);
     });
@@ -140,13 +150,6 @@ describe('update', function () {
             ->assertJsonValidationErrors('items.0.title');
     });
 
-    it('needs the issue before its fix on a plan-only item', function () {
-        $this->actingAs(User::factory()->leader()->create())
-            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['items' => [['title' => 'Plan', 'issue_resolution' => 'Restart it']]])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('items.0.issue_encountered');
-    });
-
     it('lists plan-only items in the Telegram message', function () {
         $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
         DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Fix the invoice export', 'deadline' => '2026-12-03']);
@@ -155,6 +158,84 @@ describe('update', function () {
             ->toContain('Other plans')
             ->toContain('Fix the invoice export')
             ->toContain('due 3 Dec');
+    });
+
+    it('lists the other tasks under a plan in the Telegram message', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        DailyPlanItem::factory()->for($plan)->create([
+            'project_task_id' => null,
+            'title' => 'Fix the invoice export',
+            'description' => "*Write the export query\n*Add a test",
+        ]);
+
+        expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
+            ->toContain('Fix the invoice export')
+            ->toContain('• Write the export query')
+            ->toContain('• Add a test');
+    });
+
+    it('lists only tasks, not plans, when the plan is sent from the Tasks list', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $task = ProjectTask::factory()->create(['name' => 'Build the export task']);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id]);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Fix the invoice export']);
+
+        expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_TASKS))
+            ->toContain('Build the export task')
+            ->not->toContain('Fix the invoice export')
+            ->not->toContain('Other plans')
+            ->toContain('Total: 1 task');
+    });
+
+    it('posts a hand-written Telegram message for a plan exactly as typed, escaped', function () {
+        $leader = User::factory()->leader()->create();
+
+        $this->actingAs($leader)
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), [
+                'save_only' => true,
+                'items' => [[
+                    'title' => 'Implement controller endpoint',
+                    'telegram_message' => "Implement controller endpoint\n• Add validation <b>now</b>",
+                    'user_id' => null,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.plan.telegramMessage', "Implement controller endpoint\n• Add validation <b>now</b>");
+
+        expect(DailyPlan::query()->sole()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
+            ->toContain("1. Implement controller endpoint\n      • Add validation &lt;b&gt;now&lt;/b&gt;");
+    });
+
+    it('sends the other tasks that were saved with a plan to Telegram', function () {
+        $leader = User::factory()->leader()->create();
+
+        $this->actingAs($leader)
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), [
+                'save_only' => true,
+                'items' => [[
+                    'title' => 'Fix the invoice export',
+                    'description' => "*Write the export query\n*Add a test",
+                    'user_id' => null,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.plan.description', "*Write the export query\n*Add a test");
+
+        expect(DailyPlan::query()->sole()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
+            ->toContain('• Write the export query')
+            ->toContain('• Add a test');
+    });
+
+    it('lists only plans, not tasks, when the plan is sent from the Plans list', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $task = ProjectTask::factory()->create(['name' => 'Build the export task']);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id]);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Fix the invoice export']);
+
+        expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
+            ->toContain('Fix the invoice export')
+            ->not->toContain('Build the export task')
+            ->toContain('Total: 1 plan');
     });
 
     it('replaces the earlier assignments when the plan is saved again', function () {
@@ -252,6 +333,35 @@ describe('send', function () {
             ->assertJsonPath('data.telegram.error', null);
 
         Queue::assertPushed(SendDailyPlanToTelegram::class, fn (SendDailyPlanToTelegram $job): bool => $job->dailyPlan->is($plan));
+    });
+
+    it('sends one row on its own, and only that row is in the message', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $task = ProjectTask::factory()->create(['name' => 'Build the export task']);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id]);
+        $planItem = DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Fix the invoice export']);
+
+        $this->actingAs(User::factory()->leader()->create())
+            ->postJson(route('admin.api.daily-plans.send', '2026-12-02'), ['item_id' => $planItem->id])
+            ->assertOk();
+
+        Queue::assertPushed(SendDailyPlanToTelegram::class, fn (SendDailyPlanToTelegram $job): bool => $job->itemId === $planItem->id);
+
+        expect($plan->fresh()->toTelegramMessage(itemId: $planItem->id))
+            ->toContain('Fix the invoice export')
+            ->not->toContain('Build the export task')
+            ->toContain('Total: 1 plan');
+    });
+
+    it('refuses to send a row that is not in the plan', function () {
+        DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $otherItem = DailyPlanItem::factory()->create();
+
+        $this->actingAs(User::factory()->leader()->create())
+            ->postJson(route('admin.api.daily-plans.send', '2026-12-02'), ['item_id' => $otherItem->id])
+            ->assertNotFound();
+
+        Queue::assertNothingPushed();
     });
 
     it('returns 404 when no plan was saved for the date', function () {

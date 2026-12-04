@@ -1211,7 +1211,8 @@ function dailyPlanRows() {
         : tasksScheduledOn(dailyPlanState.date).map(task => ({ taskId: task.id, userId: task.employeeId ?? null }));
     return items.map(item => {
         if (item.taskId == null) {
-            return { key: dailyPlanItemKey(item), standalone: true, product: null, task: planOnlyTask(item), userId: item.userId, item };
+            const product = item.productId ? projects.find(p => p.id === Number(item.productId)) : null;
+            return { key: dailyPlanItemKey(item), standalone: true, product, task: planOnlyTask(item), userId: item.userId, item };
         }
         const { p, t } = findTaskWithModule(item.taskId);
         return t ? { key: String(t.id), standalone: false, product: p, task: t, userId: item.userId, item } : null;
@@ -1247,9 +1248,9 @@ function planOnlyTask(item) {
         endDate: plan.deadline || null,
         estHours: plan.estHours ?? null,
         employeeId: item.userId ?? null,
+        productId: item.productId ?? null,
+        productName: item.productName || '',
         assignedById: plan.assignedById ?? null,
-        issueEncountered: plan.issueEncountered || '',
-        issueResolution: plan.issueResolution || '',
     };
 }
 
@@ -1268,15 +1269,15 @@ function dailyPlanPayloadItems(rows) {
         if (!row.standalone) return { task_id: row.task.id, user_id: activeEmployeeId(row.userId) };
         const plan = row.item.plan || {};
         return {
+            product_id: plan.productId ? Number(plan.productId) : null,
             title: plan.title,
             description: plan.description || null,
+            telegram_message: plan.telegramMessage || null,
             user_id: activeEmployeeId(row.userId),
             assigned_by_id: activeEmployeeId(plan.assignedById),
             start_date: plan.startDate || null,
             deadline: plan.deadline || null,
             est_hours: plan.estHours ?? null,
-            issue_encountered: plan.issueEncountered || null,
-            issue_resolution: plan.issueResolution || null,
         };
     });
 }
@@ -1363,7 +1364,7 @@ function applySavedDailyPlan(plan, { statusCheck = false } = {}) {
     if (!statusCheck) dailyPlanState.polls = 0;
     if (!statusCheck || !dailyPlanState.dirty) {
         dailyPlanState.items = plan ? plan.items.map(item => (item.taskId == null
-            ? { taskId: null, key: `plan-${item.id}`, userId: item.userId, plan: item.plan }
+            ? { taskId: null, key: `plan-${item.id}`, userId: item.userId, productId: item.productId, productName: item.productName, plan: { ...item.plan, productId: item.productId } }
             : { taskId: item.taskId, userId: item.userId })) : [];
         dailyPlanState.dirty = false;
     }
@@ -1434,10 +1435,93 @@ function dailyPlanSummaryText(rows) {
         : `${totals} · no plan saved yet`;
 }
 
+/** The other tasks of a stand-alone plan: one per line of its description. */
+function dailyPlanOtherTasks(task) {
+    return (task.description || '').split('\n')
+        .map(line => line.trim().replace(/^[*\-]\s*/, ''))
+        .filter(Boolean)
+        .filter((line, index) => !(index === 0 && line === (task.name || '').trim()));
+}
+
+/** Ticking "Other task" under a plan's name opens the list of its sub tasks; closing the popup unticks it. */
+window.openDailyPlanOtherTasks = function(key, box) {
+    if (!box.checked) return;
+    const row = dailyPlanRows().find(r => r.key === key);
+    if (!row) return;
+    dailyPlanOtherEditingKey = key;
+    AxisDrawer.configure('modal-daily-plan-other-tasks', { title: row.task.name || 'Other task', description: canManageTasks ? 'Edit, add or remove sub tasks.' : 'Sub tasks of this plan.' });
+    const list = document.getElementById('dp-other-list');
+    list.innerHTML = '';
+    dailyPlanOtherTasks(row.task).forEach(task => addDailyPlanOtherTaskRow(task));
+    document.getElementById('dp-other-add').classList.toggle('hidden', !canManageTasks);
+    document.querySelector('#modal-daily-plan-other-tasks [data-drawer-submit]')?.classList.toggle('hidden', !canManageTasks);
+    openModal('modal-daily-plan-other-tasks');
+};
+
+/** The plan whose sub tasks are open in the popup. */
+let dailyPlanOtherEditingKey = null;
+
+/** One editable sub task row in the popup (empty unless given text). */
+window.addDailyPlanOtherTaskRow = function(text) {
+    const list = document.getElementById('dp-other-list');
+    const item = document.createElement('li');
+    item.className = 'flex items-center gap-2 px-3 py-2';
+    item.innerHTML = `
+        <span class="w-5 shrink-0 text-xs text-slate-500" data-other-number></span>
+        <input type="text" maxlength="500" placeholder="Sub task" aria-label="Sub task" class="axis-input min-w-0 flex-1">
+        <button type="button" class="shrink-0 text-slate-500 hover:text-rose-300" title="Remove" aria-label="Remove this sub task"><i class="fa-solid fa-xmark"></i></button>`;
+    const input = item.querySelector('input');
+    input.value = typeof text === 'string' ? text : '';
+    input.readOnly = !canManageTasks;
+    const remove = item.querySelector('button');
+    remove.classList.toggle('hidden', !canManageTasks);
+    remove.addEventListener('click', () => {
+        item.remove();
+        numberDailyPlanOtherRows();
+    });
+    list.appendChild(item);
+    numberDailyPlanOtherRows();
+    if (typeof text !== 'string') input.focus();
+};
+
+function numberDailyPlanOtherRows() {
+    document.querySelectorAll('#dp-other-list [data-other-number]').forEach((cell, index) => { cell.textContent = index + 1; });
+}
+
+/** Save the edited sub tasks into the plan (one "* task" line each) and save the Daily Plan. */
+window.submitDailyPlanOtherTasks = function(e) {
+    if (!canManageTasks) return;
+    e?.preventDefault();
+    const key = dailyPlanOtherEditingKey;
+    const description = [...document.querySelectorAll('#dp-other-list input')]
+        .map(input => input.value.trim()).filter(Boolean).map(task => `*${task}`).join('\n');
+
+    AxisDrawer.submit('modal-daily-plan-other-tasks', async () => {
+        await persistDailyPlanChange(items => {
+            const existing = items.find(x => dailyPlanItemKey(x) === key);
+            if (existing) existing.plan = { ...existing.plan, description };
+        });
+        closeModal('modal-daily-plan-other-tasks');
+        refreshWorkspaceAfterChange();
+        showToast('Sub tasks updated');
+    });
+};
+
+window.untickDailyPlanOtherTasks = function() {
+    document.querySelectorAll('input[data-dp-other]:checked').forEach(box => { box.checked = false; });
+};
+
 /** Task cell: name link, TASK id, and the first line of its details so the row is self-explanatory. */
 function dailyPlanTaskCellHtml(product, task) {
     const name = escapeHtml(task.name);
-    const summary = taskSummary(task);
+    const others = task.standalone ? dailyPlanOtherTasks(task) : [];
+    const summary = task.standalone ? '' : taskSummary(task);
+    const otherToggle = others.length
+        ? `<label class="mt-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-sky-300 hover:text-sky-200">
+                <input type="checkbox" data-dp-other onchange="openDailyPlanOtherTasks('${escapeHtml(String(task.id))}', this)">
+                <span>Other task (${others.length})</span>
+            </label>`
+        : '';
     // A stand-alone plan is not a task in any product, so its name is plain text and there is no page to open.
     const title = task.standalone
         ? `<span class="block w-full truncate text-left text-sm font-semibold text-slate-100" title="${name}">${name}</span>`
@@ -1453,6 +1537,7 @@ function dailyPlanTaskCellHtml(product, task) {
                 <span class="shrink-0 font-mono">${reference}</span>
                 ${summary ? `<span class="shrink-0 text-slate-600">·</span><span class="truncate text-slate-400" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>` : ''}
             </div>
+            ${otherToggle}
             ${issue}
         </div>`;
 }
@@ -1513,8 +1598,14 @@ function dailyPlanAssigneeHtml(key, name, userId) {
 /** Edit and Delete for a row. Deleting a task only takes it out of the plan; deleting a plan removes it. */
 function dailyPlanActionsHtml(key, task, name) {
     if (!canManageTasks) return '';
+    const send = telegramConfigured
+        ? `<button type="button" onclick="sendDailyPlanRow('${key}')" class="axis-row-btn" title="Send to Telegram" aria-label="Send ${name} to Telegram">
+                <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
+            </button>`
+        : '';
     return `
         <td class="py-3 px-3 text-right whitespace-nowrap">
+            ${send}
             <button type="button" onclick="editDailyPlanRow('${key}')" class="axis-row-btn" title="Edit" aria-label="Edit ${name}">
                 <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
             </button>
@@ -1544,21 +1635,22 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
         </tr>`;
 }
 
-/** One row of the Plans list: no product, priority, progress or status, because a plan is not a task. */
-function dailyPlanPlanRowHtml({ key, task, userId }) {
+/** One row of the Plans list: no priority, progress or status, because a plan is not a task. */
+function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
     const estimate = parseFloat(task.estHours) || 0;
+    const productName = product?.name || task.productName || '';
     return `
         <tr class="transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${productName ? escapeHtml(productName) : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(employeeName(task.assignedById) || '—')}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${estimate > 0 ? `${Number(estimate.toFixed(2))}h` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
 }
-
 function renderDailyPlanTable() {
     const view = dailyPlanState.view;
     const isPlans = view === 'plans';
@@ -1588,7 +1680,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 5 : 7) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 6 : 7) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -1805,18 +1897,112 @@ function fillDailyPlanDrawer(row) {
         ? { title: 'Edit plan', description: 'Change this plan. It is saved when you save the Daily Plan.', submitLabel: 'Save changes' }
         : { title: 'Add new plan', description: 'Describe the work, who does it and when.', submitLabel: 'Add new plan' });
 
-    const selectedDate = document.getElementById('daily-plan-date')?.value || todayIsoDate();
-    setDailyPlanDrawerField('dp-new-desc', plan.description || '');
+    setDailyPlanDrawerField('dp-new-title', plan.title || '');
+    setDailyPlanDrawerField('dp-new-tg', plan.telegramMessage || '');
+    document.getElementById('dp-new-tg').dataset.manual = plan.telegramMessage ? '1' : '';
+    // The description holds the other tasks, one "* task" line each. Older plans also had the name as the first line.
+    const otherTasks = (plan.description || '').split('\n')
+        .map(line => line.trim().replace(/^[*\-]\s*/, ''))
+        .filter(Boolean)
+        .filter((line, index) => !(index === 0 && line === (plan.title || '').trim()));
+    const otherBody = document.getElementById('dp-new-other-body');
+    if (otherBody) otherBody.innerHTML = '';
+    otherTasks.forEach(addDailyPlanOtherTask);
+    syncDailyPlanOtherTask();
     // A new plan starts with the signed-in leader; an edited plan keeps its own people.
     setDailyPlanDrawerField('dp-new-user', row ? (row.userId ?? '') : (AXIS_BOOT.currentUserId ?? ''));
     setDailyPlanDrawerField('dp-new-assigned-by', row ? (plan.assignedById ?? '') : (AXIS_BOOT.currentUserId ?? ''));
-    setDailyPlanDrawerField('dp-new-start', plan.startDate || selectedDate);
-    setDailyPlanDrawerField('dp-new-end', plan.deadline || plan.startDate || selectedDate);
-    syncDateRangeField(document.getElementById('dp-new-schedule'));
-    setDailyPlanDrawerField('dp-new-est', plan.estHours ?? 8);
-    setDailyPlanDrawerField('dp-new-issue-enc', plan.issueEncountered || '');
-    setDailyPlanDrawerField('dp-new-issue-fix', plan.issueResolution || '');
+    setDailyPlanDrawerField('dp-new-product', plan.productId ?? '');
 }
+
+/** Other task: the + button needs a plan name first; the table shows only while it has rows. */
+window.syncDailyPlanOtherTask = function() {
+    const addButton = document.getElementById('dp-new-other-toggle');
+    if (!addButton) return;
+    addButton.disabled = document.getElementById('dp-new-title')?.value.trim() === '';
+    renumberDailyPlanOtherTasks();
+};
+
+function renumberDailyPlanOtherTasks() {
+    const rows = document.querySelectorAll('#dp-new-other-body tr');
+    rows.forEach((row, index) => {
+        row.querySelector('[data-other-number]').textContent = index + 1;
+    });
+    document.getElementById('dp-new-other-table')?.classList.toggle('hidden', rows.length === 0);
+}
+
+/** Add one empty row (or one with the given text) to the Other task table. */
+window.addDailyPlanOtherTask = function(text) {
+    const body = document.getElementById('dp-new-other-body');
+    if (!body) return;
+    const row = document.createElement('tr');
+    row.innerHTML = `
+        <td class="px-3 py-1.5 text-xs text-slate-500" data-other-number></td>
+        <td class="px-3 py-1.5"><input type="text" maxlength="500" placeholder="Sub task" aria-label="Sub task" class="axis-input w-full" style="height:36px"></td>
+        <td class="px-3 py-1.5 text-right">
+            <button type="button" class="text-slate-500 hover:text-rose-300" title="Remove" aria-label="Remove this task"><i class="fa-solid fa-xmark"></i></button>
+        </td>`;
+    row.querySelector('input').value = typeof text === 'string' ? text : '';
+    row.querySelector('input').addEventListener('input', syncDailyPlanTelegram);
+    row.querySelector('button').addEventListener('click', () => {
+        row.remove();
+        renumberDailyPlanOtherTasks();
+        syncDailyPlanTelegram();
+    });
+    body.appendChild(row);
+    renumberDailyPlanOtherTasks();
+    if (typeof text !== 'string') row.querySelector('input').focus();
+};
+
+/** The text of the chosen option in a select, or '' when nothing is chosen. */
+function dailyPlanSelectedLabel(id) {
+    const select = document.getElementById(id);
+    return select && select.value ? select.options[select.selectedIndex].text.trim() : '';
+}
+
+/** The Telegram message written from the form: name, assignee, product and the sub tasks. */
+function buildDailyPlanTelegramMessage() {
+    const title = document.getElementById('dp-new-title').value.trim();
+    if (!title) return '';
+    const assignee = dailyPlanSelectedLabel('dp-new-user');
+    const product = dailyPlanSelectedLabel('dp-new-product');
+    const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
+    // Plain text in three blocks (plan, who and where, sub tasks) with a blank line between them.
+    const people = [assignee && `Assignee: ${assignee}`, product && `Product: ${product}`].filter(Boolean);
+    const tasks = subTasks.length ? ['Sub tasks:', ...subTasks.map(task => `- ${task}`)] : [];
+    return [[title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
+}
+
+/**
+ * Keep the Telegram message in step with the form until it is edited by hand.
+ * Clearing the box hands control back to the form.
+ */
+window.syncDailyPlanTelegram = function() {
+    const box = document.getElementById('dp-new-tg');
+    if (!box || box.dataset.manual === '1') return;
+    box.value = buildDailyPlanTelegramMessage();
+};
+
+window.markDailyPlanTelegramEdited = function(box) {
+    box.dataset.manual = box.value.trim() === '' ? '' : '1';
+    if (!box.dataset.manual) syncDailyPlanTelegram();
+};
+
+/** Fill every field of the form with an example plan; the Telegram message is then written from those fields. */
+window.loadDailyPlanSample = function() {
+    const subTasks = ['Create the controller and route', 'Add request validation', 'Write the feature tests'];
+    const firstOption = id => [...document.getElementById(id).options].find(option => option.value)?.value ?? '';
+    setDailyPlanDrawerField('dp-new-title', 'Implement controller endpoint');
+    const assignee = document.getElementById('dp-new-user');
+    if (!assignee.value) assignee.value = firstOption('dp-new-user');
+    setDailyPlanDrawerField('dp-new-product', firstOption('dp-new-product'));
+    const body = document.getElementById('dp-new-other-body');
+    if (body) body.innerHTML = '';
+    subTasks.forEach(task => addDailyPlanOtherTask(task));
+    syncDailyPlanOtherTask();
+    document.getElementById('dp-new-tg').dataset.manual = '';
+    syncDailyPlanTelegram();
+};
 
 window.openDailyPlanAdd = function() {
     if (!canManageTasks || dailyPlanState.loading) return;
@@ -1886,29 +2072,29 @@ window.renderDailyPlanAddList = function() {
 window.submitDailyPlanAdd = function(e) {
     if (!canManageTasks) return;
     e?.preventDefault();
-    const description = document.getElementById('dp-new-desc').value.trim();
-    const issueEncountered = (document.getElementById('dp-new-issue-enc')?.value || '').trim();
-    const issueResolution = (document.getElementById('dp-new-issue-fix')?.value || '').trim();
+    const title = document.getElementById('dp-new-title').value.trim();
 
-    if (!description) {
-        AxisDrawer.showErrors('modal-daily-plan-add', { description: ['Describe the plan.'] });
+    if (!title) {
+        AxisDrawer.showErrors('modal-daily-plan-add', { title: ['Enter the plan name first.'] });
         return;
     }
-    if (issueResolution && !issueEncountered) {
-        AxisDrawer.showErrors('modal-daily-plan-add', { 'initial_issue.encountered': ['Say what went wrong before describing the fix.'] });
-        return;
-    }
+
+    const otherTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
+    const description = otherTasks.map(task => `*${task}`).join('\n');
 
     const userId = Number(document.getElementById('dp-new-user').value) || null;
+    const planDate = dailyPlanState.date || todayIsoDate();
+    const existingPlan = (dailyPlanEditingKey ? dailyPlanRows().find(r => r.key === dailyPlanEditingKey)?.item.plan : null) || {};
     const plan = {
-        title: description.split('\n')[0].replace(/^[*\-\s]+/, '').slice(0, 255) || 'Daily plan',
+        productId: Number(document.getElementById('dp-new-product')?.value) || null,
+        title: title.slice(0, 255),
         description,
+        telegramMessage: document.getElementById('dp-new-tg').value.trim() || null,
         assignedById: Number(document.getElementById('dp-new-assigned-by').value) || null,
-        startDate: document.getElementById('dp-new-start').value || null,
-        deadline: document.getElementById('dp-new-end').value || null,
-        estHours: parseFloat(document.getElementById('dp-new-est').value) || 8,
-        issueEncountered: issueEncountered || null,
-        issueResolution: issueResolution || null,
+        // The drawer no longer asks for dates or hours: an edited plan keeps its own, a new one sits on the plan's date.
+        startDate: existingPlan.startDate || planDate,
+        deadline: existingPlan.deadline || planDate,
+        estHours: existingPlan.estHours ?? null,
     };
 
     AxisDrawer.submit('modal-daily-plan-add', async () => {
@@ -1964,6 +2150,7 @@ window.saveDailyPlan = async function() {
     renderDailyPlanTable();
     try {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
+            scope: dailyPlanState.view,
             items: dailyPlanPayloadItems(rows),
         });
         if (dailyPlanState.date !== date) return;
@@ -1980,11 +2167,28 @@ window.saveDailyPlan = async function() {
     }
 };
 
+/** Send one row (a plan or a task) to Telegram on its own. The row has to be saved first. */
+window.sendDailyPlanRow = async function(key) {
+    if (!canManageTasks || !dailyPlanState.saved) return showToast('Save the plan first.');
+    const saved = dailyPlanState.saved.items.find(item => (item.taskId == null ? `plan-${item.id}` : String(item.taskId)) === key);
+    if (dailyPlanState.dirty || !saved) return showToast('Save the plan first.');
+    const date = dailyPlanState.date;
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { item_id: saved.id });
+        if (dailyPlanState.date !== date) return;
+        applySavedDailyPlan(body.data);
+        renderDailyPlanTable();
+        showToast('Sending to Telegram…');
+    } catch (err) {
+        showToast(err.message || 'Could not send this row.');
+    }
+};
+
 window.sendDailyPlanAgain = async function() {
     if (!canManageTasks || !dailyPlanState.saved) return;
     const date = dailyPlanState.date;
     try {
-        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST');
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: dailyPlanState.view });
         if (dailyPlanState.date !== date) return;
         applySavedDailyPlan(body.data);
         renderDailyPlanTable();

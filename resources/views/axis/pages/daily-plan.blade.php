@@ -94,6 +94,7 @@
                     <tr>
                         <th class="py-3 px-3">Plan</th>
                         <th class="py-3 px-3">Assigned to</th>
+                        <th class="py-3 px-3">Product</th>
                         <th class="py-3 px-3">Assigned by</th>
                         <th class="py-3 px-3">Estimate</th>
                         <th class="py-3 px-3">Plan dates</th>

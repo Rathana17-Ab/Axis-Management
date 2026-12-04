@@ -20,9 +20,11 @@ class DailyPlanItem extends Model
     protected $fillable = [
         'daily_plan_id',
         'project_task_id',
+        'product_id',
         'user_id',
         'title',
         'description',
+        'telegram_message',
         'assigned_by_id',
         'start_date',
         'deadline',
@@ -76,6 +78,14 @@ class DailyPlanItem extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(ProjectTask::class, 'project_task_id');
+    }
+
+    /**
+     * The product (module) this standalone plan belongs to.
+     */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Module::class, 'product_id');
     }
 
     /**
