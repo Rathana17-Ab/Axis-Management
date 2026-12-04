@@ -213,7 +213,38 @@ html:not(.dark) .axis-drawer[data-mode="assign"] .axis-drawer__icon {
     border-color: rgba(99, 102, 241, 0.24);
 }
 html:not(.dark) .axis-drawer__close:hover { color: var(--light-text); background: var(--light-surface-soft); }
-html:not(.dark) .axis-row-btn--danger:hover { color: var(--light-danger); }
+html:not(.dark) .axis-row-btn:not(.axis-row-btn--label) {
+    border-color: var(--light-border);
+    background: var(--light-surface);
+    color: var(--light-muted);
+}
+html:not(.dark) .axis-row-actions .axis-row-btn:not(.axis-row-btn--label) {
+    border-color: transparent;
+    background: transparent;
+}
+html:not(.dark) .axis-row-btn:not(.axis-row-btn--label):hover {
+    border-color: var(--light-border-strong);
+    background: var(--light-surface-soft);
+    color: var(--light-primary-dark);
+}
+html:not(.dark) .axis-row-btn--danger:not(.axis-row-btn--label) {
+    border-color: rgba(180, 35, 24, 0.18);
+    background: rgba(180, 35, 24, 0.05);
+    color: var(--light-danger);
+}
+html:not(.dark) .axis-row-actions .axis-row-btn--danger:not(.axis-row-btn--label) {
+    border-color: transparent;
+    background: transparent;
+}
+html:not(.dark) .axis-row-btn--danger:not(.axis-row-btn--label):hover {
+    border-color: rgba(180, 35, 24, 0.3);
+    background: rgba(180, 35, 24, 0.08);
+    color: var(--light-danger);
+}
+html:not(.dark) .axis-row-actions .axis-row-btn--danger:not(.axis-row-btn--label):hover {
+    border-color: transparent;
+    background: rgba(180, 35, 24, 0.08);
+}
 html:not(.dark) .axis-note__sev.is-critical { color: var(--light-danger); background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.28); }
 html:not(.dark) .axis-note__sev.is-high { color: var(--light-warning); background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.28); }
 html:not(.dark) .axis-note__sev.is-medium { color: var(--light-primary-dark); background: rgba(14, 116, 144, 0.08); border-color: rgba(14, 116, 144, 0.28); }

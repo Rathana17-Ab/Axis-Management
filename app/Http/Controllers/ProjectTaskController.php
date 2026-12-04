@@ -7,14 +7,18 @@ use App\Enums\IssueStatus;
 use App\Enums\TaskPriority;
 use App\Enums\WorkspacePermission;
 use App\Enums\WorkStatus;
+use App\Http\Requests\ImportProjectTasksRequest;
 use App\Http\Requests\StoreProjectTaskRequest;
 use App\Http\Requests\UpdateProjectTaskRequest;
 use App\Http\Resources\ProjectTaskResource;
 use App\Models\Module;
 use App\Models\ProjectTask;
+use App\Services\ProjectTaskCsvImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProjectTaskController extends Controller
 {
@@ -77,6 +81,28 @@ class ProjectTaskController extends Controller
         return ProjectTaskResource::make($task->load(self::RELATIONS))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * Import a validated CSV of tasks into a module.
+     */
+    public function import(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
+    {
+        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
+        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+
+        $file = $request->file('file');
+
+        if (! $file instanceof UploadedFile) {
+            throw ValidationException::withMessages(['file' => 'Choose a CSV file to import.']);
+        }
+
+        $tasks = $importer->import($module, $file);
+
+        return response()->json([
+            'imported' => $tasks->count(),
+            'data' => ProjectTaskResource::collection($tasks)->resolve($request),
+        ], 201);
     }
 
     /**

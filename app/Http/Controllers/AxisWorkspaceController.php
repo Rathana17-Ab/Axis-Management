@@ -101,6 +101,7 @@ class AxisWorkspaceController extends Controller
         'modules.destroy',
         'modules.reorder',
         'tasks.store',
+        'tasks.import',
         'tasks.update',
         'tasks.timer.toggle',
         'tasks.timer.reset',

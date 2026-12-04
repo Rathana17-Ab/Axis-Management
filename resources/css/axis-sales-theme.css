@@ -800,15 +800,21 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     align-items: center;
     justify-content: center;
     gap: 6px;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
     color: var(--sales-muted);
-    transition: background-color .15s, color .15s;
+    transition: background-color .15s, border-color .15s, color .15s;
 }
-.axis-row-btn:hover { background: rgba(46, 198, 232, 0.12); color: var(--sales-text); }
+.axis-row-btn:not(.axis-row-btn--label) > i { font-size: 14px; }
+.axis-row-actions .axis-row-btn { border-color: transparent; background: transparent; }
+.axis-row-btn:hover { border-color: rgba(46, 198, 232, 0.32); background: rgba(46, 198, 232, 0.12); color: var(--sales-text); }
 .axis-row-btn:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 1px; }
-.axis-row-btn--danger:hover { background: rgba(239, 68, 68, 0.14); color: #FCA5A5; }
+.axis-row-btn--danger { border-color: rgba(239, 68, 68, 0.2); background: rgba(239, 68, 68, 0.06); color: #FDA4AF; }
+.axis-row-actions .axis-row-btn--danger { border-color: transparent; background: transparent; }
+.axis-row-btn--danger:hover { border-color: rgba(239, 68, 68, 0.36); background: rgba(239, 68, 68, 0.14); color: #FCA5A5; }
 .axis-row-btn--label {
     width: auto;
     height: 34px;

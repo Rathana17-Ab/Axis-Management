@@ -45,6 +45,12 @@
                                 <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
                                 <span>Export</span>
                             </button>
+                            @if ($canManageTasks)
+                                <button type="button" onclick="openTaskImportDrawer()" class="btn-glass axis-hero-action">
+                                    <i class="fa-solid fa-file-import text-xs" aria-hidden="true"></i>
+                                    <span>Import</span>
+                                </button>
+                            @endif
                             <button type="button" onclick="openDevIssueDrawer()" class="btn-glass axis-hero-action">
                                 <i class="fa-solid fa-bug text-xs" aria-hidden="true"></i>
                                 <span>Issues</span>

@@ -84,6 +84,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::post('/modules/reorder', [ModuleController::class, 'reorder'])->name('modules.reorder');
 
         Route::post('/modules/{module}/tasks', [ProjectTaskController::class, 'store'])->name('tasks.store');
+        Route::post('/modules/{module}/tasks/import', [ProjectTaskController::class, 'import'])->name('tasks.import');
         Route::patch('/tasks/{task}', [ProjectTaskController::class, 'update'])->name('tasks.update');
         Route::post('/tasks/{task}/timer/toggle', [ProjectTaskController::class, 'toggleTimer'])->name('tasks.timer.toggle');
         Route::post('/tasks/{task}/timer/reset', [ProjectTaskController::class, 'resetTimer'])->name('tasks.timer.reset');

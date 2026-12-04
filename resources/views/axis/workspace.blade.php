@@ -44,6 +44,7 @@
     @include('axis.drawers.project-view')
     @include('axis.drawers.project-edit')
     @include('axis.drawers.create-task')
+    @include('axis.drawers.import-tasks')
     @include('axis.drawers.daily-plan-add')
     @include('axis.drawers.daily-plan-add-task')
     @include('axis.drawers.daily-plan-other-tasks')

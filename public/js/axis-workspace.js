@@ -170,16 +170,19 @@ window.AxisAPI = {
     },
 
     async send(url, method, payload) {
+        const isFormData = payload instanceof FormData;
+        const headers = {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+        };
+        if (!isFormData) headers['Content-Type'] = 'application/json';
+
         const res = await fetch(url, {
             method,
             credentials: 'same-origin',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            },
-            body: method === 'GET' ? undefined : JSON.stringify(payload)
+            headers,
+            body: method === 'GET' ? undefined : isFormData ? payload : JSON.stringify(payload)
         });
         if (res.status === 204) return null;
         const body = await res.json().catch(() => null);
@@ -1600,14 +1603,14 @@ function dailyPlanActionsHtml(key, task, name) {
     if (!canManageTasks) return '';
     const send = telegramConfigured
         ? `<button type="button" onclick="sendDailyPlanRow('${key}')" class="axis-row-btn" title="Send to Telegram" aria-label="Send ${name} to Telegram">
-                <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
+               <i class="fa-brands fa-telegram" aria-hidden="true"></i>
             </button>`
         : '';
     return `
         <td class="py-3 px-3 text-right whitespace-nowrap">
             ${send}
             <button type="button" onclick="editDailyPlanRow('${key}')" class="axis-row-btn" title="Edit" aria-label="Edit ${name}">
-                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
             </button>
             <button type="button" onclick="removeDailyPlanTask('${key}')" class="axis-row-btn axis-row-btn--danger" title="${task.standalone ? 'Delete' : 'Remove from the plan'}" aria-label="${task.standalone ? 'Delete' : 'Remove'} ${name}${task.standalone ? '' : ' from the plan'}">
                 <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
@@ -4245,20 +4248,20 @@ function moduleStats(p) {
 function moduleAddTaskButtonHtml(p) {
     if (!canManageTasks) return '';
     const name = escapeHtml(p.name);
-    return `<button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>`;
+    return `<button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-circle-plus text-xs" aria-hidden="true"></i></button>`;
 }
 
 function projectAddModuleButtonHtml(ap) {
     if (!canManageModules) return '';
     const name = escapeHtml(ap.name);
-    return `<button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a product" aria-label="Add a product to ${name}"><i class="fa-solid fa-plus text-xs" aria-hidden="true"></i></button>`;
+    return `<button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a product" aria-label="Add a product to ${name}"><i class="fa-solid fa-circle-plus text-xs" aria-hidden="true"></i></button>`;
 }
 
 function axisProjectManageButtonsHtml(ap, moduleCount = 0) {
     if (!canManageProjects) return '';
     const name = escapeHtml(ap.name);
     return `<button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}">
-                <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
             </button>
             <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="${moduleCount ? 'Remove its products before deleting' : 'Delete project'}" aria-label="Delete ${name}">
                 <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
@@ -4277,7 +4280,7 @@ function moduleEditDeleteButtonsHtml(p) {
 
     const name = escapeHtml(p.name);
     const hasTasks = (p.tasks || []).length > 0;
-    return `<button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit product" aria-label="Edit ${name}"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
+    return `<button type="button" onclick="openProjectEdit(${p.id})" class="axis-row-btn" title="Edit product" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
         <button type="button" onclick="deleteModule(${p.id})" class="axis-row-btn axis-row-btn--danger" title="${hasTasks ? 'Remove its tasks before deleting' : 'Delete product'}" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>`;
 }
 
@@ -4689,8 +4692,8 @@ window.exportActiveTasksCSV = function() {
     (p.tasks || []).forEach(t => {
         rows.push([
             'TASK-' + t.id,
-            `"${t.name.replace(/"/g, '""')}"`,
-            `"${t.handler}"`,
+            t.name,
+            t.handler,
             t.priority,
             t.status,
             t.progress + '%',
@@ -4701,7 +4704,12 @@ window.exportActiveTasksCSV = function() {
             (t.issues || []).length
         ]);
     });
-    const csv = rows.map(r => r.join(',')).join('\n');
+    const escapeCell = value => {
+        const text = String(value ?? '');
+        const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
+        return `"${safeText.replace(/"/g, '""')}"`;
+    };
+    const csv = rows.map(row => row.map(escapeCell).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -4710,6 +4718,105 @@ window.exportActiveTasksCSV = function() {
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Downloaded ${p.code} tasks`);
+};
+
+const TASK_IMPORT_HEADERS = [
+    'name',
+    'description',
+    'assignee_email',
+    'assigned_by_email',
+    'priority',
+    'status',
+    'progress',
+    'start_date',
+    'deadline',
+    'est_hours'
+];
+
+window.openTaskImportDrawer = function() {
+    const fileInput = document.getElementById('task-import-file');
+    const errors = document.getElementById('task-import-errors');
+    const errorList = document.getElementById('task-import-error-list');
+    if (fileInput) fileInput.value = '';
+    if (errors) errors.classList.add('hidden');
+    if (errorList) errorList.replaceChildren();
+    openModal('drawer-task-import');
+};
+
+window.downloadTaskImportTemplate = function() {
+    const csv = `\uFEFF${TASK_IMPORT_HEADERS.join(',')}\r\n`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'axis-task-import-template.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+};
+
+function showTaskImportErrors(errors) {
+    const panel = document.getElementById('task-import-errors');
+    const list = document.getElementById('task-import-error-list');
+    if (!panel || !list) throw new Error('Could not display CSV validation details.');
+
+    const messages = Object.values(errors)
+        .flatMap(value => Array.isArray(value) ? value : [value])
+        .filter(value => typeof value === 'string' && value.trim() !== '');
+    list.replaceChildren(...messages.map(message => {
+        const item = document.createElement('li');
+        item.textContent = message;
+        return item;
+    }));
+    panel.classList.toggle('hidden', messages.length === 0);
+}
+
+window.importProjectTasks = function(event) {
+    event.preventDefault();
+
+    return AxisDrawer.submit('drawer-task-import', async () => {
+        const project = projects.find(module => module.id === activeProjectId);
+        const fileInput = document.getElementById('task-import-file');
+        const errorPanel = document.getElementById('task-import-errors');
+        const errorList = document.getElementById('task-import-error-list');
+        const file = fileInput?.files?.[0];
+
+        if (!project) throw new Error('Open a product task list before importing tasks.');
+        if (!file) throw new Error('Choose a CSV file to import.');
+
+        errorPanel?.classList.add('hidden');
+        errorList?.replaceChildren();
+
+        const moduleId = await AxisAPI.idOf(project);
+        const formData = new FormData();
+        formData.append('file', file);
+
+        let response;
+        try {
+            response = await AxisAPI.request(AxisAPI.url('tasks.import', moduleId), 'POST', formData);
+        } catch (error) {
+            if (error?.status === 422 && error.body?.errors) {
+                showTaskImportErrors(error.body.errors);
+                return;
+            }
+
+            throw error;
+        }
+
+        if (!Array.isArray(response.data) || typeof response.imported !== 'number') {
+            throw new Error('The server returned an invalid import result.');
+        }
+
+        response.data.forEach(serverTask => {
+            const task = {};
+            mergeServerTask(task, serverTask, true);
+            project.tasks.push(task);
+        });
+
+        renderTasksTableRows();
+        refreshDetailSummaryCards();
+        if (fileInput) fileInput.value = '';
+        closeModal('drawer-task-import');
+        showToast(`Imported ${response.imported} tasks.`);
+    });
 };
 
 /**
@@ -7136,10 +7243,10 @@ window.renderReportsPage = function() {
                                 </button>
                                 ${r.canEdit ? `
                                 <button type="button" onclick="editReportById(${r.id}, event)" class="p-1.5 rounded-lg text-amber-400 hover:text-white hover:bg-amber-500/20 text-xs transition-colors" title="Edit report">
-                                    <i class="fa-solid fa-pen"></i>
+                                    <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                                 <button type="button" onclick="deleteReportById(${r.id}, event)" class="p-1.5 rounded-lg text-rose-400 hover:text-white hover:bg-rose-500/20 text-xs transition-colors" title="Delete report">
-                                    <i class="fa-solid fa-trash"></i>
+                                    <i class="fa-solid fa-trash-can"></i>
                                 </button>` : ''}
                             </div>
                         </td>
@@ -8110,7 +8217,7 @@ function renderTeamDirectory() {
                     ${canManageTeam ? `
                     <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
                         <button type="button" onclick="openDepartmentEdit(${department.id})" class="axis-row-btn" title="Edit department" aria-label="Edit ${escapeHtml(department.name)}">
-                            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                            <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                         </button>
                         <button type="button" onclick="deleteDepartment(${department.id})" class="axis-row-btn axis-row-btn--danger" title="Remove department" aria-label="Remove ${escapeHtml(department.name)}">
                             <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
@@ -8134,7 +8241,7 @@ function renderTeamDirectory() {
                     ${canManageTeam ? `
                     <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
                         <button type="button" onclick="openPositionEdit(${position.id})" class="axis-row-btn" title="Edit position" aria-label="Edit ${escapeHtml(position.name)}">
-                            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                            <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                         </button>
                         <button type="button" onclick="deletePosition(${position.id})" class="axis-row-btn axis-row-btn--danger" title="Remove position" aria-label="Remove ${escapeHtml(position.name)}">
                             <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>

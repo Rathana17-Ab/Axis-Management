@@ -35,7 +35,7 @@
                         <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
                             @if ($canManageModules)
                                 <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this product">
-                                    <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                     <span>Edit</span>
                                 </button>
                             @endif

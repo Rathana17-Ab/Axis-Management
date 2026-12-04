@@ -1,11 +1,15 @@
 <?php
 
 use App\Enums\IssueStatus;
+use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
 use App\Models\Module;
 use App\Models\ProjectTask;
+use App\Models\Role;
 use App\Models\TaskIssueNote;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->leader()->create());
@@ -95,6 +99,153 @@ describe('store', function () {
         ])
             ->assertForbidden()
             ->assertJsonPath('message', 'Only team leaders can manage tasks.');
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+});
+
+describe('import', function () {
+    it('imports valid CSV rows into the selected module in file order', function () {
+        $module = Module::factory()->create();
+        $employee = User::factory()->create([
+            'name' => 'CSV Developer',
+            'email' => 'csv-developer@example.com',
+        ]);
+        $leader = User::factory()->leader()->create([
+            'name' => 'CSV Leader',
+            'email' => 'csv-leader@example.com',
+        ]);
+        ProjectTask::factory()->for($module)->create(['sort_order' => 4]);
+        $csv = implode("\r\n", [
+            "\xEF\xBB\xBFname,description,assignee_email,assigned_by_email,priority,status,progress,start_date,deadline,est_hours",
+            '"Audit, export","Keep ""quoted"" text",CSV-DEVELOPER@example.com,csv-leader@example.com,Medium,Processing,35,2026-12-04,2026-12-15,12',
+            'Defaulted task,,csv-developer@example.com,,,,,,,',
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('imported', 2)
+            ->assertJsonPath('data.0.name', 'Audit, export')
+            ->assertJsonPath('data.0.status', 'Processing')
+            ->assertJsonPath('data.1.priority', 'High')
+            ->assertJsonPath('data.1.status', 'Not yet started');
+
+        $tasks = ProjectTask::query()->where('module_id', $module->id)->orderBy('sort_order')->get();
+        $importedTask = $tasks->get(1);
+        $defaultedTask = $tasks->get(2);
+
+        expect($tasks->pluck('sort_order')->all())->toBe([4, 5, 6])
+            ->and($importedTask->name)->toBe('Audit, export')
+            ->and($importedTask->description)->toBe('Keep "quoted" text')
+            ->and($importedTask->emp_id)->toBe($employee->id)
+            ->and($importedTask->assigned_by_id)->toBe($leader->id)
+            ->and($importedTask->priority)->toBe(TaskPriority::Medium)
+            ->and($importedTask->status)->toBe(WorkStatus::Processing)
+            ->and($importedTask->progress)->toBe(35.0)
+            ->and($importedTask->start_date->toDateString())->toBe('2026-12-04')
+            ->and($importedTask->deadline->toDateString())->toBe('2026-12-15')
+            ->and($defaultedTask->priority)->toBe(TaskPriority::High)
+            ->and($defaultedTask->status)->toBe(WorkStatus::NotStarted)
+            ->and($defaultedTask->est_hours)->toBe(8.0);
+    });
+
+    it('returns 422 and imports no rows when any CSV assignee is inactive', function () {
+        $module = Module::factory()->create();
+        User::factory()->create(['email' => 'active@example.com']);
+        User::factory()->inactive()->create(['email' => 'inactive@example.com']);
+        $csv = implode("\n", [
+            'name,assignee_email',
+            'Valid row,active@example.com',
+            'Invalid row,inactive@example.com',
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'file' => 'Row 3: Assignee email must match an active employee.',
+            ]);
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('returns 422 with a row-specific message when a CSV date is invalid', function () {
+        $module = Module::factory()->create();
+        $employee = User::factory()->create(['email' => 'developer@example.com']);
+        $csv = implode("\n", [
+            'name,assignee_email,start_date',
+            "Imported task,{$employee->email},2026-13-40",
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'file' => 'Row 2: The start date field must match the format Y-m-d.',
+            ]);
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('forbids a non-leader from importing task CSV files', function () {
+        $this->actingAs(User::factory()->create());
+        $module = Module::factory()->create();
+        $employee = User::factory()->create(['email' => 'developer@example.com']);
+        $csv = implode("\n", [
+            'name,assignee_email',
+            "Imported task,{$employee->email}",
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertForbidden();
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('forbids a leader whose role lacks record management permission from importing', function () {
+        $leader = User::factory()->leader()->create();
+        $leader->roles()->attach(Role::factory()->create());
+        $this->actingAs($leader);
+        $module = Module::factory()->create();
+        $employee = User::factory()->create(['email' => 'developer@example.com']);
+        $csv = implode("\n", [
+            'name,assignee_email',
+            "Imported task,{$employee->email}",
+        ]);
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+        ], ['Accept' => 'application/json'])
+            ->assertForbidden();
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('requires authentication to import task CSV files', function () {
+        Auth::logout();
+        $module = Module::factory()->create();
+
+        $this->postJson(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', "name,assignee_email\nTask,person@example.com"),
+        ])->assertUnauthorized();
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('returns 422 when the uploaded file does not have a CSV extension', function () {
+        $module = Module::factory()->create();
+
+        $this->post(route('admin.api.tasks.import', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.txt', "name,assignee_email\nTask,person@example.com"),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['file']);
 
         expect($module->tasks()->count())->toBe(0);
     });
