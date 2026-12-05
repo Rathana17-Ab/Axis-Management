@@ -234,6 +234,24 @@ class User extends Authenticatable
     }
 
     /**
+     * The email for display: the first two letters, a fixed run of dots, then the domain (so the length is not revealed).
+     *
+     * @return Attribute<?string, never>
+     */
+    protected function maskedEmail(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            if (blank($this->email)) {
+                return null;
+            }
+
+            [$local, $domain] = array_pad(explode('@', (string) $this->email, 2), 2, '');
+
+            return Str::substr($local, 0, 2).'•••••'.($domain !== '' ? '@'.$domain : '');
+        });
+    }
+
+    /**
      * Two-letter avatar initials, falling back to the name when none are stored.
      *
      * @return Attribute<string, never>

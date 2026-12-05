@@ -271,6 +271,15 @@ function findTaskById(taskId) {
  *
  * @returns {{p: object|null, t: object|null}}
  */
+/** An email for display: the first two letters, a fixed run of dots, then the domain. The real value is only used in edit fields. */
+function maskEmail(email) {
+    const text = String(email || '');
+    const at = text.indexOf('@');
+    if (!text) return '';
+    const local = at === -1 ? text : text.slice(0, at);
+    return `${local.slice(0, 2)}•••••${at === -1 ? '' : text.slice(at)}`;
+}
+
 function findTaskWithModule(taskId) {
     for (const p of projects) {
         const t = (p.tasks || []).find(x => x.id === taskId);
@@ -599,7 +608,7 @@ const AxisSearch = (() => {
         }));
 
         const people = new Map();
-        teamMembers.forEach(m => people.set(m.name, [m.title, m.position === 'leader' ? 'Leader' : null, m.department, m.email].filter(Boolean).join(' · ')));
+        teamMembers.forEach(m => people.set(m.name, [m.title, m.position === 'leader' ? 'Leader' : null, m.department, m.email ? maskEmail(m.email) : null].filter(Boolean).join(' · ')));
         HANDLERS.forEach(h => { if (!people.has(h)) people.set(h, 'Engineer'); });
         people.forEach((subtitle, name) => {
             const count = projects.filter(p => p.manager === name || (p.team || []).includes(name)).length;
@@ -1644,7 +1653,15 @@ function dailyPlanProgressHtml(task) {
                 <div class="flex-1 min-w-[70px] h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
                 </div>
-                <span class="w-9 text-right text-xs font-mono font-semibold text-slate-200">${pct}%</span>
+                ${canManageTasks
+                    ? `<span class="flex shrink-0 items-center">
+                        <input type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${formatProgressValue(pct)}"
+                            aria-label="Progress percent of ${escapeHtml(task.name)}. Press Enter to save." title="Type a number from 0 to 100, then press Enter"
+                            onchange="commitDailyPlanProgress(${task.id}, this)"
+                            class="${GHOST_FIELD} [field-sizing:content] min-w-[1.5rem] px-0.5 py-0 text-right text-xs font-mono font-semibold text-slate-200 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                        <span class="text-xs text-slate-400">%</span>
+                    </span>`
+                    : `<span class="w-9 text-right text-xs font-mono font-semibold text-slate-200">${pct}%</span>`}
             </div>
             <div class="mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] text-slate-500">
                 <span id="daily-plan-act-${task.id}" class="font-mono">${escapeHtml(formatDuration(taskLiveSeconds(task)))}</span>
@@ -1721,6 +1738,45 @@ function dailyPlanDatesHtml(task) {
     return `${task.startDate ? escapeHtml(shortDate(task.startDate)) : 'No start'} to ${task.endDate ? escapeHtml(shortDate(task.endDate)) : 'No deadline'}`;
 }
 
+/** Priority: the same dropdown as the product's task list for leaders (saved on the task itself), a quiet label for everyone else. */
+function dailyPlanPriorityControlHtml(task) {
+    if (!canManageTasks) return dailyPlanPriorityHtml(task.priority);
+    const style = TASK_PRIORITY_STYLES[task.priority] || TASK_PRIORITY_STYLES.High;
+    return `<div class="relative inline-flex items-center">
+            <span class="absolute left-2 h-1.5 w-1.5 rounded-full bg-current pointer-events-none" aria-hidden="true"></span>
+            <select onchange="updateTaskField(${task.id}, 'priority', this.value)" aria-label="Priority of ${escapeHtml(task.name)}"
+                class="${GHOST_FIELD} axis-priority-select appearance-none pl-5 pr-5 py-1 text-sm font-medium ${style} cursor-pointer">
+                ${['High', 'Medium', 'Low'].map(level => `<option value="${level}" ${task.priority === level ? 'selected' : ''}>${level}</option>`).join('')}
+            </select>
+        </div>`;
+}
+
+/** Start and due dates: click to change them with the same date picker as the product's task list. */
+function dailyPlanDatesControlHtml(task) {
+    if (!canManageTasks) return dailyPlanDatesHtml(task);
+    return `<button type="button" class="axis-deadline-cell" onclick="openTaskSchedulePicker(${task.id}, this)" aria-haspopup="dialog"
+            title="Click to change the start and due dates" aria-label="Dates of ${escapeHtml(task.name)}: ${dailyPlanDatesHtml(task)}. Click to change.">
+            <span class="block text-sm whitespace-nowrap">${dailyPlanDatesHtml(task)}</span>
+        </button>`;
+}
+
+/** A typed progress value from the Daily Plan: saved on the task, which also moves its status like the product list does. */
+window.commitDailyPlanProgress = function(taskId, input) {
+    if (!canManageTasks) return;
+    const pct = parseProgressInput(input.value);
+    if (pct === null) {
+        showToast('Progress must be a number from 0 to 100');
+        renderDailyPlanTable();
+        return;
+    }
+    updateTaskProgress(taskId, pct);
+};
+
+/** Redraw the Daily Plan after a task changed somewhere else, but only while it is on screen. */
+function syncDailyPlanTaskRows() {
+    if (activePageId === 'daily-plan') renderDailyPlanTable();
+}
+
 /** One row of the Tasks list. */
 function dailyPlanTaskRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
@@ -1730,10 +1786,10 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${product ? `<span class="block truncate" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
-            <td class="py-3 px-3 whitespace-nowrap">${dailyPlanPriorityHtml(task.priority)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${dailyPlanPriorityControlHtml(task)}</td>
             <td class="py-3 px-3 w-[180px] min-w-[180px]">${dailyPlanProgressHtml(task)}</td>
-            <td class="py-3 px-3 whitespace-nowrap">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${canManageTasks ? statusSelectHtml(`updateTaskStatus(${task.id}, this.value)`, task.status, name) : readOnlyTaskStatusHtml(task.status, task.name)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesControlHtml(task)}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
 }
@@ -6395,17 +6451,18 @@ const GHOST_FIELD = 'bg-transparent border border-transparent hover:border-white
 
 /** Save a task's start and due dates together (one request), rolling back on failure. */
 window.updateTaskSchedule = function(taskId, startDate, endDate) {
-    const p = projects.find(x => x.id === activeProjectId);
-    const t = p && p.tasks.find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const snapshot = { startDate: t.startDate, endDate: t.endDate };
     if (snapshot.startDate === startDate && snapshot.endDate === endDate) return;
     t.startDate = startDate;
     t.endDate = endDate;
     renderTasksTableRows();
+    renderDailyPlanTable();
     persistTask(t, { start_date: startDate || null, deadline: endDate || null }, () => {
         Object.assign(t, snapshot);
         renderTasksTableRows();
+        renderDailyPlanTable();
     });
 };
 
@@ -6441,7 +6498,7 @@ window.openDateRangeField = function(btn) {
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-date-range]').forEach(syncDateRangeField));
 
 window.openTaskSchedulePicker = function(taskId, anchor) {
-    const t = (projects.find(x => x.id === activeProjectId)?.tasks || []).find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (!t) return;
     AxisDatePicker.open(anchor, {
         start: t.startDate || null,
@@ -6905,6 +6962,7 @@ function persistTask(t, payload, rollback) {
         .then(id => AxisAPI.request(AxisAPI.url('tasks.update', id), 'PATCH', payload))
         .then(res => {
             showToast(taskChangeMessage(res.data, payload));
+            renderDailyPlanTable();
             return res.data;
         })
         .catch(err => { AxisAPI.fail(err, rollback); return null; });
@@ -6928,11 +6986,10 @@ function taskChangeMessage(task, payload) {
 
 window.updateTaskField = function(taskId, field, value) {
     if ((field === 'name' || field === 'priority') && !canManageTasks) return;
-    const p = projects.find(x => x.id === activeProjectId);
-    if (!p) return;
-    const t = p.tasks.find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (!t) return;
     t[field] = value;
+    if (field === 'priority') renderDailyPlanTable();
 
     const apiField = TASK_API_FIELDS[field];
     if (!apiField) return;
@@ -6944,9 +7001,7 @@ window.updateTaskField = function(taskId, field, value) {
 
 window.updateTaskStatus = function(taskId, newStatus) {
     if (!canManageTasks) return;
-    const p = projects.find(x => x.id === activeProjectId);
-    if (!p) return;
-    const t = p.tasks.find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const snapshot = {
         status: t.status,
@@ -6970,6 +7025,7 @@ window.updateTaskStatus = function(taskId, newStatus) {
         }
     }
     renderTasksTableRows();
+    renderDailyPlanTable();
     refreshDetailSummaryCards();
     syncHeaderTimerPill();
 
@@ -6978,11 +7034,13 @@ window.updateTaskStatus = function(taskId, newStatus) {
         Object.assign(t, snapshot);
         t._timerClientStart = snapshot.timerClientStart;
         renderTasksTableRows();
+        renderDailyPlanTable();
         refreshDetailSummaryCards();
     }).then(serverTask => {
         if (!serverTask || timerSeq !== t._timerSeq) return;
         mergeServerTask(t, serverTask);
         renderTasksTableRows();
+        renderDailyPlanTable();
         refreshDetailSummaryCards();
         syncHeaderTimerPill();
     });
@@ -7136,9 +7194,7 @@ window.handleTaskProgressKey = function(e, taskId, input) {
 
 window.updateTaskProgress = function(taskId, val) {
     if (!canManageTasks) return;
-    const p = projects.find(x => x.id === activeProjectId);
-    if (!p) return;
-    const t = p.tasks.find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const prev = t.progress;
     const pct = normalizeProgress(val) ?? 0;
@@ -7160,6 +7216,7 @@ window.updateTaskProgress = function(taskId, val) {
         input.dataset.committed = formatProgressValue(pct);
     }
     refreshDetailSummaryCards();
+    syncDailyPlanTaskRows();
 
     // Persist once edits settle (quick arrow-key steps combine into one save); a reply to an
     // older save is ignored so it can never overwrite a newer value
@@ -7174,15 +7231,14 @@ window.updateTaskProgress = function(taskId, val) {
                 renderTasksTableRows();
                 syncHeaderTimerPill();
             }
+            renderDailyPlanTable();
             refreshDetailSummaryCards();
         });
     }, 400);
 };
 
 window.updateTaskEst = function(taskId, val) {
-    const p = projects.find(x => x.id === activeProjectId);
-    if (!p) return;
-    const t = p.tasks.find(x => x.id === taskId);
+    const { t } = findTaskWithModule(taskId);
     if (t) {
         t.estHours = Math.max(0, parseFloat(val) || 0);
         refreshDetailSummaryCards();
@@ -7414,6 +7470,7 @@ window.handleUpdateTask = function(e) {
         }
         closeModal('drawer-task-edit');
         renderTasksTableRows();
+        renderDailyPlanTable();
         renderDashboard();
         refreshDetailSummaryCards();
         showToast(`Saved ${t.name}`);
@@ -8838,7 +8895,7 @@ window.renderTeamTable = function() {
                 <div class="max-w-[220px] truncate" title="${escapeHtml(m.description || '')}">${m.description ? escapeHtml(m.description) : '<span class="text-slate-500">—</span>'}</div>
             </td>
             <td class="py-3.5 px-3 font-mono text-slate-400">
-                ${m.email ? escapeHtml(m.email) : '<span class="text-slate-500">—</span>'}
+                ${m.email ? escapeHtml(maskEmail(m.email)) : '<span class="text-slate-500">—</span>'}
                 ${canManageTeam ? `
                 <div class="mt-0.5 font-sans text-[11px] ${!m.hasAccount ? 'text-slate-500' : m.active ? 'text-emerald-300' : 'text-amber-300'}">
                     ${!m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked'}
@@ -8896,7 +8953,7 @@ window.openTeamMemberDetails = function(id) {
     set('status', m.status === 'inactive' ? 'Inactive' : 'Active');
     set('presence', m.presence?.label || 'Offline');
     set('description', m.description || '—');
-    set('email', m.email || '—');
+    set('email', m.email ? maskEmail(m.email) : '—');
     set('access', !m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked');
     set('open', String(tasks.filter(t => t.status !== 'Finished').length));
     set('finished', String(tasks.filter(t => t.status === 'Finished').length));
@@ -9405,7 +9462,7 @@ function renderRolesPage() {
                 return `<tr>
                     <td class="py-3 px-3">
                         <div class="text-sm font-semibold text-white">${escapeHtml(member.name)}</div>
-                        <div class="text-xs text-slate-500">${escapeHtml(member.email || '')}</div>
+                        <div class="text-xs text-slate-500">${escapeHtml(maskEmail(member.email))}</div>
                     </td>
                     <td class="py-3 px-3 text-xs text-slate-300">${names}</td>
                     <td class="py-3 px-3">

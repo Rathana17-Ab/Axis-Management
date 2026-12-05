@@ -27,14 +27,16 @@ beforeEach(function () {
 function plannedDay(array $planAttributes = []): DailyPlan
 {
     $module = Module::factory()->for(Project::factory()->create(['name' => 'EOT Axis']))->create(['name' => 'Axis <Sales>']);
+    $leader = User::factory()->leader()->create(['name' => 'Sopheak']);
     $task = ProjectTask::factory()->for($module)->create([
         'name' => 'Fix TL 04 filter',
         'priority' => TaskPriority::Medium,
         'deadline' => '2026-12-03',
+        'assigned_by_id' => $leader->id,
     ]);
     $plan = DailyPlan::factory()->create([
         'plan_date' => '2026-12-02',
-        'created_by_id' => User::factory()->leader()->create(['name' => 'Sopheak'])->id,
+        'created_by_id' => $leader->id,
         ...$planAttributes,
     ]);
     DailyPlanItem::factory()->for($plan)->create([
@@ -55,10 +57,10 @@ it('posts the plan to the group and remembers the message', function () {
         && $request['parse_mode'] === 'HTML'
         && $request['text'] === implode("\n", [
             '<b>Daily Plan — Wed 2 Dec 2026</b>',
-            'Assigned by: Sopheak',
             '',
             '<b>Axis &lt;Sales&gt;</b> (EOT Axis)',
             '  1. Fix TL 04 filter',
+            '      - Assigned by: Sopheak',
             '      - Assignee: Dara',
             '      - Priority: Medium',
             '      - Due: 3 Dec',
@@ -131,4 +133,29 @@ it('keeps a long plan within the Telegram message limit', function () {
     expect(mb_strlen($message))->toBeLessThanOrEqual(DailyPlan::TELEGRAM_MESSAGE_LIMIT)
         ->and($message)->toMatch('/…and \d+ more tasks in AXIS\./')
         ->and($message)->toEndWith('Total: 60 tasks · 60 people');
+});
+
+it('names who assigned each task on its own row, not once for the whole plan', function () {
+    $plan = plannedDay();
+    $module = $plan->items->first()->task->module;
+    $otherTask = ProjectTask::factory()->for($module)->create([
+        'name' => 'Second task',
+        'priority' => TaskPriority::High,
+        'assigned_by_id' => User::factory()->leader()->create(['name' => 'Maco'])->id,
+    ]);
+    $unrecordedTask = ProjectTask::factory()->for($module)->create(['name' => 'Third task', 'assigned_by_id' => null]);
+    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $otherTask->id]);
+    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $unrecordedTask->id]);
+
+    $text = $plan->fresh()->toPlainTelegramText();
+
+    expect($text)
+        ->not->toContain('Daily Plan — Wed 2 Dec 2026
+Assigned by')
+        ->toContain('Fix TL 04 filter
+      - Assigned by: Sopheak
+      - Assignee: Dara')
+        ->toContain('Second task')
+        ->toContain('- Assigned by: Maco')
+        ->toContain('- Assigned by: Not recorded');
 });

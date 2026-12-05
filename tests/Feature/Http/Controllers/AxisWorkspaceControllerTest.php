@@ -555,7 +555,7 @@ it('shows profile details, photo upload, password change, and a separate sign-ou
         ->assertSee('No file chosen')
         ->assertSee('storage/avatars/profile.png')
         ->assertSee('Login username')
-        ->assertSee('smith.profile@eocambo.dev')
+        ->assertSee('sm•••••@eocambo.dev')
         ->assertSee('Deployment Lead')
         ->assertSee('Handles releases')
         ->assertSee('id="profile-photo-upload"', false)

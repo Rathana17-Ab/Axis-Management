@@ -52,7 +52,7 @@
                             <dl class="mt-5 w-full border-t border-sky-400/15 text-left">
                                 <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
                                     <dt class="axis-detail__label shrink-0">Login username</dt>
-                                    <dd class="axis-detail__value mt-0 min-w-0 break-all text-right text-[13px]">{{ $currentUser?->email ?: '—' }}</dd>
+                                    <dd class="axis-detail__value mt-0 min-w-0 break-all text-right text-[13px]">{{ $currentUser?->maskedEmail ?: '—' }}</dd>
                                 </div>
                                 <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
                                     <dt class="axis-detail__label shrink-0">Department</dt>

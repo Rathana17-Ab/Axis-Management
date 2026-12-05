@@ -82,17 +82,15 @@ class DailyPlan extends Model
      */
     public function toTelegramMessage(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
     {
-        $this->loadMissing(['createdBy', 'items.assignee', 'items.task.module.project']);
+        $this->loadMissing(['items.assignee', 'items.assignedBy', 'items.task.assignedBy', 'items.task.module.project']);
 
         // One row on its own: only that plan or task is listed, whatever list it was sent from.
         if ($itemId !== null) {
             $scope = $this->items->firstWhere('id', $itemId)?->isStandalone() ? self::SCOPE_PLANS : self::SCOPE_TASKS;
         }
 
+        // Who assigned each task differs from row to row, so every row names its own assigner instead of the header.
         $header = ['<b>Daily Plan — '.$this->plan_date->format('D j M Y').'</b>'];
-        if ($this->createdBy !== null) {
-            $header[] = 'Assigned by: '.$this->escape($this->createdBy->name);
-        }
 
         $plansOnly = $scope === self::SCOPE_PLANS;
         $items = match ($scope) {
@@ -170,6 +168,8 @@ class DailyPlan extends Model
 
         $indent = '      ';
         $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title);
+        $assigner = $task !== null ? $task->assignedBy : $item->assignedBy;
+        $line .= "\n".$indent.'- Assigned by: '.$this->escape($assigner?->name ?? 'Not recorded');
         $line .= "\n".$indent.'- Assignee: '.$this->escape($item->assignee?->name ?? 'Unassigned');
 
         if ($task !== null) {

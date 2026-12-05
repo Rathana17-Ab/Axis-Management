@@ -134,7 +134,7 @@
                                         @if (filled($currentUser?->job_title))
                                             <div class="text-xs text-slate-300 truncate mt-0.5">{{ $currentUser->job_title }}</div>
                                         @endif
-                                        <div class="text-xs text-slate-400 truncate mt-0.5">{{ $currentUser?->email }}</div>
+                                        <div class="text-xs text-slate-400 truncate mt-0.5">{{ $currentUser?->maskedEmail }}</div>
                                     </div>
                                 </div>
                                 <div class="border-t border-white/10" aria-hidden="true"></div>
