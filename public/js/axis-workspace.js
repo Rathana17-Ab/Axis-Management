@@ -1639,7 +1639,7 @@ function dailyPlanProgressHtml(task) {
     const estimate = parseFloat(task.estHours) || 0;
     const barColor = pct >= 100 ? 'bg-emerald-400' : 'bg-cyan-400';
     return `
-        <div class="w-[150px]">
+        <div class="w-[130px]">
             <div class="flex items-center gap-2" title="${pct}% complete">
                 <div class="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
@@ -1675,7 +1675,7 @@ window.setDailyPlanView = function(view) {
 /** Who works on the row that day: a dropdown for leaders, plain text for everyone else. */
 function dailyPlanAssigneeHtml(key, name, userId) {
     return canManageTasks
-        ? `<select onchange="setDailyPlanAssignee('${key}', this.value)" aria-label="Who works on ${name} that day" class="ent-input h-8 px-2 text-xs rounded-lg w-44 max-w-full">
+        ? `<select onchange="setDailyPlanAssignee('${key}', this.value)" aria-label="Who works on ${name} that day" class="ent-input h-8 px-2 text-xs rounded-lg w-36 max-w-full">
                 <option value="" ${userId ? '' : 'selected'}>Unassigned</option>
                 ${employees([userId]).map(m => `<option value="${m.id}" ${m.id === userId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
            </select>`
@@ -1685,7 +1685,7 @@ function dailyPlanAssigneeHtml(key, name, userId) {
 /** Which leader assigned the row: a dropdown for leaders (the same list the task forms use), plain text for everyone else. */
 function dailyPlanAssignerHtml(key, name, assignerId, assignerName) {
     if (!canManageTasks) return escapeHtml(employeeName(assignerId) || assignerName || '—');
-    return `<select onchange="setDailyPlanAssigner('${key}', this.value)" aria-label="Who assigned ${name}" class="ent-input h-8 px-2 text-xs rounded-lg w-40 max-w-full">
+    return `<select onchange="setDailyPlanAssigner('${key}', this.value)" aria-label="Who assigned ${name}" class="ent-input h-8 px-2 text-xs rounded-lg w-36 max-w-full">
                 <option value="" ${assignerId ? '' : 'selected'}>Not recorded</option>
                 ${leaders([assignerId]).map(m => `<option value="${m.id}" ${m.id === assignerId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
            </select>`;
@@ -1726,8 +1726,8 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
     return `
         <tr class="transition-colors hover:bg-white/[0.03]">
-            <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${product ? escapeHtml(product.name) : '<span class="text-slate-500">—</span>'}</td>
+            <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(product, task)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${product ? `<span class="block truncate" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
             <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
@@ -1745,9 +1745,9 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     const productName = product?.name || task.productName || '';
     return `
         <tr class="transition-colors hover:bg-white/[0.03]">
-            <td class="py-3 px-3">${dailyPlanTaskCellHtml(null, task)}</td>
+            <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${productName ? escapeHtml(productName) : '<span class="text-slate-500">—</span>'}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, null)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${estimate > 0 ? `${Number(estimate.toFixed(2))}h` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>

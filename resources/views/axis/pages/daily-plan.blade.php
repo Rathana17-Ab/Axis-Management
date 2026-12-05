@@ -76,7 +76,7 @@
             <button type="button" id="dp-flt-reset" onclick="clearDailyPlanFilters()" class="hidden btn-glass h-11 px-3 text-xs font-semibold whitespace-nowrap">Clear filters</button>
         </div>
         <div class="overflow-x-auto" data-dp-view="tasks">
-            <table class="w-full ent-table text-left border-collapse">
+            <table class="w-full min-w-[1100px] ent-table text-left border-collapse">
                 <thead>
                     <tr>
                         <th class="py-3 px-3">Task</th>
@@ -96,7 +96,7 @@
             </table>
         </div>
         <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
-            <table class="w-full ent-table text-left border-collapse">
+            <table class="w-full min-w-[1100px] ent-table text-left border-collapse">
                 <thead>
                     <tr>
                         <th class="py-3 px-3">Plan</th>
