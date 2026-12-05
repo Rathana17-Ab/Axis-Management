@@ -1639,14 +1639,14 @@ function dailyPlanProgressHtml(task) {
     const estimate = parseFloat(task.estHours) || 0;
     const barColor = pct >= 100 ? 'bg-emerald-400' : 'bg-cyan-400';
     return `
-        <div class="w-[130px]">
+        <div class="w-full">
             <div class="flex items-center gap-2" title="${pct}% complete">
-                <div class="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                <div class="flex-1 min-w-[70px] h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
                 </div>
                 <span class="w-9 text-right text-xs font-mono font-semibold text-slate-200">${pct}%</span>
             </div>
-            <div class="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+            <div class="mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] text-slate-500">
                 <span id="daily-plan-act-${task.id}" class="font-mono">${escapeHtml(formatDuration(taskLiveSeconds(task)))}</span>
                 <span>/ ${estimate > 0 ? `${Number(estimate.toFixed(2))}h est` : 'no estimate'}</span>
                 ${task.running ? '<span class="ml-auto font-semibold text-emerald-300">running</span>' : ''}
@@ -1730,8 +1730,8 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${product ? `<span class="block truncate" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
-            <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
-            <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${dailyPlanPriorityHtml(task.priority)}</td>
+            <td class="py-3 px-3 w-[180px] min-w-[180px]">${dailyPlanProgressHtml(task)}</td>
             <td class="py-3 px-3 whitespace-nowrap">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
             ${dailyPlanActionsHtml(key, task, name)}
