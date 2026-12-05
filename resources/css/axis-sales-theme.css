@@ -1699,3 +1699,59 @@ html:not(.dark) #tasks-tbody .axis-row-btn--danger:hover { background: rgba(220,
 }
 .axis-email-reveal:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 .axis-email-reveal:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; border-radius: 3px; }
+
+/* Team: person details drawer. Quiet label/value rows instead of a grid of stacked fields. */
+.axis-person__head { display: flex; align-items: center; gap: 16px; }
+.axis-person__avatar {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 64px; height: 64px; border-radius: 9999px;
+    background: rgba(47, 111, 214, 0.18); border: 1px solid rgba(125, 211, 252, 0.28);
+    color: var(--sales-text, #E2E8F0); font-size: 20px; font-weight: 700;
+}
+.axis-person__name { font-size: 16px; font-weight: 700; color: #F1F5F9; line-height: 1.3; overflow-wrap: anywhere; }
+.axis-person__title { margin-top: 2px; font-size: 13px; color: #94A3B8; overflow-wrap: anywhere; }
+.axis-person__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+.axis-person__chip {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 9999px;
+    font-size: 12px; font-weight: 500; border: 1px solid rgba(52, 211, 153, 0.28);
+    color: #6EE7B7; background: rgba(16, 185, 129, 0.1);
+}
+.axis-person__chip[data-state="inactive"] { border-color: rgba(251, 191, 36, 0.28); color: #FCD34D; background: rgba(245, 158, 11, 0.1); }
+.axis-person__presence { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #94A3B8; }
+.axis-person__dot { width: 7px; height: 7px; border-radius: 9999px; background: #94A3B8; }
+.axis-person__presence[data-state="online"] { color: #6EE7B7; }
+.axis-person__presence[data-state="online"] .axis-person__dot { background: #34D399; }
+.axis-person__presence[data-state="offline"] .axis-person__dot { background: #FB7185; }
+.axis-person__rows { margin: 0; }
+.axis-person__row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    padding: 12px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+.axis-person__row:last-child { border-bottom: 0; }
+.axis-person__row dt { flex-shrink: 0; font-size: 13px; color: #94A3B8; }
+.axis-person__row dd { min-width: 0; margin: 0; text-align: right; font-size: 14px; color: #F1F5F9; }
+.axis-person__row--block { flex-direction: column; align-items: stretch; gap: 6px; }
+.axis-person__row--block dd { text-align: left; }
+.axis-person__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.axis-person__stats > div { padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.16); background: rgba(255, 255, 255, 0.03); }
+.axis-person__stats dt { font-size: 12px; color: #94A3B8; }
+.axis-person__stats dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; color: #F1F5F9; font-variant-numeric: tabular-nums; }
+
+html:not(.dark) .axis-person__avatar { background: rgba(47, 111, 214, 0.1); border-color: rgba(47, 111, 214, 0.25); color: var(--light-primary-dark, #1E4FA0); }
+html:not(.dark) .axis-person__name,
+html:not(.dark) .axis-person__row dd,
+html:not(.dark) .axis-person__stats dd { color: var(--light-text, #0F172A); }
+html:not(.dark) .axis-person__title,
+html:not(.dark) .axis-person__row dt,
+html:not(.dark) .axis-person__stats dt,
+html:not(.dark) .axis-person__presence { color: var(--light-muted, #64748B); }
+html:not(.dark) .axis-person__chip { color: #047857; background: rgba(16, 185, 129, 0.1); border-color: rgba(4, 120, 87, 0.28); }
+html:not(.dark) .axis-person__chip[data-state="inactive"] { color: #B45309; background: rgba(245, 158, 11, 0.12); border-color: rgba(180, 83, 9, 0.28); }
+html:not(.dark) .axis-person__presence[data-state="online"] { color: #047857; }
+html:not(.dark) .axis-person__row { border-bottom-color: rgba(15, 35, 70, 0.1); }
+html:not(.dark) .axis-person__stats > div { border-color: rgba(15, 35, 70, 0.12); background: rgba(15, 35, 70, 0.03); }
+.axis-person__avatar { overflow: hidden; }
+.axis-person__avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.axis-person__avatar.is-clickable { cursor: zoom-in; transition: box-shadow .15s; }
+.axis-person__avatar.is-clickable:hover { box-shadow: 0 0 0 3px rgba(46, 198, 232, 0.35); }
+.axis-person__avatar.is-clickable:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; }

@@ -39,6 +39,7 @@ class TeamMemberResource extends JsonResource
             'email' => $this->email,
             'username' => $this->email,
             'initials' => $this->initials,
+            'avatarUrl' => $this->avatarUrl,
             'active' => $this->can_login,
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('slug')->all()),
             'teams' => $this->whenLoaded('teams', fn () => $this->teams->pluck('name')->all()),

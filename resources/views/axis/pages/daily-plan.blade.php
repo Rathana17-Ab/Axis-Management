@@ -96,15 +96,14 @@
             </table>
         </div>
         <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
-            <table class="w-full min-w-[1200px] ent-table text-left border-collapse">
+            <table class="w-full min-w-[900px] ent-table text-left border-collapse">
                 <thead>
                     <tr>
                         <th class="py-3 px-3">Plan</th>
                         <th class="py-3 px-3">Assigned to</th>
                         <th class="py-3 px-3">Product</th>
                         <th class="py-3 px-3">Assigned by</th>
-                        <th class="py-3 px-3">Estimate</th>
-                        <th class="py-3 px-3">Plan dates</th>
+                        <th class="py-3 px-3">Plan date</th>
                         @if ($canManageTasks)
                             <th class="py-3 px-3 text-right">Actions</th>
                         @endif

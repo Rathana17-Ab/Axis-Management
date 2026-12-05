@@ -1819,7 +1819,6 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
 /** One row of the Plans list: no priority, progress or status, because a plan is not a task. */
 function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
-    const estimate = parseFloat(task.estHours) || 0;
     const productName = product?.name || task.productName || '';
     return `
         <tr class="transition-colors hover:bg-white/[0.03]">
@@ -1827,8 +1826,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, null)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${estimate > 0 ? `${Number(estimate.toFixed(2))}h` : '<span class="text-slate-500">—</span>'}</td>
-            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : '<span class="text-slate-500">—</span>'}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
 }
@@ -1868,7 +1866,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 6 : 8) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 5 : 8) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -8960,6 +8958,15 @@ window.renderTeamTable = function() {
 
 let viewingTeamMemberId = null;
 
+/** Open a person's photo at full size from the details drawer. */
+window.openTeamMemberPhoto = function(url, name) {
+    const image = document.getElementById('team-photo-large');
+    if (!image) return;
+    image.src = url;
+    image.alt = `${name}'s profile photo`;
+    openModal('modal-team-photo');
+};
+
 window.openTeamMemberDetails = function(id) {
     const m = teamMembers.find(x => x.id === id);
     if (!m) return;
@@ -8968,19 +8975,49 @@ window.openTeamMemberDetails = function(id) {
     const set = (key, value) => { const el = d.querySelector(`[data-member-view="${key}"]`); if (el) el.textContent = value; };
     const tasks = projects.flatMap(p => p.tasks || []).filter(t => t.employeeId === id);
 
+    // A job title is sometimes an email address typed in by mistake: show it masked like any other email.
+    const jobTitle = m.title && m.title.includes('@') ? (isOwnAccount(m) ? m.title : maskEmail(m.title)) : m.title;
+
     set('name', m.name);
-    set('title', m.title || '—');
+    const avatar = d.querySelector('[data-member-view="initials"]');
+    if (avatar) {
+        avatar.textContent = '';
+        if (m.avatarUrl) {
+            const photo = document.createElement('img');
+            photo.src = m.avatarUrl;
+            photo.alt = '';
+            avatar.appendChild(photo);
+            avatar.classList.add('is-clickable');
+            avatar.setAttribute('role', 'button');
+            avatar.setAttribute('tabindex', '0');
+            avatar.setAttribute('aria-label', `View ${m.name}'s profile photo`);
+            avatar.removeAttribute('aria-hidden');
+            avatar.title = 'Click to view the photo';
+            avatar.onclick = () => openTeamMemberPhoto(m.avatarUrl, m.name);
+            avatar.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTeamMemberPhoto(m.avatarUrl, m.name); } };
+        } else {
+            avatar.textContent = m.initials || initialsOf(m.name);
+            avatar.classList.remove('is-clickable');
+            ['role', 'tabindex', 'aria-label', 'title'].forEach(attribute => avatar.removeAttribute(attribute));
+            avatar.setAttribute('aria-hidden', 'true');
+            avatar.onclick = null;
+            avatar.onkeydown = null;
+        }
+    }
+    set('title', jobTitle || '—');
     set('department', m.departmentName || m.department || '—');
     set('position', m.positionName || (m.position === 'leader' ? 'Leader' : 'Developer'));
     set('status', m.status === 'inactive' ? 'Inactive' : 'Active');
+    d.querySelector('[data-member-view="status"]')?.setAttribute('data-state', m.status === 'inactive' ? 'inactive' : 'active');
     set('presence', m.presence?.label || 'Offline');
+    d.querySelector('.axis-person__presence')?.setAttribute('data-state', m.presence?.state || 'offline');
     set('description', m.description || '—');
     set('email', m.email ? (isOwnAccount(m) ? m.email : maskEmail(m.email)) : '—');
     set('access', !m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked');
     set('open', String(tasks.filter(t => t.status !== 'Finished').length));
     set('finished', String(tasks.filter(t => t.status === 'Finished').length));
 
-    AxisDrawer.open('drawer-team-member-view', { title: m.name, description: m.title || '' });
+    AxisDrawer.open('drawer-team-member-view', { title: m.name, description: [m.positionName || (m.position === 'leader' ? 'Leader' : 'Developer'), m.departmentName || m.department].filter(Boolean).join(' · ') });
 };
 
 window.openTeamMemberEditFromView = function() {
