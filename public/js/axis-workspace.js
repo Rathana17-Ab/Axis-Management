@@ -4806,19 +4806,17 @@ window.deleteModule = async function(moduleId) {
     const p = projects.find(x => x.id === moduleId);
     if (!p) return;
     const taskCount = (p.tasks || []).length;
-    if (taskCount) {
-        showToast(`${p.name} still has ${taskCount} task${taskCount === 1 ? '' : 's'}. Remove them first.`);
-        return;
-    }
     const confirmed = await AxisDrawer.confirm({
-        title: 'Delete this product?',
+        title: taskCount ? `Delete this product and its ${plural(taskCount, 'task')}?` : 'Delete this product?',
         breadcrumb: 'Products',
-        message: `${p.name} has no tasks. This can't be undone.`,
-        confirmLabel: 'Delete product'
+        message: taskCount
+            ? `Warning: ${p.name} still has ${plural(taskCount, 'task')}. They will be deleted too, with their notes, logged time and Daily Plan entries. This can't be undone.`
+            : `${p.name} has no tasks. This can't be undone.`,
+        confirmLabel: taskCount ? `Delete product and ${plural(taskCount, 'task')}` : 'Delete product'
     });
     if (!confirmed) return;
     try {
-        await AxisAPI.request(AxisAPI.url('modules.destroy', moduleId), 'DELETE');
+        await AxisAPI.request(AxisAPI.url('modules.destroy', moduleId), 'DELETE', { delete_tasks: taskCount > 0 });
         projects = projects.filter(x => x.id !== moduleId);
         if (activeProjectId === moduleId) activeProjectId = projects[0]?.id ?? null;
         refreshWorkspaceAfterChange();
@@ -10186,15 +10184,19 @@ function initRowSelections() {
         tbodyId: 'projects-tbody',
         noun: 'product',
         breadcrumb: 'Products',
-        confirm: ids => ({
-            title: `Delete ${plural(ids.length, 'product')}?`,
-            message: 'Products that still have tasks are skipped. The rest are removed and this cannot be undone.',
-            confirmLabel: `Delete ${ids.length}`,
-        }),
+        confirm: ids => {
+            const taskCount = ids.reduce((sum, id) => sum + (projects.find(p => String(p.id) === id)?.tasks || []).length, 0);
+            return {
+                title: `Delete ${plural(ids.length, 'product')}${taskCount ? ` and ${plural(taskCount, 'task')}` : ''}?`,
+                message: taskCount
+                    ? `Warning: the selected products hold ${plural(taskCount, 'task')}. They will be deleted too, with their notes, logged time and Daily Plan entries. This cannot be undone.`
+                    : 'The selected products have no tasks. This cannot be undone.',
+                confirmLabel: `Delete ${ids.length}`,
+            };
+        },
         deleteMany: async ids => {
-            const empty = ids.filter(id => !(projects.find(p => String(p.id) === id)?.tasks || []).length);
-            const results = await Promise.allSettled(empty.map(id => AxisAPI.request(AxisAPI.url('modules.destroy', id), 'DELETE')));
-            const done = empty.filter((_, index) => results[index].status === 'fulfilled');
+            const results = await Promise.allSettled(ids.map(id => AxisAPI.request(AxisAPI.url('modules.destroy', id), 'DELETE', { delete_tasks: true })));
+            const done = ids.filter((_, index) => results[index].status === 'fulfilled');
             projects = projects.filter(p => !done.includes(String(p.id)));
             if (!projects.some(p => p.id === activeProjectId)) activeProjectId = projects[0]?.id ?? null;
             refreshWorkspaceAfterChange();

@@ -272,6 +272,17 @@ describe('destroy', function () {
         $this->assertModelExists($module);
         expect($module->tasks()->count())->toBe(1);
     });
+
+    it('deletes a module together with its tasks once the leader confirms', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $module = Module::factory()->create();
+        $tasks = ProjectTask::factory()->for($module)->count(2)->create();
+
+        $this->deleteJson(route('admin.api.modules.destroy', $module), ['delete_tasks' => true])->assertNoContent();
+
+        $this->assertModelMissing($module);
+        $tasks->each(fn (ProjectTask $task) => $this->assertModelMissing($task));
+    });
 });
 
 describe('reorder', function () {

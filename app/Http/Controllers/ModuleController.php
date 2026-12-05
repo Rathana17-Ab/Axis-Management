@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateModuleRequest;
 use App\Http\Resources\ModuleResource;
 use App\Models\Module;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -117,18 +118,25 @@ class ModuleController extends Controller
     /**
      * Delete an empty module. Tasks must be removed first so their notes and logged time are not lost.
      */
-    public function destroy(Module $module): JsonResponse
+    /**
+     * Delete a module. One that still has tasks is only deleted when the request sets delete_tasks,
+     * which removes those tasks (with their notes and plan entries) along with it.
+     */
+    public function destroy(Request $request, Module $module): JsonResponse
     {
         $this->authorizeTeamLeader('Only team leaders can delete modules.');
         $this->authorizeWorkspaceRecord('update-record', $module);
 
-        if ($module->tasks()->exists()) {
+        if ($module->tasks()->exists() && ! $request->boolean('delete_tasks')) {
             return response()->json([
                 'message' => 'This module still has tasks. Remove them before deleting it.',
             ], 422);
         }
 
-        $module->delete();
+        DB::transaction(function () use ($module): void {
+            $module->tasks->each->delete();
+            $module->delete();
+        });
 
         return response()->json(null, 204);
     }
