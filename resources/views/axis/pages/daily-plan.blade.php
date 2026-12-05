@@ -82,6 +82,7 @@
                         <th class="py-3 px-3">Task</th>
                         <th class="py-3 px-3">Product</th>
                         <th class="py-3 px-3">Assigned to</th>
+                        <th class="py-3 px-3">Assigned by</th>
                         <th class="py-3 px-3">Priority</th>
                         <th class="py-3 px-3">Progress</th>
                         <th class="py-3 px-3">Status</th>
@@ -116,6 +117,10 @@
         @if ($canManageTasks)
             <div class="px-5 py-4 border-t border-white/[0.06] flex flex-wrap items-center justify-end gap-3">
                 <span id="daily-plan-save-hint" class="text-xs text-slate-400"></span>
+                <button type="button" onclick="copyDailyPlanTelegram()" class="btn-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2" title="Copy the plan as text to paste into any Telegram chat">
+                    <i class="fa-solid fa-copy text-sm" aria-hidden="true"></i>
+                    <span>Copy for Telegram</span>
+                </button>
                 <button type="button" id="daily-plan-save" onclick="saveDailyPlan()" class="btn-primary-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i>
                     <span id="daily-plan-save-label">Save &amp; send to Telegram</span>

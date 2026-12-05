@@ -54,15 +54,15 @@ it('posts the plan to the group and remembers the message', function () {
     Http::assertSent(fn (Request $request): bool => $request['chat_id'] === '-1001234567890'
         && $request['parse_mode'] === 'HTML'
         && $request['text'] === implode("\n", [
-            '📋 <b>Daily Plan — Wed 2 Dec 2026</b>',
+            '<b>Daily Plan — Wed 2 Dec 2026</b>',
             'Assigned by: Sopheak',
             '',
-            '🔹 <b>Axis &lt;Sales&gt;</b> (EOT Axis)',
+            '<b>Axis &lt;Sales&gt;</b> (EOT Axis)',
             '  1. Fix TL 04 filter',
-            '      Assignee: Dara',
-            '      Priority: Medium',
-            '      Due: 3 Dec',
-            '      Description: *Primary scope',
+            '      - Assignee: Dara',
+            '      - Priority: Medium',
+            '      - Due: 3 Dec',
+            '      - Description: Primary scope',
             '      - Sub-task',
             '',
             'Total: 1 task · 1 person',

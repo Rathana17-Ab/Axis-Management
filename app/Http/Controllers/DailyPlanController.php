@@ -103,6 +103,19 @@ class DailyPlanController extends Controller
     }
 
     /**
+     * The plan's Telegram message as plain text, to copy and paste into any chat.
+     */
+    public function copyText(Request $request, string $date): JsonResponse
+    {
+        $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
+
+        $itemId = $request->validate(['item_id' => ['nullable', 'integer']])['item_id'] ?? null;
+        abort_if($itemId !== null && ! $plan->items()->whereKey($itemId)->exists(), 404);
+
+        return response()->json(['text' => $plan->toPlainTelegramText($this->telegramScope($request), $itemId)]);
+    }
+
+    /**
      * What the Telegram message lists: the plans, the tasks, or everything. It follows the list the leader sends from.
      */
     private function telegramScope(Request $request): string

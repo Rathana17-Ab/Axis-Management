@@ -1694,6 +1694,9 @@ function dailyPlanActionsHtml(key, task, name) {
     return `
         <td class="py-3 px-3 text-right whitespace-nowrap">
             <div class="flex items-center justify-end gap-1">
+                <button type="button" onclick="copyDailyPlanTelegram('${key}')" class="p-1.5 rounded-lg text-sky-400 hover:text-sky-200 text-xs transition-colors" title="Copy for Telegram" aria-label="Copy ${name} for Telegram">
+                    <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                </button>
                 ${send}
                 <button type="button" onclick="editDailyPlanRow('${key}')" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors" title="Edit" aria-label="Edit ${name}">
                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
@@ -1717,6 +1720,7 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${product ? escapeHtml(product.name) : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(employeeName(task.assignedById) || task.assignedBy || '—')}</td>
             <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
             <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
             <td class="py-3 px-3">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
@@ -1777,7 +1781,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 6 : 7) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 6 : 8) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -2163,6 +2167,12 @@ window.openDailyPlanAddTask = function() {
     if (!canManageTasks || dailyPlanState.loading) return;
     const search = document.getElementById('dp-add-search');
     if (search) search.value = '';
+    const productFilter = document.getElementById('dp-add-product');
+    if (productFilter) {
+        productFilter.innerHTML = '<option value="all">All products</option>' + dailyPlanAddableTasks()
+            .map(({ product }) => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
+        productFilter.value = 'all';
+    }
     renderDailyPlanAddList();
     openModal('modal-daily-plan-add-task');
 };
@@ -2172,8 +2182,9 @@ window.renderDailyPlanAddList = function() {
     const list = document.getElementById('dp-add-list');
     if (!list) return;
     const query = (document.getElementById('dp-add-search')?.value || '').trim().toLowerCase();
+    const productId = document.getElementById('dp-add-product')?.value || 'all';
     const ticked = new Set([...list.querySelectorAll('input[name="dp-add-task"]:checked')].map(box => box.value));
-    const groups = dailyPlanAddableTasks().map(({ product, tasks }) => ({
+    const groups = dailyPlanAddableTasks().filter(({ product }) => productId === 'all' || String(product.id) === productId).map(({ product, tasks }) => ({
         product,
         tasks: tasks.filter(task => !query || `${task.name} TASK-${task.id} ${product.name}`.toLowerCase().includes(query)),
     })).filter(group => group.tasks.length);
@@ -2197,7 +2208,7 @@ window.renderDailyPlanAddList = function() {
                     </label>`).join('')}
             </div>
         </section>`).join('')
-        : `<p class="py-8 text-center text-sm text-slate-400">${query ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
+        : `<p class="py-8 text-center text-sm text-slate-400">${query || productId !== 'all' ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
 };
 
 /**
@@ -2316,6 +2327,33 @@ window.sendDailyPlanRow = async function(key) {
         showToast('Sending to Telegram…');
     } catch (err) {
         showToast(err.message || 'Could not send this row.');
+    }
+};
+
+/**
+ * Copy the plan (or one row of it) as plain text, ready to paste into any Telegram chat. The text comes from the
+ * server so it is exactly what Send to Telegram would post. The plan has to be saved first.
+ */
+window.copyDailyPlanTelegram = async function(key = null) {
+    if (!dailyPlanState.saved) return showToast('Save the plan first.');
+    let itemId = null;
+    if (key !== null) {
+        const saved = dailyPlanState.saved.items.find(item => (item.taskId == null ? `plan-${item.id}` : String(item.taskId)) === key);
+        if (!saved) return showToast('Save the plan first.');
+        itemId = saved.id;
+    }
+    const query = new URLSearchParams({ scope: dailyPlanState.view });
+    if (itemId !== null) query.set('item_id', itemId);
+    try {
+        const body = await AxisAPI.request(`${AxisAPI.url('daily-plans.text', dailyPlanState.date)}?${query}`, 'GET');
+        const message = key === null ? 'Copied the plan for Telegram' : 'Copied this row for Telegram';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(body.text).then(() => showToast(message), () => fallbackCopy(body.text, message));
+        } else {
+            fallbackCopy(body.text, message);
+        }
+    } catch (err) {
+        showToast(err.message || 'Could not copy the plan.');
     }
 };
 
@@ -8538,14 +8576,14 @@ window.copyReportTelegramById = function(id, e) {
     }
 };
 
-function fallbackCopy(text) {
+function fallbackCopy(text, message = 'Copied Telegram report to clipboard!') {
     const ta = document.createElement('textarea');
     ta.value = text;
     document.body.appendChild(ta);
     ta.select();
     try {
         document.execCommand('copy');
-        showToast('Copied Telegram report to clipboard!');
+        showToast(message);
     } catch (e) {
         showToast('Failed to copy');
     }

@@ -100,6 +100,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/daily-plans/{date}', [DailyPlanController::class, 'show'])->name('daily-plans.show');
         Route::put('/daily-plans/{date}', [DailyPlanController::class, 'update'])->name('daily-plans.update');
+        Route::get('/daily-plans/{date}/text', [DailyPlanController::class, 'copyText'])->name('daily-plans.text');
         Route::post('/daily-plans/{date}/send', [DailyPlanController::class, 'send'])->name('daily-plans.send');
 
         Route::post('/cto-reports', [CtoReportController::class, 'store'])->name('reports.store');

@@ -68,6 +68,14 @@ class DailyPlan extends Model
     }
 
     /**
+     * The same message as plain text (no HTML tags), for pasting into any Telegram chat by hand.
+     */
+    public function toPlainTelegramText(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
+    {
+        return html_entity_decode(strip_tags($this->toTelegramMessage($scope, $itemId)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
      * The plan as a Telegram HTML message, grouped by product and kept within Telegram's length limit.
      * The scope picks what is listed: everything, only the plans that live in the Daily Plan, or only the tasks.
      * With an item id, only that one plan or task is listed.
@@ -81,7 +89,7 @@ class DailyPlan extends Model
             $scope = $this->items->firstWhere('id', $itemId)?->isStandalone() ? self::SCOPE_PLANS : self::SCOPE_TASKS;
         }
 
-        $header = ['📋 <b>Daily Plan — '.$this->plan_date->format('D j M Y').'</b>'];
+        $header = ['<b>Daily Plan — '.$this->plan_date->format('D j M Y').'</b>'];
         if ($this->createdBy !== null) {
             $header[] = 'Assigned by: '.$this->escape($this->createdBy->name);
         }
@@ -109,7 +117,7 @@ class DailyPlan extends Model
             $projectName = $module->project?->name;
             $lines[] = ['text' => '', 'isTask' => false];
             $lines[] = [
-                'text' => '🔹 <b>'.$this->escape($module->name).'</b>'.($projectName ? ' ('.$this->escape($projectName).')' : ''),
+                'text' => '<b>'.$this->escape($module->name).'</b>'.($projectName ? ' ('.$this->escape($projectName).')' : ''),
                 'isTask' => false,
             ];
 
@@ -121,7 +129,7 @@ class DailyPlan extends Model
 
         if ($standaloneItems->isNotEmpty()) {
             $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = ['text' => $plansOnly ? '🔹 <b>Plans</b>' : '🔹 <b>Other plans</b>', 'isTask' => false];
+            $lines[] = ['text' => $plansOnly ? '<b>Plans</b>' : '<b>Other plans</b>', 'isTask' => false];
 
             foreach ($standaloneItems as $item) {
                 $number++;
@@ -162,34 +170,37 @@ class DailyPlan extends Model
 
         $indent = '      ';
         $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title);
-        $line .= "\n".$indent.'Assignee: '.$this->escape($item->assignee?->name ?? 'Unassigned');
+        $line .= "\n".$indent.'- Assignee: '.$this->escape($item->assignee?->name ?? 'Unassigned');
 
         if ($task !== null) {
-            $line .= "\n".$indent.'Priority: '.$task->priority->value;
+            $line .= "\n".$indent.'- Priority: '.$task->priority->value;
         }
 
         $deadline = $task?->deadline ?? $item->deadline;
         if ($deadline !== null) {
-            $line .= "\n".$indent.'Due: '.$deadline->format('j M');
+            $line .= "\n".$indent.'- Due: '.$deadline->format('j M');
         }
 
         if ($task !== null && filled($task->description)) {
             $descriptionLines = array_values(array_filter(
-                array_map('trim', preg_split('/\R/u', trim($task->description)) ?: []),
+                array_map(
+                    fn (string $descriptionLine): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($descriptionLine))),
+                    preg_split('/\R/u', trim($task->description)) ?: [],
+                ),
                 fn (string $descriptionLine): bool => $descriptionLine !== '',
             ));
 
             if ($descriptionLines !== []) {
-                $line .= "\n".$indent.'Description: '.$this->escape(array_shift($descriptionLines));
+                $line .= "\n".$indent.'- Description: '.$this->escape(array_shift($descriptionLines));
 
                 foreach ($descriptionLines as $descriptionLine) {
-                    $line .= "\n".$indent.$this->escape($descriptionLine);
+                    $line .= "\n".$indent.'- '.$this->escape($descriptionLine);
                 }
             }
         }
 
         foreach ($this->otherTasks($item) as $otherTask) {
-            $line .= "\n      • ".$this->escape($otherTask);
+            $line .= "\n".$indent.'- '.$this->escape($otherTask);
         }
 
         return $line;

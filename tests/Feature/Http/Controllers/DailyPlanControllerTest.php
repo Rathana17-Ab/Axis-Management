@@ -157,7 +157,7 @@ describe('update', function () {
         expect($plan->fresh()->toTelegramMessage())
             ->toContain('Other plans')
             ->toContain('Fix the invoice export')
-            ->toContain('Due: 3 Dec');
+            ->toContain('- Due: 3 Dec');
     });
 
     it('lists the other tasks under a plan in the Telegram message', function () {
@@ -170,8 +170,8 @@ describe('update', function () {
 
         expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
             ->toContain('Fix the invoice export')
-            ->toContain('• Write the export query')
-            ->toContain('• Add a test');
+            ->toContain('- Write the export query')
+            ->toContain('- Add a test');
     });
 
     it('lists only tasks, not plans, when the plan is sent from the Tasks list', function () {
@@ -196,7 +196,7 @@ describe('update', function () {
         DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id]);
 
         expect($plan->fresh()->toTelegramMessage(DailyPlan::SCOPE_TASKS))
-            ->toContain("Description: Check the output\n      Confirm &lt;b&gt;format&lt;/b&gt;");
+            ->toContain("- Description: Check the output\n      - Confirm &lt;b&gt;format&lt;/b&gt;");
     });
 
     it('posts a hand-written Telegram message for a plan exactly as typed, escaped', function () {
@@ -234,8 +234,8 @@ describe('update', function () {
             ->assertJsonPath('data.items.0.plan.description', "*Write the export query\n*Add a test");
 
         expect(DailyPlan::query()->sole()->toTelegramMessage(DailyPlan::SCOPE_PLANS))
-            ->toContain('• Write the export query')
-            ->toContain('• Add a test');
+            ->toContain('- Write the export query')
+            ->toContain('- Add a test');
     });
 
     it('lists only plans, not tasks, when the plan is sent from the Plans list', function () {
@@ -390,5 +390,40 @@ describe('send', function () {
             ->assertForbidden();
 
         Queue::assertNothingPushed();
+    });
+});
+
+describe('copy text', function () {
+    it('returns the Telegram message as plain text without HTML tags', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Fix <b>invoices</b> & export']);
+
+        $text = $this->actingAs(User::factory()->create())
+            ->getJson(route('admin.api.daily-plans.text', ['date' => '2026-12-02', 'scope' => DailyPlan::SCOPE_PLANS]))
+            ->assertOk()
+            ->json('text');
+
+        expect($text)
+            ->toContain('Daily Plan — Wed 2 Dec 2026')
+            ->toContain('Fix <b>invoices</b> & export')
+            ->not->toContain('&amp;')
+            ->not->toContain('<b>Daily Plan');
+    });
+
+    it('limits the text to one row when an item id is given', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $item = DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'First plan']);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Second plan']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('admin.api.daily-plans.text', ['date' => '2026-12-02', 'item_id' => $item->id]))
+            ->assertOk()
+            ->assertJsonPath('text', fn (string $text): bool => str_contains($text, 'First plan') && ! str_contains($text, 'Second plan'));
+    });
+
+    it('returns 404 when the date has no plan', function () {
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('admin.api.daily-plans.text', '2026-12-09'))
+            ->assertNotFound();
     });
 });
