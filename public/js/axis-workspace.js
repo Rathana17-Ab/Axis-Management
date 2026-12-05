@@ -1209,7 +1209,7 @@ function renderDashboard() {
     renderDashboardModules();
 }
 
-/** The Actions cell of a Set Up row. The cell is right-aligned, like its header; nothing renders without buttons. */
+/** The Actions cell of a Set Up row: plain icons, right-aligned like the header. Nothing renders without buttons. */
 function setupRowActionsHtml(name, buttonsHtml) {
     if (!buttonsHtml.trim()) return '';
     return `<div class="axis-row-actions" role="group" aria-label="Actions for ${escapeHtml(name)}">${buttonsHtml}</div>`;
@@ -1243,7 +1243,7 @@ function renderSetupPage() {
                 <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(product.projectName || '—')}</td>
                 <td class="py-3 px-3">${readOnlyTaskStatusHtml(product.status, product.name)}</td>
                 <td class="py-3 px-3 text-right whitespace-nowrap">
-                    ${setupRowActionsHtml(product.name, moduleEditDeleteButtonsHtml(product))}
+                    ${setupRowActionsHtml(product.name, moduleManageButtonsHtml(product))}
                 </td>
             </tr>`).join('')
         : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No products yet.</td></tr>';
@@ -1686,19 +1686,22 @@ function dailyPlanAssigneeHtml(key, name, userId) {
 function dailyPlanActionsHtml(key, task, name) {
     if (!canManageTasks) return '';
     const send = telegramConfigured
-        ? `<button type="button" onclick="sendDailyPlanRow('${key}')" class="axis-row-btn" title="Send to Telegram" aria-label="Send ${name} to Telegram">
-               <i class="fa-brands fa-telegram" aria-hidden="true"></i>
+        ? `<button type="button" onclick="sendDailyPlanRow('${key}')" class="p-1.5 rounded-lg text-sky-400 hover:text-sky-200 text-xs transition-colors" title="Send to Telegram" aria-label="Send ${name} to Telegram">
+                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
             </button>`
         : '';
+    const removeLabel = task.standalone ? 'Delete' : 'Remove from the plan';
     return `
         <td class="py-3 px-3 text-right whitespace-nowrap">
-            ${send}
-            <button type="button" onclick="editDailyPlanRow('${key}')" class="axis-row-btn" title="Edit" aria-label="Edit ${name}">
-                <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
-            </button>
-            <button type="button" onclick="removeDailyPlanTask('${key}')" class="axis-row-btn axis-row-btn--danger" title="${task.standalone ? 'Delete' : 'Remove from the plan'}" aria-label="${task.standalone ? 'Delete' : 'Remove'} ${name}${task.standalone ? '' : ' from the plan'}">
-                <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-            </button>
+            <div class="flex items-center justify-end gap-1">
+                ${send}
+                <button type="button" onclick="editDailyPlanRow('${key}')" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors" title="Edit" aria-label="Edit ${name}">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" onclick="removeDailyPlanTask('${key}')" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors" title="${removeLabel}" aria-label="${removeLabel}: ${name}">
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                </button>
+            </div>
         </td>`;
 }
 
@@ -1901,14 +1904,19 @@ function renderDailyPlanControls(rows) {
     if (hint) hint.textContent = telegramConfigured ? '' : "Telegram isn't set up yet, so the plan is only saved.";
 }
 
-window.setDailyPlanAssignee = function(key, value) {
+/** Change who a row is assigned to and save it straight away (not posted to Telegram). */
+window.setDailyPlanAssignee = async function(key, value) {
     if (!canManageTasks) return;
     const name = dailyPlanRows().find(row => row.key === key)?.task.name || 'the task';
-    editDailyPlanRows(items => {
-        const item = items.find(x => dailyPlanItemKey(x) === key);
-        if (item) item.userId = value ? Number(value) : null;
-    });
-    showToast(`${employeeName(value) || 'Nobody'} assigned to ${name} · not saved yet`);
+    try {
+        await persistDailyPlanChange(items => {
+            const item = items.find(x => dailyPlanItemKey(x) === key);
+            if (item) item.userId = value ? Number(value) : null;
+        });
+        showToast(`${employeeName(value) || 'Nobody'} assigned to ${name}`);
+    } catch (err) {
+        showToast(err.message || 'Could not change the assignee. It is back to what was saved.');
+    }
 };
 
 /**
@@ -5496,16 +5504,22 @@ window.openProjectDetails = function(projectId) {
     set('customer', [p.customer, (p.customerSub || '').replace(/^\((.*)\)$/, '$1')].filter(Boolean).join(' · '));
     set('product', p.product || '—');
     set('status', p.status);
+    const statusEl = d.querySelector('[data-project-view="status"]');
+    if (statusEl) statusEl.className = `inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PROJECT_STATUS_STYLES[p.status] || PROJECT_STATUS_STYLES['Processing']}`;
     set('manager', p.manager || '—');
+    set('managerAvatar', p.manager ? initialsOf(p.manager) : '—');
     set('startDate', fmt(p.startDate));
     set('description', p.description || '—');
     set('deadline', fmt(p.deadline));
+    set('deadlineShort', fmt(p.deadline));
     set('maintEnd', p.maintEnd && p.maintEnd !== '-' ? p.maintEnd : '—');
     set('timeLeft', deadlineInfo(p).text);
     set('tasksDone', String(done));
     set('tasksTotal', String((p.tasks || []).length));
     set('progress', pct + '%');
     d.querySelector('[data-project-view="progressBar"]').style.width = pct + '%';
+    // Video products are not tracked task by task, so they show no progress.
+    d.querySelectorAll('[data-project-view-block]').forEach(el => el.classList.toggle('hidden', isVideoProduct(p)));
     d.querySelector('[data-project-view="team"]').innerHTML = (p.team || []).map(m => `
         <span class="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-sm text-slate-200">
             <span class="w-6 h-6 rounded-full ${avatarToneFor(m)} text-xs font-semibold inline-flex items-center justify-center">${escapeHtml(initialsOf(m))}</span>${escapeHtml(m)}
@@ -8673,13 +8687,15 @@ function renderTeamDirectory() {
                     </td>
                     <td class="py-3 px-3 text-center text-xs text-slate-300">${department.memberCount ?? 0}</td>
                     ${canManageTeam ? `
-                    <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
-                        <button type="button" onclick="openDepartmentEdit(${department.id})" class="axis-row-btn" title="Edit department" aria-label="Edit ${escapeHtml(department.name)}">
-                            <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
+                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-1">
+                        <button type="button" onclick="openDepartmentEdit(${department.id})" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors" title="Edit department" aria-label="Edit ${escapeHtml(department.name)}">
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
-                        <button type="button" onclick="deleteDepartment(${department.id})" class="axis-row-btn axis-row-btn--danger" title="Remove department" aria-label="Remove ${escapeHtml(department.name)}">
-                            <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                        <button type="button" onclick="deleteDepartment(${department.id})" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors" title="Remove department" aria-label="Remove ${escapeHtml(department.name)}">
+                            <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
                         </button>
+                    </div>
                     </td>` : ''}
                 </tr>
             `).join('')
@@ -8697,13 +8713,15 @@ function renderTeamDirectory() {
                     </td>
                     <td class="py-3 px-3 text-center text-xs text-slate-300">${position.memberCount ?? 0}</td>
                     ${canManageTeam ? `
-                    <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
-                        <button type="button" onclick="openPositionEdit(${position.id})" class="axis-row-btn" title="Edit position" aria-label="Edit ${escapeHtml(position.name)}">
-                            <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
+                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-1">
+                        <button type="button" onclick="openPositionEdit(${position.id})" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors" title="Edit position" aria-label="Edit ${escapeHtml(position.name)}">
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
-                        <button type="button" onclick="deletePosition(${position.id})" class="axis-row-btn axis-row-btn--danger" title="Remove position" aria-label="Remove ${escapeHtml(position.name)}">
-                            <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                        <button type="button" onclick="deletePosition(${position.id})" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors" title="Remove position" aria-label="Remove ${escapeHtml(position.name)}">
+                            <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
                         </button>
+                    </div>
                     </td>` : ''}
                 </tr>
             `).join('')
@@ -8766,21 +8784,23 @@ window.renderTeamTable = function() {
                     </span>`}
                 </div>
             </td>
-            <td class="py-3.5 px-3 text-center whitespace-nowrap space-x-1.5">
-                <button type="button" onclick="openTeamMemberDetails(${m.id})" class="axis-row-btn"
+            <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                <div class="flex items-center justify-center gap-1">
+                <button type="button" onclick="openTeamMemberDetails(${m.id})" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 text-xs transition-colors"
                     title="View details" aria-label="View details for ${escapeHtml(m.name)}">
-                    <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
                 </button>
                 ${canManageTeam ? `
-                <button type="button" onclick="openTeamMemberEdit(${m.id})" class="axis-row-btn"
+                <button type="button" onclick="openTeamMemberEdit(${m.id})" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors"
                     title="Edit member" aria-label="Edit ${escapeHtml(m.name)}">
-                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                 </button>
                 ${currentUser?.id !== m.id ? `
-                <button type="button" onclick="deleteTeamMember(${m.id})" class="axis-row-btn axis-row-btn--danger"
+                <button type="button" onclick="deleteTeamMember(${m.id})" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors"
                     title="Remove member" aria-label="Remove ${escapeHtml(m.name)}">
-                    <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
                 </button>` : ''}` : ''}
+                </div>
             </td>
         </tr>
     `).join('');

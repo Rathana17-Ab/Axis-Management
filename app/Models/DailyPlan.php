@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\TaskPriority;
 use App\Enums\TelegramDeliveryStatus;
 use Database\Factories\DailyPlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -161,23 +160,18 @@ class DailyPlan extends Model
             return '  '.$number.'. '.implode("\n      ", $rawLines);
         }
 
-        $details = [$this->escape($item->assignee?->name ?? 'Unassigned')];
+        $indent = '      ';
+        $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title);
+        $line .= "\n".$indent.'Assignee: '.$this->escape($item->assignee?->name ?? 'Unassigned');
 
         if ($task !== null) {
-            $priorityIcon = match ($task->priority) {
-                TaskPriority::High => '🔴',
-                TaskPriority::Medium => '🟡',
-                TaskPriority::Low => '🟢',
-            };
-            $details[] = $priorityIcon.' '.$task->priority->value;
+            $line .= "\n".$indent.'Priority: '.$task->priority->value;
         }
 
         $deadline = $task?->deadline ?? $item->deadline;
         if ($deadline !== null) {
-            $details[] = 'due '.$deadline->format('j M');
+            $line .= "\n".$indent.'Due: '.$deadline->format('j M');
         }
-
-        $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title).' — '.implode(' · ', $details);
 
         if ($task !== null && filled($task->description)) {
             $descriptionLines = array_values(array_filter(
@@ -186,10 +180,10 @@ class DailyPlan extends Model
             ));
 
             if ($descriptionLines !== []) {
-                $line .= "\n      Description: ".$this->escape(array_shift($descriptionLines));
+                $line .= "\n".$indent.'Description: '.$this->escape(array_shift($descriptionLines));
 
                 foreach ($descriptionLines as $descriptionLine) {
-                    $line .= "\n      ".$this->escape($descriptionLine);
+                    $line .= "\n".$indent.$this->escape($descriptionLine);
                 }
             }
         }

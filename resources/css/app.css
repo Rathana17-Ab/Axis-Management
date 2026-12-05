@@ -82,3 +82,21 @@
     font-weight: 650;
     color: #132033;
 }
+
+/*
+ * Global reduced-motion safety net. Loaded last and unlayered so it overrides
+ * every decorative animation/transition (including !important icon effects)
+ * for users who ask the OS to reduce motion. End states are still applied.
+ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        animation-delay: 0s !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+    }
+}

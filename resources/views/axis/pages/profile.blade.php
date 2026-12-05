@@ -7,96 +7,119 @@
                         <p class="text-xs text-slate-300/90">Your account details and sign-in access.</p>
                     </div>
 
-                    <section class="ent-card axis-profile-card" aria-labelledby="profile-heading">
-                        @if (session('status'))
-                            <div class="border-b border-sky-400/15 px-5 py-3 text-xs text-emerald-300" role="status">
-                                {{ session('status') }}
-                            </div>
-                        @endif
+                    @if (session('status'))
+                        <div class="ent-card axis-profile-card px-5 py-3 text-xs text-emerald-300" role="status">
+                            {{ session('status') }}
+                        </div>
+                    @endif
 
-                        <div class="px-6 py-6">
-                            <!-- Identity -->
-                            <div class="flex flex-col gap-6 md:flex-row md:items-start">
-                                <div class="w-28 shrink-0">
-                                    @if ($currentUser?->avatarUrl)
-                                        <button type="button" onclick="openModal('modal-profile-photo')"
-                                                style="border:0;background:none;padding:0;cursor:zoom-in"
-                                                aria-label="View {{ $currentUser->name }}'s profile photo">
-                                            <img src="{{ $currentUser->avatarUrl }}"
-                                                 alt="{{ $currentUser->name }}'s profile photo"
-                                                 class="aspect-square w-28 rounded-2xl border border-sky-400/20 bg-sky-500/10 object-cover">
-                                        </button>
-                                    @else
-                                        <span class="axis-sidebar__avatar !h-28 !w-28 !rounded-2xl !text-2xl" aria-hidden="true">
-                                            {{ $currentUser?->initials }}
-                                        </span>
+                    @php
+                        $presence = $currentUser?->getAttribute('presence') ?? ['state' => 'offline', 'label' => 'offline', 'lastSeenAt' => null];
+                    @endphp
+
+                    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+                        <!-- Identity summary -->
+                        <section class="ent-card axis-profile-card flex flex-col items-center px-6 py-6 text-center" aria-labelledby="profile-heading">
+                            @if ($currentUser?->avatarUrl)
+                                <button type="button" onclick="openModal('modal-profile-photo')"
+                                        style="border:0;background:none;padding:0;cursor:zoom-in"
+                                        aria-label="View {{ $currentUser->name }}'s profile photo">
+                                    <img src="{{ $currentUser->avatarUrl }}"
+                                         alt="{{ $currentUser->name }}'s profile photo"
+                                         class="aspect-square w-28 rounded-full border-2 border-sky-400/25 bg-sky-500/10 object-cover">
+                                </button>
+                            @else
+                                <span class="axis-sidebar__avatar !h-28 !w-28 !rounded-full !text-2xl" aria-hidden="true">
+                                    {{ $currentUser?->initials }}
+                                </span>
+                            @endif
+
+                            <h2 id="profile-heading" class="mt-4 max-w-full truncate text-base font-bold text-white">{{ $currentUser?->name }}</h2>
+                            <p class="mt-1 text-xs text-slate-400">{{ $currentUser?->job_title ?: 'Team member' }}</p>
+
+                            <div class="mt-3 flex flex-wrap items-center justify-center gap-3">
+                                <span @class([
+                                    'inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border',
+                                    'text-emerald-300 bg-emerald-500/10 border-emerald-400/25' => $currentUser?->status?->value === 'active',
+                                    'text-amber-300 bg-amber-500/10 border-amber-400/25' => $currentUser?->status?->value !== 'active',
+                                ])>{{ $currentUser?->status ? ucfirst($currentUser->status->value) : '—' }}</span>
+                                <span class="axis-presence axis-presence--{{ $presence['state'] }}" title="{{ $presence['lastSeenAt'] ? 'Last seen '.$presence['lastSeenAt'] : 'No sign-in recorded' }}">
+                                    <span class="axis-presence__dot" aria-hidden="true"></span>
+                                    <span>{{ $presence['label'] }}</span>
+                                </span>
+                            </div>
+
+                            <dl class="mt-5 w-full border-t border-sky-400/15 text-left">
+                                <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
+                                    <dt class="axis-detail__label shrink-0">Login username</dt>
+                                    <dd class="axis-detail__value mt-0 min-w-0 break-all text-right text-[13px]">{{ $currentUser?->email ?: '—' }}</dd>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
+                                    <dt class="axis-detail__label shrink-0">Department</dt>
+                                    <dd class="axis-detail__value mt-0 min-w-0 text-right text-[13px]">{{ ($currentUser?->departmentRecord?->name ?? $currentUser?->department) ?: '—' }}</dd>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
+                                    <dt class="axis-detail__label shrink-0">Position</dt>
+                                    <dd class="axis-detail__value mt-0 min-w-0 text-right text-[13px]">{{ $currentUser?->positionRecord?->name ?? ($currentUser?->position?->value === 'leader' ? 'Leader' : 'Developer') }}</dd>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-4 border-b border-sky-400/10 py-2.5">
+                                    <dt class="axis-detail__label shrink-0">Sign-in access</dt>
+                                    <dd class="axis-detail__value mt-0 min-w-0 text-right text-[13px]">{{ $currentUser?->can_login ? 'Enabled' : 'Locked' }}</dd>
+                                </div>
+                                <div class="py-2.5">
+                                    <dt class="axis-detail__label">Description</dt>
+                                    <dd class="axis-detail__value text-[13px]">{{ $currentUser?->description ?: '—' }}</dd>
+                                </div>
+                            </dl>
+
+                            <form method="POST" action="{{ route('logout') }}" class="mt-2 w-full">
+                                @csrf
+                                <button type="submit" id="profile-sign-out" class="btn-glass flex h-10 w-full items-center justify-center gap-2 px-4 text-xs font-semibold" aria-label="Sign out">
+                                    <i class="fa-solid fa-right-from-bracket text-[11px] text-rose-300" aria-hidden="true"></i>
+                                    <span>Sign out</span>
+                                </button>
+                            </form>
+                        </section>
+
+                        <!-- Settings -->
+                        <div class="min-w-0 space-y-5">
+                            <!-- Profile photo -->
+                            <section class="ent-card axis-profile-card px-6 py-5" aria-labelledby="profile-photo-heading">
+                                <h3 id="profile-photo-heading" class="text-sm font-bold text-white">Profile photo</h3>
+                                <p class="axis-field__hint !mt-1">JPG, PNG or WebP. Max 2 MB.</p>
+
+                                <div class="mt-4 flex flex-wrap items-start gap-3">
+                                    <form method="POST" action="{{ route('admin.profile.photo.store') }}" enctype="multipart/form-data" class="flex flex-wrap items-start gap-3">
+                                        @csrf
+                                        <div class="min-w-0">
+                                            <input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
+                                                   class="hidden" onchange="updateProfilePhotoLabel(this)">
+                                            <label for="profile-photo" class="btn-glass flex h-10 cursor-pointer select-none items-center justify-center px-4 text-xs font-semibold">Choose file</label>
+                                            <p id="profile-photo-name" class="axis-field__hint break-all" title="No file chosen">No file chosen</p>
+                                            @error('photo')
+                                                <p class="axis-field__error">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                        <button type="submit" id="profile-photo-upload" class="btn-glass h-10 px-4 text-xs font-semibold">Upload photo</button>
+                                    </form>
+
+                                    @if ($currentUser?->avatar_path)
+                                        <form method="POST" action="{{ route('admin.profile.photo.destroy') }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-glass h-10 px-4 text-xs font-semibold text-rose-300">Remove photo</button>
+                                        </form>
                                     @endif
                                 </div>
-
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-start justify-between gap-4">
-                                        <div class="min-w-0">
-                                            <h2 id="profile-heading" class="text-base font-bold text-white truncate">{{ $currentUser?->name }}</h2>
-                                            <p class="text-xs text-slate-400 mt-1">{{ $currentUser?->job_title ?: 'Team member' }}</p>
-                                        </div>
-                                        @php
-                                            $presence = $currentUser?->getAttribute('presence') ?? ['state' => 'offline', 'label' => 'offline', 'lastSeenAt' => null];
-                                        @endphp
-                                        <div class="flex flex-col items-end gap-1">
-                                            <span @class([
-                                                'inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border',
-                                                'text-emerald-300 bg-emerald-500/10 border-emerald-400/25' => $currentUser?->status?->value === 'active',
-                                                'text-amber-300 bg-amber-500/10 border-amber-400/25' => $currentUser?->status?->value !== 'active',
-                                            ])>{{ $currentUser?->status ? ucfirst($currentUser->status->value) : '—' }}</span>
-                                            <span class="axis-presence axis-presence--{{ $presence['state'] }}" title="{{ $presence['lastSeenAt'] ? 'Last seen '.$presence['lastSeenAt'] : 'No sign-in recorded' }}">
-                                                <span class="axis-presence__dot" aria-hidden="true"></span>
-                                                <span>{{ $presence['label'] }}</span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Profile photo -->
-                            <div class="mt-6 border-t border-sky-400/15 pt-5">
-                                <div class="flex flex-col gap-4 justify-between md:flex-row md:items-start">
-                                    <div class="min-w-0">
-                                        <h3 class="text-sm font-bold text-white">Profile photo</h3>
-                                        <p class="axis-field__hint">JPG, PNG or WebP. Max 2 MB.</p>
-                                    </div>
-                                    <div class="flex flex-wrap items-start gap-4">
-                                        <form method="POST" action="{{ route('admin.profile.photo.store') }}" enctype="multipart/form-data" class="flex flex-wrap items-start gap-4">
-                                            @csrf
-                                            <div class="min-w-0 max-w-xs flex-1">
-                                                <input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
-                                                       class="hidden" onchange="updateProfilePhotoLabel(this)">
-                                                <label for="profile-photo" class="btn-glass flex h-10 w-full cursor-pointer select-none items-center justify-center text-xs font-semibold">Choose file</label>
-                                                <p id="profile-photo-name" class="axis-field__hint break-all" title="No file chosen">No file chosen</p>
-                                                @error('photo')
-                                                    <p class="axis-field__error">{{ $message }}</p>
-                                                @enderror
-                                            </div>
-                                            <button type="submit" id="profile-photo-upload" class="btn-glass h-10 px-4 text-xs font-semibold">Upload photo</button>
-                                        </form>
-
-                                        @if ($currentUser?->avatar_path)
-                                            <form method="POST" action="{{ route('admin.profile.photo.destroy') }}">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn-glass h-10 px-4 text-xs font-semibold text-rose-300">Remove photo</button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
+                            </section>
 
                             <!-- Display name -->
-                            <form method="POST" action="{{ route('admin.profile.name.update') }}" class="mt-6 border-t border-sky-400/15 pt-5">
+                            <form method="POST" action="{{ route('admin.profile.name.update') }}" class="ent-card axis-profile-card px-6 py-5">
                                 @csrf
                                 @method('PATCH')
 
                                 <h3 class="text-sm font-bold text-white">Your name</h3>
-                                <p class="text-xs text-slate-400 mt-1">This is the name your team sees.</p>
+                                <p class="axis-field__hint !mt-1">This is the name your team sees.</p>
 
                                 <div class="mt-4 max-w-md">
                                     <label for="profile-name" class="axis-field__label">Name</label>
@@ -113,41 +136,13 @@
                                 </div>
                             </form>
 
-                            <!-- Account details -->
-                            <dl class="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-sky-400/15 pt-5 sm:grid-cols-2">
-                                <div class="min-w-0">
-                                    <dt class="axis-detail__label">Login username</dt>
-                                    <dd class="axis-detail__value break-all">{{ $currentUser?->email ?: '—' }}</dd>
-                                </div>
-                                <div class="min-w-0">
-                                    <dt class="axis-detail__label">Department</dt>
-                                    <dd class="axis-detail__value">{{ ($currentUser?->departmentRecord?->name ?? $currentUser?->department) ?: '—' }}</dd>
-                                </div>
-                                <div class="min-w-0">
-                                    <dt class="axis-detail__label">Position</dt>
-                                    <dd class="axis-detail__value">{{ $currentUser?->positionRecord?->name ?? ($currentUser?->position?->value === 'leader' ? 'Leader' : 'Developer') }}</dd>
-                                </div>
-                                <div class="min-w-0">
-                                    <dt class="axis-detail__label">Sign-in access</dt>
-                                    <dd class="axis-detail__value">{{ $currentUser?->can_login ? 'Enabled' : 'Locked' }}</dd>
-                                </div>
-                                <div class="min-w-0 sm:col-span-2">
-                                    <dt class="axis-detail__label">Description</dt>
-                                    <dd class="axis-detail__value">{{ $currentUser?->description ?: '—' }}</dd>
-                                </div>
-                            </dl>
-
                             <!-- Change password -->
-                            <form method="POST" action="{{ route('admin.profile.password.update') }}" class="mt-6 border-t border-sky-400/15 pt-5">
+                            <form method="POST" action="{{ route('admin.profile.password.update') }}" class="ent-card axis-profile-card px-6 py-5">
                                 @csrf
                                 @method('PATCH')
 
-                                <div class="flex flex-wrap items-start justify-between gap-3">
-                                    <div>
-                                        <h3 class="text-sm font-bold text-white">Change password</h3>
-                                        <p class="text-xs text-slate-400 mt-1">Confirm your current password before choosing a new one.</p>
-                                    </div>
-                                </div>
+                                <h3 class="text-sm font-bold text-white">Change password</h3>
+                                <p class="axis-field__hint !mt-1">Confirm your current password before choosing a new one.</p>
 
                                 <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                                     <div class="min-w-0">
@@ -176,22 +171,12 @@
                                 </div>
 
                                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-                                    <p class="axis-field__hint">At least 8 characters with upper and lower case letters and a number.</p>
+                                    <p class="axis-field__hint !mt-0">At least 8 characters with upper and lower case letters and a number.</p>
                                     <button type="submit" id="profile-password-update" class="btn-primary-glass h-10 px-4 text-xs font-semibold">Update password</button>
                                 </div>
                             </form>
                         </div>
-
-                        <div class="flex justify-end border-t border-sky-400/15 px-6 py-4">
-                            <form method="POST" action="{{ route('logout') }}">
-                                @csrf
-                                <button type="submit" id="profile-sign-out" class="btn-glass h-10 px-4 text-xs font-semibold flex items-center gap-2" aria-label="Sign out">
-                                    <i class="fa-solid fa-right-from-bracket text-[11px] text-rose-300" aria-hidden="true"></i>
-                                    <span>Sign out</span>
-                                </button>
-                            </form>
-                        </div>
-                    </section>
+                    </div>
 
                     @if ($currentUser?->avatarUrl)
                         <div id="modal-profile-photo" class="axis-modal-overlay fixed inset-0 z-[245] hidden items-center justify-center p-4"

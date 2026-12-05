@@ -31,13 +31,13 @@
 
         </main>
     </div>
-    <div id="axis-scroll-controls" class="fixed bottom-20 right-4 z-[60] hidden flex flex-col gap-1"
+    <div id="axis-scroll-controls" class="fixed bottom-3 right-2 z-[60] hidden flex flex-col gap-1 opacity-50 transition-opacity hover:opacity-100 focus-within:opacity-100"
          role="group" aria-label="Page scroll controls">
-        <button type="button" id="axis-scroll-top" class="axis-topbar-icon-btn !h-8 !w-8 !text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+        <button type="button" id="axis-scroll-top" class="axis-topbar-icon-btn !h-7 !w-7 !rounded-lg !text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Scroll to top" title="Scroll to top" onclick="scrollWorkspaceMain('top')">
             <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
         </button>
-        <button type="button" id="axis-scroll-bottom" class="axis-topbar-icon-btn !h-8 !w-8 !text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+        <button type="button" id="axis-scroll-bottom" class="axis-topbar-icon-btn !h-7 !w-7 !rounded-lg !text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Scroll to bottom" title="Scroll to bottom" onclick="scrollWorkspaceMain('bottom')">
             <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
         </button>

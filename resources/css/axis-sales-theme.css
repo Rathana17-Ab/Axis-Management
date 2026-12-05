@@ -1620,3 +1620,42 @@ html.axis-drawer-open #toast-container { bottom: 92px; }
 .axis-field__hint { color: #94a3b8; }
 input::placeholder,
 textarea::placeholder { color: rgba(255, 255, 255, 0.68); }
+
+
+/* Set Up overview: plain row actions with no box behind them, like the Reports table. */
+html #setup-projects-tbody .axis-row-actions,
+html #setup-products-tbody .axis-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+html #setup-projects-tbody .axis-row-btn,
+html #setup-products-tbody .axis-row-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: #fbbf24;
+}
+html #setup-projects-tbody .axis-row-btn > i,
+html #setup-products-tbody .axis-row-btn > i { font-size: 12px; }
+html #setup-projects-tbody .axis-row-btn:hover,
+html #setup-products-tbody .axis-row-btn:hover { background: transparent; border-color: transparent; color: #fde68a; }
+html #setup-projects-tbody .axis-row-btn--danger,
+html #setup-products-tbody .axis-row-btn--danger { color: #fb7185; }
+html #setup-projects-tbody .axis-row-btn--danger:hover,
+html #setup-products-tbody .axis-row-btn--danger:hover { background: transparent; color: #fda4af; }
+html #setup-projects-tbody .axis-row-btn[title="Product details"],
+html #setup-products-tbody .axis-row-btn[title="Product details"] { color: #94a3b8; }
+html #setup-projects-tbody .axis-row-btn[title="Product details"]:hover,
+html #setup-products-tbody .axis-row-btn[title="Product details"]:hover { color: #e2e8f0; }
+html:not(.dark) #setup-projects-tbody .axis-row-btn,
+html:not(.dark) #setup-products-tbody .axis-row-btn { color: #b45309; }
+html:not(.dark) #setup-projects-tbody .axis-row-btn:hover,
+html:not(.dark) #setup-products-tbody .axis-row-btn:hover { background: transparent; color: #78350f; }
+html:not(.dark) #setup-projects-tbody .axis-row-btn--danger,
+html:not(.dark) #setup-products-tbody .axis-row-btn--danger { color: var(--light-danger); }
+html:not(.dark) #setup-projects-tbody .axis-row-btn--danger:hover,
+html:not(.dark) #setup-products-tbody .axis-row-btn--danger:hover { background: transparent; color: #7f1d1d; }
+html:not(.dark) #setup-projects-tbody .axis-row-btn[title="Product details"],
+html:not(.dark) #setup-products-tbody .axis-row-btn[title="Product details"] { color: #475569; }
+html #setup-projects-tbody .axis-row-actions,
+html #setup-products-tbody .axis-row-actions { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }

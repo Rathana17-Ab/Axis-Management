@@ -557,15 +557,6 @@ button:hover .fa-pause {
     filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.65));
 }
 
-/* 11. Active Navigation Item Icon: Continuous Subtle Breathing Glow */
-@keyframes navIconActiveBreathe {
-    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.35)); }
-    50%      { transform: scale(1.12); filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.75)); }
-}
-.sb-nav-item.nav-active .sb-icon {
-    animation: navIconActiveBreathe 2.8s ease-in-out infinite;
-}
-
 /* 12. Click Burst Keyframe Classes (Triggered dynamically on click) */
 @keyframes iconClickPopSpin {
     0%   { transform: scale(0.72) rotate(-25deg); }

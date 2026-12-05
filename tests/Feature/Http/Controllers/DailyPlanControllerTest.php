@@ -157,7 +157,7 @@ describe('update', function () {
         expect($plan->fresh()->toTelegramMessage())
             ->toContain('Other plans')
             ->toContain('Fix the invoice export')
-            ->toContain('due 3 Dec');
+            ->toContain('Due: 3 Dec');
     });
 
     it('lists the other tasks under a plan in the Telegram message', function () {
