@@ -4249,6 +4249,18 @@ function initialsOf(name) {
     return String(name || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').substring(0, 2).toUpperCase();
 }
 
+/**
+ * Round avatar for a person: their profile photo when the team record has one, otherwise coloured initials.
+ * `id` (user id) is preferred over `name` for the lookup.
+ */
+function personAvatarHtml(name, id, sizeClass = 'w-8 h-8') {
+    const member = (teamMembers || []).find(m => (id && String(m.id) === String(id)) || (!id && name && m.name === name));
+    if (member?.avatarUrl) {
+        return `<img src="${escapeHtml(member.avatarUrl)}" alt="" aria-hidden="true" loading="lazy" class="${sizeClass} rounded-full object-cover shrink-0 border border-sky-400/25 bg-sky-500/10">`;
+    }
+    return `<span class="${sizeClass} rounded-full ${avatarToneFor(name)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(name))}</span>`;
+}
+
 /** Stable colour per person so the same name always gets the same avatar tone. */
 function avatarToneFor(name) {
     let hash = 0;
@@ -6776,7 +6788,7 @@ function readOnlyTaskProgressHtml(prog, barColor) {
 function readOnlyTaskAssigneeHtml(t) {
     return `
         <div class="flex items-center gap-3 w-[220px]">
-            <span class="w-8 h-8 rounded-full ${avatarToneFor(t.handler)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(t.handler))}</span>
+            ${personAvatarHtml(t.handler, t.employeeId)}
             <div class="min-w-0 flex-1 text-sm font-medium text-slate-100 truncate">${escapeHtml(t.handler || 'Unassigned')}</div>
         </div>`;
 }
@@ -6875,7 +6887,7 @@ function renderTaskRow(t) {
             <td class="py-3 px-3">
                 ${canManageTasks ? `
                 <div class="flex items-center gap-3 w-[220px]">
-                    <span class="w-8 h-8 rounded-full ${avatarToneFor(t.handler)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(t.handler))}</span>
+                    ${personAvatarHtml(t.handler, t.employeeId)}
                     <select onchange="updateTaskAssignment(${t.id}, 'emp_id', this.value)" title="Assignee: ${escapeHtml(t.handler || 'Unassigned')}. Click to change." aria-label="Assignee"
                         class="axis-assignee-select axis-person-field min-w-0 flex-1 ${t.employeeId ? '' : 'is-empty'}">${handlerOptions}</select>
                 </div>` : readOnlyTaskAssigneeHtml(t)}
@@ -7772,36 +7784,67 @@ window.renderReportsPage = function() {
         }
     }
 
-    // Populate Latest Developer Issue & Fix Feed in CTO Reports
+    renderReportsIssueFeed();
+};
+
+let reportsIssueFeedExpanded = false;
+const REPORTS_ISSUE_FEED_LIMIT = 5;
+
+/** "Latest issues & fixes" on the Reports page: one compact row per issue, open ones first. */
+function renderReportsIssueFeed() {
     const feedBox = document.getElementById('reports-dev-issues-feed');
-    if (feedBox) {
-        const allIssues = [];
-        projects.forEach(p => {
-            (p.tasks || []).forEach(t => {
-                (t.issues || []).forEach(iss => {
-                    allIssues.push({
-                        moduleName: p.name,
-                        projectId: p.id,
-                        taskId: t.id,
-                        taskName: t.name,
-                        ...iss
-                    });
-                });
+    if (!feedBox) return;
+    const allIssues = [];
+    projects.forEach(p => {
+        (p.tasks || []).forEach(t => {
+            (t.issues || []).forEach(iss => {
+                allIssues.push({ moduleName: p.name, projectId: p.id, taskId: t.id, taskName: t.name, ...iss });
             });
         });
+    });
+    const isFixed = item => item.status === 'Resolved';
+    // Array.sort is stable, so the original (newest-first) order is kept inside each group.
+    allIssues.sort((x, y) => Number(isFixed(x)) - Number(isFixed(y)));
 
-        feedBox.innerHTML = allIssues.slice(0, 6).map(item => `
-            <div onclick="openDevIssueDrawer(${item.taskId}, ${item.projectId})" class="p-3.5 rounded-xl bg-slate-950/65 border border-white/[0.08] hover:border-sky-400/35 cursor-pointer transition-all space-y-1.5">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="font-semibold text-sky-300">${escapeHtml(item.moduleName)} → <span class="text-white">${escapeHtml(item.taskName)}</span></span>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${item.status === 'Resolved' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/15 text-amber-300 border-amber-400/30'}">${escapeHtml(item.status)}</span>
-                </div>
-                <div class="text-xs text-slate-200"><strong class="text-rose-300">Issue:</strong> ${escapeHtml(item.encountered)}</div>
-                <div class="text-xs text-emerald-200/90"><strong class="text-emerald-300">Fix:</strong> ${escapeHtml(item.resolution)}</div>
-                <div class="text-xs text-slate-500 pt-1">By ${escapeHtml(item.author)} • ${escapeHtml(item.timestamp)}</div>
-            </div>
-        `).join('');
+    const openCount = allIssues.filter(item => !isFixed(item)).length;
+    const summaryEl = document.getElementById('reports-dev-issues-summary');
+    if (summaryEl) summaryEl.textContent = allIssues.length ? `${openCount} open · ${allIssues.length - openCount} fixed` : '';
+
+    if (!allIssues.length) {
+        feedBox.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">No issues have been logged yet.</p>';
+        return;
     }
+
+    const shown = reportsIssueFeedExpanded ? allIssues : allIssues.slice(0, REPORTS_ISSUE_FEED_LIMIT);
+    const rows = shown.map(item => {
+        const fixed = isFixed(item);
+        return `
+        <button type="button" onclick="openDevIssueDrawer(${item.taskId}, ${item.projectId})"
+            class="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-2 py-3 text-left transition-colors hover:bg-white/[0.04] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] md:items-start">
+            <span class="min-w-0">
+                <span class="block truncate text-xs font-semibold text-white">${escapeHtml(item.taskName)}</span>
+                <span class="block truncate text-xs text-slate-400">${escapeHtml(item.moduleName)}</span>
+            </span>
+            <span class="min-w-0 space-y-0.5 text-xs">
+                <span class="flex gap-2"><span class="w-8 shrink-0 text-slate-500">Issue</span><span class="truncate text-slate-200" title="${escapeHtml(item.encountered)}">${escapeHtml(item.encountered)}</span></span>
+                <span class="flex gap-2"><span class="w-8 shrink-0 text-slate-500">Fix</span><span class="truncate ${item.resolution ? 'text-slate-300' : 'text-slate-500'}" title="${escapeHtml(item.resolution || '')}">${escapeHtml(item.resolution || 'Not fixed yet')}</span></span>
+            </span>
+            <span class="flex items-center gap-2 text-xs md:flex-col md:items-end md:gap-0.5">
+                <span class="inline-flex items-center gap-1.5 font-medium ${fixed ? 'text-emerald-300' : 'text-amber-300'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${fixed ? 'Fixed' : 'Open'}</span>
+                <span class="whitespace-nowrap text-slate-500">${escapeHtml(item.author)} · ${escapeHtml(item.timestamp)}</span>
+            </span>
+        </button>`;
+    }).join('');
+
+    const toggle = allIssues.length > REPORTS_ISSUE_FEED_LIMIT
+        ? `<div class="pt-2 text-center"><button type="button" onclick="toggleReportsIssueFeed()" class="text-xs font-medium text-sky-300 hover:text-sky-200">${reportsIssueFeedExpanded ? 'Show fewer' : `View all ${allIssues.length}`}</button></div>`
+        : '';
+    feedBox.innerHTML = rows + toggle;
+}
+
+window.toggleReportsIssueFeed = function() {
+    reportsIssueFeedExpanded = !reportsIssueFeedExpanded;
+    renderReportsIssueFeed();
 };
 
 function formatShortDate(dateStr) {

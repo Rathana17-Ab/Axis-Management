@@ -52,12 +52,10 @@
                     </div>
 
                     <div class="ent-card p-5 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h2 class="text-sm font-bold text-white">Latest issues &amp; fixes</h2>
-                                <p class="text-xs text-slate-400">Pulled from the issue notes on every task.</p>
-                            </div>
+                        <div class="flex items-baseline justify-between gap-3">
+                            <h2 class="text-sm font-bold text-white">Latest issues &amp; fixes</h2>
+                            <span id="reports-dev-issues-summary" class="text-xs text-slate-400"></span>
                         </div>
-                        <div id="reports-dev-issues-feed" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                        <div id="reports-dev-issues-feed" class="divide-y divide-white/[0.06]"></div>
                     </div>
                 </div>
