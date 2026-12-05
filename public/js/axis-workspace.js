@@ -135,6 +135,144 @@ async function refreshPresence() {
 // =====================================================================
 // 2. UNIVERSAL CSRF FETCH WRAPPER (`window.AxisAPI`)
 // =====================================================================
+/**
+ * Press-and-hold row selection for list tables. Hold a row (mouse or touch) to start selecting;
+ * then tap rows to tick them. A bar above the table offers Select all, Cancel and the delete action.
+ * Rows opt in with data-select-id; the checks are drawn by CSS, so no table markup has to change.
+ *
+ * @param {{tbodyId: string, noun: string, nounPlural?: string, actionLabel?: string, breadcrumb: string,
+ *   confirm: (ids: string[]) => {title: string, message: string, confirmLabel: string},
+ *   deleteMany: (ids: string[]) => Promise<string[]>}} cfg deleteMany resolves with the ids it really removed.
+ */
+window.AxisRowSelect = (() => {
+    const LONG_PRESS_MS = 500;
+
+    function attach(cfg) {
+        const tbody = document.getElementById(cfg.tbodyId);
+        const table = tbody?.closest('table');
+        if (!tbody || !table || tbody.dataset.rowSelect) return;
+        tbody.dataset.rowSelect = '1';
+
+        const selected = new Set();
+        let mode = false;
+        let fired = false;
+        let timer = null;
+        let startX = 0;
+        let startY = 0;
+        const plural = cfg.nounPlural || `${cfg.noun}s`;
+
+        const bar = document.createElement('div');
+        bar.className = 'hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-sky-500/10 px-4 py-2.5';
+        bar.setAttribute('role', 'status');
+        bar.innerHTML = `
+            <span data-rs="count" class="text-xs font-semibold text-white"></span>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-rs="all" class="btn-glass h-8 px-3 text-xs font-semibold">Select all</button>
+                <button type="button" data-rs="cancel" class="btn-glass h-8 px-3 text-xs font-semibold">Cancel</button>
+                <button type="button" data-rs="delete" class="btn-glass h-8 px-3 text-xs font-semibold text-rose-300 inline-flex items-center gap-1.5 disabled:opacity-50">
+                    <i class="fa-solid fa-trash-can text-[10px]" aria-hidden="true"></i><span>${escapeHtml(cfg.actionLabel || 'Delete selected')}</span>
+                </button>
+            </div>`;
+        const wrapper = table.closest('.overflow-x-auto') || table;
+        wrapper.parentElement.insertBefore(bar, wrapper);
+
+        const rows = () => [...tbody.querySelectorAll('tr[data-select-id]')];
+        const allIds = () => rows().map(row => row.dataset.selectId);
+
+        function refresh() {
+            const ids = allIds();
+            [...selected].forEach(id => { if (!ids.includes(id)) selected.delete(id); });
+            if (mode && !ids.length) mode = false;
+            rows().forEach(row => row.toggleAttribute('data-selected', selected.has(row.dataset.selectId)));
+            table.classList.toggle('axis-selecting', mode);
+            bar.classList.toggle('hidden', !mode);
+            bar.classList.toggle('flex', mode);
+            bar.querySelector('[data-rs="count"]').textContent = `${selected.size} selected`;
+            bar.querySelector('[data-rs="delete"]').disabled = selected.size === 0;
+            const everyTicked = ids.length > 0 && ids.every(id => selected.has(id));
+            bar.querySelector('[data-rs="all"]').textContent = everyTicked ? 'Deselect all' : 'Select all';
+        }
+
+        function exit() {
+            mode = false;
+            selected.clear();
+            refresh();
+        }
+
+        async function removeSelected() {
+            const ids = [...selected];
+            if (!ids.length) return;
+            const confirmed = await AxisDrawer.confirm({ breadcrumb: cfg.breadcrumb, ...cfg.confirm(ids) });
+            if (!confirmed) return;
+            let done = [];
+            try {
+                done = (await cfg.deleteMany(ids)).map(String);
+            } catch (err) {
+                AxisAPI.fail(err);
+            }
+            done.forEach(id => selected.delete(id));
+            if (!selected.size) mode = false;
+            refresh();
+            const failed = ids.length - done.length;
+            const name = done.length === 1 ? cfg.noun : plural;
+            showToast(failed ? `Removed ${done.length} ${name}; ${failed} could not be removed` : `${done.length} ${name} removed`);
+        }
+
+        bar.querySelector('[data-rs="all"]').addEventListener('click', () => {
+            const ids = allIds();
+            const everyTicked = ids.length > 0 && ids.every(id => selected.has(id));
+            ids.forEach(id => (everyTicked ? selected.delete(id) : selected.add(id)));
+            refresh();
+        });
+        bar.querySelector('[data-rs="cancel"]').addEventListener('click', exit);
+        bar.querySelector('[data-rs="delete"]').addEventListener('click', removeSelected);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && mode) exit(); });
+
+        const cancelTimer = () => { clearTimeout(timer); timer = null; };
+        tbody.addEventListener('pointerdown', e => {
+            fired = false;
+            if (e.button !== undefined && e.button !== 0) return;
+            if (e.target.closest('button, a, input, select, textarea, label')) return;
+            const row = e.target.closest('tr[data-select-id]');
+            if (!row) return;
+            startX = e.clientX;
+            startY = e.clientY;
+            cancelTimer();
+            timer = setTimeout(() => {
+                timer = null;
+                fired = true;
+                window.getSelection?.()?.removeAllRanges();
+                mode = true;
+                selected.add(row.dataset.selectId);
+                refresh();
+            }, LONG_PRESS_MS);
+        });
+        tbody.addEventListener('pointermove', e => {
+            if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) cancelTimer();
+        });
+        ['pointerup', 'pointercancel', 'pointerleave', 'dragstart'].forEach(type => tbody.addEventListener(type, cancelTimer));
+        tbody.addEventListener('contextmenu', e => { if (fired || mode) e.preventDefault(); });
+
+        // While selecting, a click anywhere on a row ticks it instead of opening it or using its controls.
+        tbody.addEventListener('mousedown', e => { if (mode && e.target.closest('select, input, textarea')) e.preventDefault(); }, true);
+        tbody.addEventListener('click', e => {
+            if (!mode) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (fired) { fired = false; return; }
+            const row = e.target.closest('tr[data-select-id]');
+            if (!row) return;
+            const id = row.dataset.selectId;
+            if (selected.has(id)) selected.delete(id); else selected.add(id);
+            refresh();
+        }, true);
+
+        new MutationObserver(refresh).observe(tbody, { childList: true });
+    }
+
+    return { attach };
+})();
+
 window.AxisAPI = {
     routes: AXIS_BOOT.routes || {},
     debounceTimers: {},
@@ -1803,7 +1941,7 @@ function syncDailyPlanTaskRows() {
 function dailyPlanTaskRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
     return `
-        <tr class="transition-colors hover:bg-white/[0.03]">
+        <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(product, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${product ? `<span class="block truncate" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
@@ -1821,7 +1959,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
     const productName = product?.name || task.productName || '';
     return `
-        <tr class="transition-colors hover:bg-white/[0.03]">
+        <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
@@ -3579,7 +3717,7 @@ window.renderAxisProjectsTable = function() {
                </div>`;
 
         return `
-        <tr class="cursor-pointer transition-colors group" onclick="openModulesOfProject(${ap.id})">
+        <tr class="cursor-pointer transition-colors group" ${canManageProjects ? `data-select-id="${ap.id}"` : ''} onclick="openModulesOfProject(${ap.id})">
             <td class="py-3 pl-5 pr-3 axis-sticky-left">
                 <div class="w-[240px]">
                     <div class="text-sm font-semibold text-white truncate group-hover:text-sky-300 transition-colors" title="${name}">${name}</div>
@@ -4715,7 +4853,7 @@ function renderProjectRow(p, showProject = false) {
         : '');
 
     return `
-        <tr class="cursor-pointer transition-colors group" data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openProjectTaskList(${p.id})">
+        <tr class="cursor-pointer transition-colors group" ${canManageModules ? `data-select-id="${p.id}"` : ''} data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openProjectTaskList(${p.id})">
             <td class="py-3 pl-5 pr-3 axis-sticky-left">
                 <div class="flex items-center gap-3 w-[274px]">
                     ${moduleDragHandle(name)}
@@ -6834,7 +6972,7 @@ function renderTaskRow(t) {
             : `<button type="button" onclick="openDevIssueDrawer(${t.id})" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200 whitespace-nowrap"><i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i>${issues.length} fixed</button>`;
 
     return `
-        <tr data-task-row="${t.id}" class="${t.running ? 'timer-running-row' : ''} transition-colors group">
+        <tr data-task-row="${t.id}" ${canManageTasks ? `data-select-id="${t.id}"` : ''} class="${t.running ? 'timer-running-row' : ''} transition-colors group">
             <td class="py-3 pl-5 pr-3 axis-sticky-left">
                 <div class="w-[290px]">
                     ${canManageTasks ? `
@@ -7738,7 +7876,7 @@ window.renderReportsPage = function() {
                     : `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/25 truncate max-w-[140px] inline-block" title="${escapeHtml(r.blocker)}">${escapeHtml(r.blocker)}</span>`;
 
                 return `
-                    <tr class="hover:bg-white/[0.02] cursor-pointer transition-colors group" onclick="openReportDetail(${r.id})">
+                    <tr class="hover:bg-white/[0.02] cursor-pointer transition-colors group" ${r.canEdit ? `data-select-id="${r.id}"` : ''} onclick="openReportDetail(${r.id})">
                         <td class="py-3 px-3">
                             <span class="px-2 py-0.5 rounded text-xs font-semibold ${isWeekly ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-400/25' : 'bg-sky-500/15 text-sky-300 border border-sky-400/25'}">${escapeHtml(r.type)}</span>
                             <div class="text-[11px] font-mono text-slate-400 mt-1">${escapeHtml(periodLabel)}</div>
@@ -8940,7 +9078,7 @@ window.renderTeamTable = function() {
     if (!tbody) return;
 
     tbody.innerHTML = teamMembers.map((m, i) => `
-        <tr>
+        <tr ${canManageTeam && currentUser?.id !== m.id ? `data-select-id="${m.id}"` : ''}>
             <td class="py-3.5 px-3 text-center font-mono text-slate-400">${i + 1}</td>
             <td class="py-3.5 px-3">
                 <div class="font-medium text-white whitespace-nowrap">
@@ -9988,3 +10126,174 @@ window.addEventListener('DOMContentLoaded', () => {
     // Open the page matching the Laravel route that served this request
     switchPage(AXIS_BOOT.initialPage || 'projects', 'replace');
 });
+
+// =====================================================================
+// PRESS-AND-HOLD SELECTION — one bulk-delete setup per list (see AxisRowSelect)
+// =====================================================================
+function plural(count, word) {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function initRowSelections() {
+    AxisRowSelect.attach({
+        tbodyId: 'reports-tbody',
+        noun: 'report',
+        breadcrumb: 'Reports',
+        confirm: ids => ({
+            title: `Delete ${plural(ids.length, 'report')}?`,
+            message: 'The selected reports will be removed. This cannot be undone.',
+            confirmLabel: `Delete ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const results = await Promise.allSettled(ids.map(id => AxisAPI.request(AxisAPI.url('reports.destroy', id), 'DELETE')));
+            const done = ids.filter((id, index) => results[index].status === 'fulfilled');
+            ctoReports = ctoReports.filter(r => !done.includes(String(r.id)));
+            renderReportsPage();
+            if (activePageId === 'module-details') renderModuleDetailsPage();
+            updateDynamicHeader(activePageId);
+            return done;
+        },
+    });
+
+    AxisRowSelect.attach({
+        tbodyId: 'tasks-tbody',
+        noun: 'task',
+        breadcrumb: 'Tasks',
+        confirm: ids => ({
+            title: `Delete ${plural(ids.length, 'task')}?`,
+            message: 'The selected tasks will be removed, along with their notes and logged time. This cannot be undone.',
+            confirmLabel: `Delete ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const found = ids.map(id => {
+                for (const p of projects) {
+                    const t = (p.tasks || []).find(task => String(task.id) === id);
+                    if (t) return { id, p, t };
+                }
+                return null;
+            }).filter(Boolean);
+            const results = await Promise.allSettled(found.map(async ({ t }) => {
+                await AxisAPI.request(AxisAPI.url('tasks.destroy', await AxisAPI.idOf(t)), 'DELETE');
+            }));
+            const done = found.filter((_, index) => results[index].status === 'fulfilled');
+            done.forEach(({ p, t }) => { p.tasks = p.tasks.filter(x => x !== t); });
+            refreshWorkspaceAfterChange();
+            return done.map(item => item.id);
+        },
+    });
+
+    AxisRowSelect.attach({
+        tbodyId: 'projects-tbody',
+        noun: 'product',
+        breadcrumb: 'Products',
+        confirm: ids => ({
+            title: `Delete ${plural(ids.length, 'product')}?`,
+            message: 'Products that still have tasks are skipped. The rest are removed and this cannot be undone.',
+            confirmLabel: `Delete ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const empty = ids.filter(id => !(projects.find(p => String(p.id) === id)?.tasks || []).length);
+            const results = await Promise.allSettled(empty.map(id => AxisAPI.request(AxisAPI.url('modules.destroy', id), 'DELETE')));
+            const done = empty.filter((_, index) => results[index].status === 'fulfilled');
+            projects = projects.filter(p => !done.includes(String(p.id)));
+            if (!projects.some(p => p.id === activeProjectId)) activeProjectId = projects[0]?.id ?? null;
+            refreshWorkspaceAfterChange();
+            return done;
+        },
+    });
+
+    AxisRowSelect.attach({
+        tbodyId: 'axis-projects-tbody',
+        noun: 'project',
+        breadcrumb: 'Projects',
+        confirm: ids => ({
+            title: `Delete ${plural(ids.length, 'project')}?`,
+            message: 'Projects that still have products are skipped. The rest are removed and this cannot be undone.',
+            confirmLabel: `Delete ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const empty = ids.filter(id => !modulesOfProject(Number(id)).length);
+            const results = await Promise.allSettled(empty.map(id => AxisAPI.request(AxisAPI.url('projects.destroy', id), 'DELETE')));
+            const done = empty.filter((_, index) => results[index].status === 'fulfilled');
+            axisProjects = axisProjects.filter(x => !done.includes(String(x.id)));
+            refreshWorkspaceAfterChange();
+            return done;
+        },
+    });
+
+    AxisRowSelect.attach({
+        tbodyId: 'team-tbody',
+        noun: 'team member',
+        nounPlural: 'team members',
+        breadcrumb: 'Team',
+        confirm: ids => ({
+            title: `Remove ${plural(ids.length, 'team member')}?`,
+            message: 'The selected people will be removed from the team.',
+            confirmLabel: `Remove ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const results = await Promise.allSettled(ids.map(id => AxisAPI.request(AxisAPI.url('team.destroy', id), 'DELETE')));
+            const done = [];
+            results.forEach((result, index) => {
+                if (result.status !== 'fulfilled') return;
+                const id = ids[index];
+                const member = teamMembers.find(item => String(item.id) === id);
+                const data = result.value?.data || {};
+                adjustDirectoryCount(departments, data.departmentId, -1);
+                adjustDirectoryCount(positions, data.positionId, -1);
+                teamMembers = teamMembers.filter(item => String(item.id) !== id);
+                const handlerIndex = member ? HANDLERS.indexOf(member.name) : -1;
+                if (handlerIndex !== -1) HANDLERS.splice(handlerIndex, 1);
+                done.push(id);
+            });
+            renderTeamTable();
+            return done;
+        },
+    });
+
+    // Daily Plan: the task list takes tasks out of the plan; the plans list deletes stand-alone plans.
+    [['daily-plan-tasks-tbody', 'task', 'Remove selected'], ['daily-plan-plans-tbody', 'plan', 'Delete selected']].forEach(([tbodyId, noun, actionLabel]) => {
+        const standalone = noun === 'plan';
+        AxisRowSelect.attach({
+            tbodyId,
+            noun,
+            actionLabel,
+            breadcrumb: 'Daily Plan',
+            confirm: ids => ({
+                title: standalone ? `Delete ${plural(ids.length, 'plan')}?` : `Remove ${plural(ids.length, 'task')} from the plan?`,
+                message: standalone
+                    ? 'These plans only exist in the Daily Plan, so they will be deleted.'
+                    : 'The tasks are only taken out of this plan. The tasks themselves are not deleted.',
+                confirmLabel: standalone ? `Delete ${ids.length}` : `Remove ${ids.length}`,
+            }),
+            deleteMany: async keys => {
+                if (dailyPlanState.saving) return [];
+                const date = dailyPlanState.date;
+                editDailyPlanRows(items => {
+                    for (const key of keys) {
+                        const index = items.findIndex(x => dailyPlanItemKey(x) === key);
+                        if (index !== -1) items.splice(index, 1);
+                    }
+                });
+                dailyPlanState.saving = true;
+                renderDailyPlanTable();
+                try {
+                    const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
+                        save_only: true,
+                        items: dailyPlanPayloadItems(dailyPlanRows()),
+                    });
+                    if (dailyPlanState.date === date) applySavedDailyPlan(body.data);
+                    return keys;
+                } catch (err) {
+                    showToast(err.message || 'Could not remove them. They are still in the saved plan.');
+                    return [];
+                } finally {
+                    dailyPlanState.saving = false;
+                    renderDailyPlanTable();
+                }
+            },
+        });
+    });
+}
+
+initRowSelections();

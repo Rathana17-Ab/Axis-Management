@@ -1755,3 +1755,34 @@ html:not(.dark) .axis-person__stats > div { border-color: rgba(15, 35, 70, 0.12)
 .axis-person__avatar.is-clickable { cursor: zoom-in; transition: box-shadow .15s; }
 .axis-person__avatar.is-clickable:hover { box-shadow: 0 0 0 3px rgba(46, 198, 232, 0.35); }
 .axis-person__avatar.is-clickable:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; }
+
+/* Press-and-hold row selection (AxisRowSelect in axis-workspace.js): rows become tick targets, no extra column. */
+tr[data-select-id] { -webkit-touch-callout: none; }
+table.axis-selecting { user-select: none; -webkit-user-select: none; }
+table.axis-selecting tr[data-select-id] { cursor: pointer; }
+table.axis-selecting tr[data-select-id] > :first-child { padding-left: 2.25rem; }
+table.axis-selecting tr[data-select-id] > :first-child:not(.axis-sticky-left) { position: relative; }
+table.axis-selecting tr[data-select-id] > :first-child::before {
+    content: "";
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.5rem;
+    box-sizing: border-box;
+    border: 1.5px solid rgba(125, 211, 252, 0.55);
+    border-radius: 999px;
+    background: transparent;
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 0.85rem;
+    text-align: center;
+}
+table.axis-selecting tr[data-select-id][data-selected] > * { background-color: rgba(56, 189, 248, 0.12); }
+table.axis-selecting tr[data-select-id][data-selected] > :first-child::before {
+    content: "\2713";
+    background: #0ea5e9;
+    border-color: #0ea5e9;
+}
