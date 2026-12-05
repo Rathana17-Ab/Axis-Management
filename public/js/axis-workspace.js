@@ -280,6 +280,28 @@ function maskEmail(email) {
     return `${local.slice(0, 2)}•••••${at === -1 ? '' : text.slice(at)}`;
 }
 
+/** Whether a team member is the signed-in user (people can see their own full email). */
+function isOwnAccount(member) {
+    return Boolean(member) && member.id === AXIS_BOOT.currentUserId;
+}
+
+/** Email for a list: masked for everyone else, masked with a click-to-show button for the signed-in user's own. */
+function emailDisplayHtml(member) {
+    if (!member?.email) return '';
+    const masked = escapeHtml(maskEmail(member.email));
+    if (!isOwnAccount(member)) return masked;
+    return `<button type="button" class="axis-email-reveal" data-masked="${masked}" data-full="${escapeHtml(member.email)}"
+            aria-pressed="false" title="Click to show your full email" onclick="toggleOwnEmail(this)">${masked}</button>`;
+}
+
+/** Show or hide the full email on the button the signed-in user clicked. */
+window.toggleOwnEmail = function(button) {
+    const shown = button.getAttribute('aria-pressed') === 'true';
+    button.textContent = shown ? button.dataset.masked : button.dataset.full;
+    button.setAttribute('aria-pressed', shown ? 'false' : 'true');
+    button.title = shown ? 'Click to show your full email' : 'Click to hide your full email';
+};
+
 function findTaskWithModule(taskId) {
     for (const p of projects) {
         const t = (p.tasks || []).find(x => x.id === taskId);
@@ -608,7 +630,7 @@ const AxisSearch = (() => {
         }));
 
         const people = new Map();
-        teamMembers.forEach(m => people.set(m.name, [m.title, m.position === 'leader' ? 'Leader' : null, m.department, m.email ? maskEmail(m.email) : null].filter(Boolean).join(' · ')));
+        teamMembers.forEach(m => people.set(m.name, [m.title, m.position === 'leader' ? 'Leader' : null, m.department, m.email ? (isOwnAccount(m) ? m.email : maskEmail(m.email)) : null].filter(Boolean).join(' · ')));
         HANDLERS.forEach(h => { if (!people.has(h)) people.set(h, 'Engineer'); });
         people.forEach((subtitle, name) => {
             const count = projects.filter(p => p.manager === name || (p.team || []).includes(name)).length;
@@ -8895,7 +8917,7 @@ window.renderTeamTable = function() {
                 <div class="max-w-[220px] truncate" title="${escapeHtml(m.description || '')}">${m.description ? escapeHtml(m.description) : '<span class="text-slate-500">—</span>'}</div>
             </td>
             <td class="py-3.5 px-3 font-mono text-slate-400">
-                ${m.email ? escapeHtml(maskEmail(m.email)) : '<span class="text-slate-500">—</span>'}
+                ${m.email ? emailDisplayHtml(m) : '<span class="text-slate-500">—</span>'}
                 ${canManageTeam ? `
                 <div class="mt-0.5 font-sans text-[11px] ${!m.hasAccount ? 'text-slate-500' : m.active ? 'text-emerald-300' : 'text-amber-300'}">
                     ${!m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked'}
@@ -8953,7 +8975,7 @@ window.openTeamMemberDetails = function(id) {
     set('status', m.status === 'inactive' ? 'Inactive' : 'Active');
     set('presence', m.presence?.label || 'Offline');
     set('description', m.description || '—');
-    set('email', m.email ? maskEmail(m.email) : '—');
+    set('email', m.email ? (isOwnAccount(m) ? m.email : maskEmail(m.email)) : '—');
     set('access', !m.hasAccount ? 'No login' : m.active ? 'Can sign in' : 'Login locked');
     set('open', String(tasks.filter(t => t.status !== 'Finished').length));
     set('finished', String(tasks.filter(t => t.status === 'Finished').length));
@@ -9462,7 +9484,7 @@ function renderRolesPage() {
                 return `<tr>
                     <td class="py-3 px-3">
                         <div class="text-sm font-semibold text-white">${escapeHtml(member.name)}</div>
-                        <div class="text-xs text-slate-500">${escapeHtml(maskEmail(member.email))}</div>
+                        <div class="text-xs text-slate-500">${emailDisplayHtml(member)}</div>
                     </td>
                     <td class="py-3 px-3 text-xs text-slate-300">${names}</td>
                     <td class="py-3 px-3">

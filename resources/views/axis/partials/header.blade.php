@@ -134,7 +134,7 @@
                                         @if (filled($currentUser?->job_title))
                                             <div class="text-xs text-slate-300 truncate mt-0.5">{{ $currentUser->job_title }}</div>
                                         @endif
-                                        <div class="text-xs text-slate-400 truncate mt-0.5">{{ $currentUser?->maskedEmail }}</div>
+                                        <div class="text-xs text-slate-400 truncate mt-0.5">@if ($currentUser?->email)<button type="button" class="axis-email-reveal" data-masked="{{ $currentUser->maskedEmail }}" data-full="{{ $currentUser->email }}" aria-pressed="false" title="Click to show your full email" onclick="toggleOwnEmail(this)">{{ $currentUser->maskedEmail }}</button>@endif</div>
                                     </div>
                                 </div>
                                 <div class="border-t border-white/10" aria-hidden="true"></div>

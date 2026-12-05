@@ -1683,3 +1683,19 @@ html:not(.dark) #tasks-tbody .axis-row-btn[title="Edit task"] { color: #b45309; 
 html:not(.dark) #tasks-tbody .axis-row-btn[title="Edit task"]:hover { color: #78350f; }
 html:not(.dark) #tasks-tbody .axis-row-btn--danger { color: var(--light-danger); }
 html:not(.dark) #tasks-tbody .axis-row-btn--danger:hover { background: rgba(220, 38, 38, 0.1); color: #7f1d1d; }
+
+/* Your own email: masked like everyone else's until you click it. Looks like the surrounding text. */
+.axis-email-reveal {
+    display: inline;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    word-break: break-all;
+    cursor: pointer;
+}
+.axis-email-reveal:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+.axis-email-reveal:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; border-radius: 3px; }
