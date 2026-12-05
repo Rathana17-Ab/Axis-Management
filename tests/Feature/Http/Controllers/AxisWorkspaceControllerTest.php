@@ -99,13 +99,12 @@ it('keeps adding existing tasks to the Daily Plan in its own Add task drawer', f
         ->assertSee('id="dp-add-list"', false);
 });
 
-it('lets Main Task tick which products to show as cards instead of opening the products list', function () {
+it('lets Main Task choose one product to show as a card instead of opening the products list', function () {
     $this->actingAs(User::factory()->leader()->create())
         ->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('id="dash-product-picker-btn"', false)
-        ->assertSee('id="dash-product-all"', false)
-        ->assertSee('id="dash-product-picker-list"', false)
+        ->assertSee('id="dash-product-select"', false)
+        ->assertDontSee('id="dash-product-all"', false)
         ->assertSee('id="dash-modules-cards"', false)
         ->assertDontSee('id="dash-module-product-filter"', false);
 });

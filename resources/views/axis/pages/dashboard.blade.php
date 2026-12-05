@@ -9,23 +9,7 @@
                             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Product overview.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 max-w-full">
-                            <div class="relative shrink-0" id="dash-product-picker">
-                                <button type="button" id="dash-product-picker-btn" onclick="toggleDashboardProductPicker()" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2" aria-haspopup="true" aria-expanded="false" aria-controls="dash-product-picker-menu">
-                                    <i class="fa-solid fa-cubes text-[11px]" aria-hidden="true"></i>
-                                    <span id="dash-product-picker-label">All products</span>
-                                    <i class="fa-solid fa-chevron-down text-[9px] opacity-70" aria-hidden="true"></i>
-                                </button>
-                                <div id="dash-product-picker-menu" class="hidden ent-card axis-account-menu absolute left-0 z-40 mt-2 w-64 max-w-[calc(100vw-24px)] p-1.5" role="group" aria-label="Choose which products to show">
-                                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold hover:bg-white/10">
-                                        <input type="checkbox" id="dash-product-all" onchange="setDashboardAllProducts()">
-                                        <span>All products</span>
-                                    </label>
-                                    <div class="my-1 border-t border-white/10" aria-hidden="true"></div>
-                                    <div id="dash-product-picker-list" class="max-h-64 overflow-y-auto"></div>
-                                </div>
-                            </div>
                             <select id="dash-product-select" onchange="setDashboardSelectedProduct(this.value)" class="ent-input h-9 w-48 max-w-full px-3 text-xs" aria-label="Select a product">
-                                <option value="all">All products</option>
                             </select>
                             <button type="button" onclick="switchPage('reports')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-file-lines text-[11px]" aria-hidden="true"></i>
@@ -33,6 +17,9 @@
                             </button>
                         </div>
                     </div>
+
+                    <!-- 0. The three product groups; the chosen one decides which products are listed below -->
+                    <div id="dash-groups" class="grid grid-cols-1 gap-3 sm:grid-cols-3" role="group" aria-label="Product groups"></div>
 
                     <!-- 1. Products, with every card visible and wrapped -->
                     <div class="space-y-2" data-dashboard-row="modules">
@@ -71,11 +58,11 @@
                                     </div>
                                     <div>
                                         <div class="flex items-center gap-2">
-                                            <h2 id="dash-modules-title" class="text-sm font-bold text-white">Products</h2>
+                                            <h2 id="dash-modules-title" class="text-sm font-bold text-white">Laravel System</h2>
                                             <span id="dash-modules-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">0 products</span>
                                         </div>
                                         <p class="text-xs text-slate-400">
-                                            Choose one product from the dropdown or tick multiple products in "All products". Click a card to open its task list.
+                                            Choose a product from the dropdown. Click a card to open its task list.
                                             <span id="dash-modules-sort-label" class="text-slate-500">· Sorted by: Order number</span>
                                         </p>
                                     </div>

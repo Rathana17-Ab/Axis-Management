@@ -639,13 +639,8 @@ window.updateDynamicHeader = function(pageId) {
     }
 
     if (hdrModSelect) {
-        // On Main Task the picker filters the product cards, so its empty choice means "all products".
-        if (hdrModSelect.options[0]) {
-            hdrModSelect.options[0].textContent = activePageId === 'dashboard' ? 'All products' : 'Jump to a product…';
-        }
-        hdrModSelect.value = activePageId === 'task-detail' ? String(activeProj.id)
-            : activePageId === 'dashboard' && dashboardFocusedModuleId !== null ? String(dashboardFocusedModuleId)
-            : '';
+        populateModuleDropdowns();
+        if (activePageId === 'task-detail') hdrModSelect.value = String(activeProj.id);
     }
     if (activePageId === 'daily-plan') {
         renderDailyPlan();
@@ -1147,10 +1142,6 @@ window.switchPage = function(pageId, history = true) {
     if (['task-detail', 'module-details'].includes(pageId) && projects.length === 0) {
         if (typeof showToast === 'function') showToast('Create a project and a product first, then add tasks to it.');
         pageId = 'projects';
-    }
-    // The Main Task product picker is a temporary view: leaving the page shows every product again on return.
-    if (activePageId === 'dashboard' && pageId !== 'dashboard') {
-        dashboardFocusedModuleId = null;
     }
     const allPages = document.querySelectorAll('.app-page');
     allPages.forEach(p => p.classList.remove('active-page'));
@@ -2818,8 +2809,8 @@ function renderDashboardProjectCards() {
 
 let dashboardModuleOrder = 'order:asc';
 let dashboardModuleSearch = '';
-/** The product chosen in the header picker while on Main Task; null shows every product. */
-let dashboardFocusedModuleId = null;
+/** The one product Main Task shows; it starts as the first product (see dashboardSelectedProduct). */
+let dashboardSelectedProductId = null;
 
 window.setDashboardModuleSearch = function(value) {
     dashboardModuleSearch = value;
@@ -2844,9 +2835,8 @@ function dashboardModuleMatchesFilters(m) {
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
     const status = dashboardFilterValue('dash-module-status-filter');
-    return (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
+    return dashboardProductVisible(m)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && dashboardProductVisible(m)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]);
 }
@@ -2854,142 +2844,123 @@ function dashboardModuleMatchesFilters(m) {
 /** Make sure a just-created module cannot be hidden by stale dashboard filters. */
 function revealDashboardModule(m) {
     if (!m || dashboardModuleMatchesFilters(m)) return;
-    dashboardFocusedModuleId = null;
-    const picker = document.getElementById('header-module-select');
-    if (picker && activePageId === 'dashboard') picker.value = '';
+    dashboardSelectedProductId = m.id;
     dashboardModuleSearch = '';
     const search = document.getElementById('dash-module-search');
     if (search) search.value = '';
     const project = document.getElementById('dash-module-project-filter');
     if (project) project.value = 'all';
-    dashboardTickedProductIds.clear();
     const status = document.getElementById('dash-module-status-filter');
     if (status) status.value = 'all';
 }
 
-/**
- * "All products" on Main Task: tick the products whose cards should be shown here.
- * An empty set means every product. Nothing leaves the page; the cards below just narrow down.
- */
-const dashboardTickedProductIds = new Set();
+/** Products in the dropdown, in name order. */
+function dashboardProductChoices() {
+    return projects.filter(module => module.name).slice().sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/** The chosen product, falling back to the first one when nothing valid is chosen. Null only when there are no products. */
+function dashboardSelectedProduct() {
+    const products = dashboardProductChoices();
+    const chosen = products.find(module => module.id === dashboardSelectedProductId) || products[0] || null;
+    dashboardSelectedProductId = chosen ? chosen.id : null;
+    return chosen;
+}
 
 function dashboardProductVisible(module) {
-    return dashboardTickedProductIds.size === 0 || dashboardTickedProductIds.has(module.id);
+    return module.id === dashboardSelectedProduct()?.id;
 }
 
 function renderDashboardProductPicker() {
-    const list = document.getElementById('dash-product-picker-list');
-    const label = document.getElementById('dash-product-picker-label');
-    const all = document.getElementById('dash-product-all');
     const select = document.getElementById('dash-product-select');
-    if (!list || !label) return;
-
-    const products = projects
-        .filter(module => module.name)
-        .slice()
-        .sort((left, right) => left.name.localeCompare(right.name));
-    // Products that no longer exist cannot stay ticked.
-    [...dashboardTickedProductIds].forEach(id => {
-        if (!products.some(module => module.id === id)) dashboardTickedProductIds.delete(id);
-    });
-
-    const everyProduct = dashboardTickedProductIds.size === 0;
-    list.innerHTML = products.length
-        ? products.map(module => `
-            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-white/10">
-                <input type="checkbox" value="${module.id}" onchange="toggleDashboardProduct(${module.id})" ${everyProduct || dashboardTickedProductIds.has(module.id) ? 'checked' : ''}>
-                <span class="min-w-0 flex-1 truncate" title="${escapeHtml(module.name)}">${escapeHtml(module.name)}</span>
-            </label>`).join('')
-        : '<p class="px-2.5 py-3 text-xs text-slate-400">No products yet.</p>';
-    if (all) all.checked = everyProduct;
-
-    label.textContent = everyProduct ? 'All products'
-        : dashboardTickedProductIds.size === 1 ? (products.find(module => dashboardTickedProductIds.has(module.id))?.name || '1 product')
-        : `${dashboardTickedProductIds.size} products`;
-
-    if (select) {
-        const selectedValue = dashboardTickedProductIds.size === 0
-            ? 'all'
-            : dashboardTickedProductIds.size === 1 ? String([...dashboardTickedProductIds][0]) : 'multiple';
-        const multipleOption = dashboardTickedProductIds.size > 1
-            ? '<option value="multiple" disabled>Multiple products</option>'
-            : '';
-
-        select.innerHTML = `${multipleOption}<option value="all">All products</option>`
-            + products.map(module => `<option value="${module.id}">${escapeHtml(module.name)}</option>`).join('');
-        select.value = selectedValue;
-    }
+    if (!select) return;
+    const chosen = dashboardSelectedProduct();
+    select.innerHTML = dashboardProductChoices().map(module => `<option value="${module.id}">${escapeHtml(module.name)}</option>`).join('');
+    if (chosen) select.value = String(chosen.id);
+    syncHeaderProductSelect();
 }
 
-/** Tick or untick one product. Unticking while "all" is on keeps every other product; ticking them all goes back to "all". */
-window.toggleDashboardProduct = function(moduleId) {
-    const allIds = projects.filter(module => module.name).map(module => module.id);
-    const next = dashboardTickedProductIds.size === 0 ? new Set(allIds) : new Set(dashboardTickedProductIds);
-    if (next.has(moduleId)) next.delete(moduleId); else next.add(moduleId);
-
-    dashboardTickedProductIds.clear();
-    if (next.size > 0 && next.size < allIds.length) next.forEach(id => dashboardTickedProductIds.add(id));
-    renderDashboardModules();
-};
-
-window.setDashboardAllProducts = function() {
-    dashboardTickedProductIds.clear();
-    renderDashboardModules();
-};
+/** On Main Task the header picker mirrors the page's product. */
+function syncHeaderProductSelect() {
+    if (activePageId !== 'dashboard') return;
+    const header = document.getElementById('header-module-select');
+    const chosen = dashboardSelectedProduct();
+    if (header && chosen) header.value = String(chosen.id);
+}
 
 window.setDashboardSelectedProduct = function(value) {
-    if (value !== 'all') {
-        const selectedProduct = projects.find(module => String(module.id) === value && module.name);
-
-        if (!selectedProduct) {
-            return;
-        }
-
-        dashboardTickedProductIds.clear();
-        dashboardTickedProductIds.add(selectedProduct.id);
-    } else {
-        dashboardTickedProductIds.clear();
-    }
-
+    const selectedProduct = projects.find(module => String(module.id) === String(value) && module.name);
+    if (!selectedProduct) return;
+    dashboardSelectedProductId = selectedProduct.id;
     renderDashboardModules();
 };
 
-window.toggleDashboardProductPicker = function(force) {
-    const menu = document.getElementById('dash-product-picker-menu');
-    const button = document.getElementById('dash-product-picker-btn');
-    if (!menu || !button) return;
-    const open = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
-    menu.classList.toggle('hidden', !open);
-    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+/**
+ * The cards at the top of Main Task. Every product currently belongs to Laravel System;
+ * Mobile app and Video record are ready for products to be placed in them later.
+ */
+const DASHBOARD_GROUPS = [
+    { key: 'laravel', name: 'Laravel System', icon: 'fa-server', hint: 'Web system' },
+    { key: 'mobile', name: 'Mobile app', icon: 'fa-mobile-screen-button', hint: 'iOS and Android' },
+    { key: 'video', name: 'Video record', icon: 'fa-video', hint: 'Recorded videos' },
+];
+let dashboardGroupKey = 'laravel';
+
+function dashboardGroupOf() {
+    return 'laravel';
+}
+
+window.setDashboardGroup = function(key) {
+    if (!DASHBOARD_GROUPS.some(group => group.key === key)) return;
+    dashboardGroupKey = key;
+    renderDashboardModules();
 };
 
-document.addEventListener('click', event => {
-    const picker = document.getElementById('dash-product-picker');
-    if (picker && !picker.contains(event.target)) toggleDashboardProductPicker(false);
-});
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') toggleDashboardProductPicker(false);
-});
+function renderDashboardGroups() {
+    const box = document.getElementById('dash-groups');
+    if (!box) return;
+    box.innerHTML = DASHBOARD_GROUPS.map(group => {
+        const members = projects.filter(p => dashboardGroupOf(p) === group.key);
+        const tasks = members.reduce((sum, p) => sum + (p.tasks || []).length, 0);
+        const done = members.reduce((sum, p) => sum + (p.tasks || []).filter(t => t.status === 'Finished').length, 0);
+        const active = group.key === dashboardGroupKey;
+        return `
+        <button type="button" onclick="setDashboardGroup('${group.key}')" aria-pressed="${active}"
+            class="ent-card flex items-center gap-3 px-4 py-3.5 text-left transition-colors ${active ? 'border-sky-400/60 bg-sky-500/10' : 'hover:border-sky-400/30'}">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${active ? 'border-sky-400/40 bg-sky-500/20 text-sky-200' : 'border-white/10 bg-white/5 text-slate-300'}">
+                <i class="fa-solid ${group.icon}" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-white">${escapeHtml(group.name)}</span>
+                <span class="block truncate text-xs text-slate-400">${members.length ? `${plural(members.length, 'product')} · ${done}/${tasks} tasks done` : 'No products yet'}</span>
+            </span>
+        </button>`;
+    }).join('');
+}
 
 function renderDashboardModules() {
     const container = document.getElementById('dash-modules-cards');
     if (!container) return;
+    renderDashboardGroups();
+    const group = DASHBOARD_GROUPS.find(g => g.key === dashboardGroupKey) || DASHBOARD_GROUPS[0];
+    const groupTitle = document.getElementById('dash-modules-title');
+    if (groupTitle) groupTitle.textContent = group.name;
+    const groupProducts = projects.filter(m => dashboardGroupOf(m) === group.key);
 
     const query = dashboardModuleSearch.trim().toLowerCase();
     const projectFilter = dashboardFilterValue('dash-module-project-filter');
     renderDashboardProductPicker();
     const status = dashboardFilterValue('dash-module-status-filter');
-    const candidates = projects.filter(m =>
-        (dashboardFocusedModuleId === null || m.id === dashboardFocusedModuleId)
+    const candidates = groupProducts.filter(m =>
+        dashboardProductVisible(m)
         && (projectFilter === 'all' || Number(m.projectId) === parseInt(projectFilter, 10))
-        && dashboardProductVisible(m)
         && (status === 'all' || m.status === status)
         && dashboardSearchMatch(query, [m.name, m.code, m.projectName, m.manager, m.customer, m.customerSub, m.status]));
-    setDashboardCardMeta('dash-modules-count', 'dash-modules-order', 'dash-modules-sort-label', candidates.length, projects.length, 'product');
+    setDashboardCardMeta('dash-modules-count', 'dash-modules-order', 'dash-modules-sort-label', candidates.length, groupProducts.length, 'product');
 
-    if (projects.length === 0 || candidates.length === 0) {
-        container.innerHTML = projects.length === 0
-            ? '<p class="py-6 text-center text-xs text-slate-400">No products yet.</p>'
+    if (groupProducts.length === 0 || candidates.length === 0) {
+        container.innerHTML = groupProducts.length === 0
+            ? `<p class="py-6 text-center text-xs text-slate-400">No products in ${escapeHtml(group.name)} yet.</p>`
             : `<p class="py-6 text-center text-xs text-slate-400">${dashboardNoMatchText(dashboardModuleSearch, 'products')}</p>`;
         updateDashboardScrollButtons('dash-modules-cards');
         return;
@@ -3909,14 +3880,12 @@ function populateModuleDropdowns() {
     const hdrMod = document.getElementById('header-module-select');
 
     if (hdrMod) {
-        if (dashboardFocusedModuleId !== null && !projects.some(p => p.id === dashboardFocusedModuleId)) {
-            dashboardFocusedModuleId = null;
-        }
-        const allLabel = activePageId === 'dashboard' ? 'All products' : 'Jump to a product…';
-        hdrMod.innerHTML = `<option value="">${allLabel}</option>` +
+        // On Main Task the picker chooses the one product shown (no "all" choice); elsewhere it jumps to a product.
+        const onDashboard = activePageId === 'dashboard';
+        hdrMod.innerHTML = (onDashboard ? '' : '<option value="">Jump to a product…</option>') +
             projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
         hdrMod.value = activePageId === 'task-detail' && activeProjectId ? String(activeProjectId)
-            : activePageId === 'dashboard' && dashboardFocusedModuleId !== null ? String(dashboardFocusedModuleId)
+            : onDashboard && dashboardSelectedProduct() ? String(dashboardSelectedProduct().id)
             : '';
     }
 }
@@ -3928,10 +3897,10 @@ function populateModuleDropdowns() {
 window.jumpToProduct = function(value) {
     const moduleId = parseInt(value, 10) || null;
     if (activePageId === 'dashboard') {
-        dashboardFocusedModuleId = moduleId;
-        renderDashboardModules();
+        if (!moduleId) return;
+        setDashboardSelectedProduct(moduleId);
         const focused = projects.find(p => p.id === moduleId);
-        showToast(focused ? `Showing ${focused.name} only` : 'Showing all products');
+        if (focused) showToast(`Showing ${focused.name}`);
         document.getElementById('dash-modules-toolbar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
     }
