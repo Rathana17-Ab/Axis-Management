@@ -1682,6 +1682,15 @@ function dailyPlanAssigneeHtml(key, name, userId) {
         : escapeHtml(employeeName(userId) || 'Unassigned');
 }
 
+/** Which leader assigned the row: a dropdown for leaders (the same list the task forms use), plain text for everyone else. */
+function dailyPlanAssignerHtml(key, name, assignerId, assignerName) {
+    if (!canManageTasks) return escapeHtml(employeeName(assignerId) || assignerName || '—');
+    return `<select onchange="setDailyPlanAssigner('${key}', this.value)" aria-label="Who assigned ${name}" class="ent-input h-8 px-2 text-xs rounded-lg w-40 max-w-full">
+                <option value="" ${assignerId ? '' : 'selected'}>Not recorded</option>
+                ${leaders([assignerId]).map(m => `<option value="${m.id}" ${m.id === assignerId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+           </select>`;
+}
+
 /** Edit and Delete for a row. Deleting a task only takes it out of the plan; deleting a plan removes it. */
 function dailyPlanActionsHtml(key, task, name) {
     if (!canManageTasks) return '';
@@ -1720,10 +1729,10 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3">${dailyPlanTaskCellHtml(product, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${product ? escapeHtml(product.name) : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(employeeName(task.assignedById) || task.assignedBy || '—')}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
             <td class="py-3 px-3">${dailyPlanPriorityHtml(task.priority)}</td>
             <td class="py-3 px-3">${dailyPlanProgressHtml(task)}</td>
-            <td class="py-3 px-3">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${readOnlyTaskStatusHtml(task.status, task.name)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
@@ -1739,7 +1748,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${productName ? escapeHtml(productName) : '<span class="text-slate-500">—</span>'}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(employeeName(task.assignedById) || '—')}</td>
+            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, null)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${estimate > 0 ? `${Number(estimate.toFixed(2))}h` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesHtml(task)}</td>
             ${dailyPlanActionsHtml(key, task, name)}
@@ -1920,6 +1929,29 @@ window.setDailyPlanAssignee = async function(key, value) {
         showToast(`${employeeName(value) || 'Nobody'} assigned to ${name}`);
     } catch (err) {
         showToast(err.message || 'Could not change the assignee. It is back to what was saved.');
+    }
+};
+
+/**
+ * Change which leader assigned a row and save it straight away. A task keeps this on the task itself
+ * (so it changes everywhere); a plan keeps it on the plan.
+ */
+window.setDailyPlanAssigner = async function(key, value) {
+    if (!canManageTasks) return;
+    const row = dailyPlanRows().find(r => r.key === key);
+    if (!row) return;
+    if (!row.standalone) {
+        updateTaskAssignment(row.task.id, 'assigned_by_id', value);
+        return;
+    }
+    try {
+        await persistDailyPlanChange(items => {
+            const item = items.find(x => dailyPlanItemKey(x) === key);
+            if (item) item.plan = { ...(item.plan || {}), assignedById: value ? Number(value) : null };
+        });
+        showToast(`Assigned by ${employeeName(value) || 'not recorded'} · ${row.task.name}`);
+    } catch (err) {
+        showToast(err.message || 'Could not change who assigned it. It is back to what was saved.');
     }
 };
 
@@ -6849,7 +6881,8 @@ window.updateTaskAssignment = function(taskId, apiField, value) {
     else { t.assignedById = id; t.assignedBy = id ? employeeName(id) : null; }
     renderTasksTableRows();
     renderDashboard();
-    persistTask(t, { [apiField]: id }, () => { Object.assign(t, snapshot); renderTasksTableRows(); renderDashboard(); })
+    renderDailyPlanTable();
+    persistTask(t, { [apiField]: id }, () => { Object.assign(t, snapshot); renderTasksTableRows(); renderDashboard(); renderDailyPlanTable(); })
         .then(serverTask => {
             if (!serverTask) return;
             Object.assign(t, {
@@ -6858,6 +6891,7 @@ window.updateTaskAssignment = function(taskId, apiField, value) {
             });
             renderTasksTableRows();
             renderDashboard();
+            renderDailyPlanTable();
         });
 };
 
