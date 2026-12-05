@@ -1659,3 +1659,27 @@ html:not(.dark) #setup-projects-tbody .axis-row-btn[title="Product details"],
 html:not(.dark) #setup-products-tbody .axis-row-btn[title="Product details"] { color: #475569; }
 html #setup-projects-tbody .axis-row-actions,
 html #setup-products-tbody .axis-row-actions { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+
+/* Product task list: plain row actions with no box behind them, like the Set Up tables and Reports. */
+html #tasks-tbody .axis-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+html #tasks-tbody .axis-row-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: #94a3b8;
+}
+html #tasks-tbody .axis-row-btn > i { font-size: 12px; }
+html #tasks-tbody .axis-row-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: transparent; color: #e2e8f0; }
+html #tasks-tbody .axis-row-btn[title="Edit task"] { color: #fbbf24; }
+html #tasks-tbody .axis-row-btn[title="Edit task"]:hover { color: #fde68a; }
+html #tasks-tbody .axis-row-btn--danger { color: #fb7185; }
+html #tasks-tbody .axis-row-btn--danger:hover { background: rgba(239, 68, 68, 0.14); color: #fda4af; }
+html:not(.dark) #tasks-tbody .axis-row-btn { color: #475569; }
+html:not(.dark) #tasks-tbody .axis-row-btn:hover { background: rgba(15, 35, 70, 0.07); color: #0f172a; }
+html:not(.dark) #tasks-tbody .axis-row-btn[title="Edit task"] { color: #b45309; }
+html:not(.dark) #tasks-tbody .axis-row-btn[title="Edit task"]:hover { color: #78350f; }
+html:not(.dark) #tasks-tbody .axis-row-btn--danger { color: var(--light-danger); }
+html:not(.dark) #tasks-tbody .axis-row-btn--danger:hover { background: rgba(220, 38, 38, 0.1); color: #7f1d1d; }
