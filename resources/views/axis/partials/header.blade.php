@@ -24,11 +24,11 @@
                     <!-- Page title + breadcrumb -->
                     <div class="axis-topbar__heading">
                         <div class="axis-topbar__subtitle flex items-center gap-1.5 min-w-0">
-                            <button type="button" id="header-section-label" onclick="openHeaderSection()" class="axis-topbar__crumb truncate">Project Management</button>
+                            <button type="button" id="header-section-label" onclick="openHeaderSection()" class="axis-topbar__crumb truncate">Main Task Management</button>
                         </div>
                         <div class="flex items-center gap-2 min-w-0">
-                            <h2 id="header-page-title" class="axis-topbar__title truncate">Projects</h2>
-                            <span id="header-page-badge" class="tb-show-lg inline-flex items-center px-2 h-5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0 whitespace-nowrap">{{ $axisProjects->count() }} projects</span>
+                            <h2 id="header-page-title" class="axis-topbar__title truncate">Main Tasks</h2>
+                            <span id="header-page-badge" class="tb-show-lg inline-flex items-center px-2 h-5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0 whitespace-nowrap">{{ $axisProjects->count() }} main tasks</span>
                         </div>
                     </div>
 
@@ -70,7 +70,7 @@
                                 <line x1="12" y1="5" x2="12" y2="19"></line>
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                             </svg>
-                            <span id="header-create-label" class="tb-show-xl">New project</span>
+                            <span id="header-create-label" class="tb-show-xl">New main task</span>
                         </button>
 
                         <span class="axis-topbar__divider tb-show-md" aria-hidden="true"></span>

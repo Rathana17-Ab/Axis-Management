@@ -4,14 +4,17 @@
                 <div id="page-task-detail" @class(['app-page axis-task-detail-page', 'active-page' => $initialPage === 'task-detail', 'space-y-5'])>
 
                     <!-- 1. MODULE HEADER (plain, no card): back link, name + status, key facts, actions (filled by renderTaskDetailPage) -->
-                    <div class="axis-task-detail-header flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+                    <div class="axis-task-detail-header ent-card flex flex-wrap items-start justify-between gap-x-6 gap-y-4 p-5">
                         <div class="flex-1 min-w-[min(100%,420px)]">
                             <button type="button" onclick="openModulesOfProject(projects.find(x => x.id === activeProjectId)?.projectId)" class="axis-hero-back">
                                 <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
                                 <span id="td-back-label">All products</span>
                             </button>
 
-                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
+                            <div class="mt-3 flex items-center gap-4">
+                            <span class="axis-hero-icon" aria-hidden="true"><i class="fa-solid fa-cubes"></i></span>
+                            <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                 {{-- The title is the product switcher (toggleModuleSwitcher / renderModuleSwitcher) --}}
                                 <div class="relative z-40">
                                     <h1 class="text-2xl font-bold text-white tracking-tight">
@@ -30,7 +33,9 @@
                                 <span id="td-code-badge" class="axis-hero-code">PROJ-1888</span>
                                 <span id="td-status-badge" class="px-2.5 py-0.5 rounded-full border text-xs font-semibold">—</span>
                             </div>
-                            <p class="text-sm text-slate-400 mt-1">Tasks, who's on them, time tracked, and any issues along the way.</p>
+                            <p id="td-subline" class="mt-1 text-sm text-slate-400">Tasks, who's on them, time tracked, and any issues along the way.</p>
+                            </div>
+                            </div>
 
                         </div>
 
@@ -64,20 +69,25 @@
                         </div>
                         <dl class="axis-hero-meta axis-task-detail-meta">
                             <div>
-                                <dt>Customer</dt>
+                                <dt><i class="fa-regular fa-building" aria-hidden="true"></i>Customer</dt>
                                 <dd id="td-company">—</dd>
                             </div>
                             <div>
-                                <dt>Product</dt>
+                                <dt><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Product</dt>
                                 <dd id="td-domain-pill">—</dd>
                             </div>
                             <div>
-                                <dt>Lead</dt>
+                                <dt><i class="fa-regular fa-user" aria-hidden="true"></i>Lead</dt>
                                 <dd id="td-mgr-pill">—</dd>
                             </div>
                             <div>
-                                <dt>Deadline</dt>
-                                <dd><span id="td-dl-pill">—</span> <span id="td-dl-left" class="text-xs"></span></dd>
+                                <dt><i class="fa-regular fa-calendar" aria-hidden="true"></i>Deadline</dt>
+                                <dd><span id="td-dl-pill">—</span> <span id="td-dl-left" class="text-xs font-medium"></span></dd>
+                            </div>
+                            <div id="td-progress-tile">
+                                <dt><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Progress</dt>
+                                <dd><span id="td-progress-text">—</span></dd>
+                                <div class="axis-hero-meta__bar" aria-hidden="true"><span id="td-progress-bar" style="width:0%"></span></div>
                             </div>
                         </dl>
                     </div>

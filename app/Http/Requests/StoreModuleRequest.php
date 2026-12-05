@@ -26,6 +26,7 @@ class StoreModuleRequest extends FormRequest
             'project_id' => ['required', 'integer', 'exists:projects,id'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'is_default' => ['sometimes', 'boolean'],
             'customer_name' => ['required', 'string', 'max:255'],
             'manager_name' => ['required', 'string', 'max:255'],
             'start_date' => ['nullable', 'date'],

@@ -5,7 +5,7 @@
         <div class="axis-palette__input-row">
             <i class="fa-solid fa-magnifying-glass text-sky-400" aria-hidden="true"></i>
             <input type="text" id="axis-palette-input" class="axis-palette__input"
-                   placeholder="Search projects, products, tasks, notes, people…"
+                   placeholder="Search main tasks, products, tasks, notes, people…"
                    role="combobox" aria-expanded="true" aria-controls="axis-palette-results" aria-autocomplete="list"
                    autocomplete="off" spellcheck="false">
             <kbd class="axis-palette__kbd" aria-hidden="true">Esc</kbd>

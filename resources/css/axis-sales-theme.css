@@ -622,8 +622,11 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     border: 0;
     border-bottom: 1px solid var(--sales-border);
     border-radius: 0;
-    background: var(--sales-surface);
-    box-shadow: none;
+    /* Stays pinned while a long list scrolls; the solid base keeps rows from showing through the glass surface. */
+    position: sticky;
+    z-index: 35;
+    background: var(--sales-surface), var(--sales-bg2);
+    box-shadow: 0 10px 16px -12px rgba(3, 8, 20, 0.6);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
 }
@@ -1785,4 +1788,49 @@ table.axis-selecting tr[data-select-id][data-selected] > :first-child::before {
     content: "\2713";
     background: #0ea5e9;
     border-color: #0ea5e9;
+}
+
+/* Task list header: product icon tile and boxed facts (the plain text row looked flat) */
+.axis-hero-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    font-size: 20px;
+}
+.axis-task-detail-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    padding-top: 0;
+    border-top: 0;
+    margin-top: 4px;
+}
+.axis-task-detail-meta > div {
+    padding: 10px 12px;
+    border: 1px solid var(--sales-border);
+    border-radius: 12px;
+    background: var(--sales-glass2);
+}
+.axis-task-detail-meta dt { display: flex; align-items: center; gap: 6px; }
+.axis-task-detail-meta dt i { width: 12px; font-size: 11px; text-align: center; color: #7dd3fc; }
+.axis-task-detail-meta dd { overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+.axis-hero-meta__bar { height: 4px; margin-top: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+.axis-hero-meta__bar > span { display: block; height: 100%; border-radius: inherit; background: #38bdf8; transition: width .3s ease; }
+
+/* Main Task: the three main task cards always sit side by side as three columns (one per row only on phones). */
+#dash-groups {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+}
+@media (max-width: 640px) {
+    #dash-groups { grid-template-columns: minmax(0, 1fr); }
 }

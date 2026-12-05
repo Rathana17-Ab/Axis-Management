@@ -418,3 +418,34 @@ describe('reorder access', function () {
             ->and($modules[1]->fresh()->sort_order)->toBe(2);
     });
 });
+
+describe('default product', function () {
+    it('keeps a single default product when a new one is created as the default', function () {
+        $this->actingAs(User::factory()->leader()->create(['name' => 'Kong Rathana']));
+        $previous = Module::factory()->create(['is_default' => true]);
+
+        $this->postJson(route('admin.api.modules.store'), [
+            'project_id' => $previous->project_id,
+            'name' => 'Axis Payroll',
+            'customer_name' => 'Ms. Dara',
+            'manager_name' => 'Kong Rathana',
+            'deadline' => now()->addDays(10)->toDateString(),
+            'is_default' => true,
+        ])->assertCreated()->assertJsonPath('data.isDefault', true);
+
+        expect(Module::where('is_default', true)->pluck('name')->all())->toBe(['Axis Payroll']);
+    });
+
+    it('moves the default to the product being updated', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $previous = Module::factory()->create(['is_default' => true]);
+        $module = Module::factory()->create();
+
+        $this->patchJson(route('admin.api.modules.update', $module), ['is_default' => true])
+            ->assertOk()
+            ->assertJsonPath('data.isDefault', true);
+
+        expect($previous->fresh()->is_default)->toBeFalse()
+            ->and($module->fresh()->is_default)->toBeTrue();
+    });
+});

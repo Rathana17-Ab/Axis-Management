@@ -39,8 +39,14 @@ class ModuleController extends Controller
         $module = DB::transaction(function () use ($validated, $deadline, $actingName): Module {
             $this->makeRoomAtTopOfModuleOrder();
 
+            $isDefault = (bool) ($validated['is_default'] ?? false);
+            if ($isDefault) {
+                Module::query()->update(['is_default' => false]);
+            }
+
             $module = Module::create([
                 'project_id' => $validated['project_id'],
+                'is_default' => $isDefault,
                 'sort_order' => 1,
                 'code' => Module::nextCode(),
                 'name' => $validated['name'],
@@ -110,7 +116,14 @@ class ModuleController extends Controller
             $module->overdue_label = $module->deadline ? Module::overdueLabel($module->deadline) : null;
         }
 
-        $module->save();
+        DB::transaction(function () use ($module): void {
+            // Only one product is the default one the top bar opens on.
+            if ($module->is_default) {
+                Module::query()->whereKeyNot($module->id)->update(['is_default' => false]);
+            }
+
+            $module->save();
+        });
 
         return ModuleResource::make($module->load(self::RELATIONS));
     }

@@ -3,7 +3,7 @@
                description="Change any detail of this product, including who is on the team."
                submit="handleUpdateProject(event)">
     <x-axis.drawer.section title="Product" description="What you're building and who it's for.">
-        <x-axis.drawer.field label="Project" for="edit-proj-project" name="project_id" required span="full">
+        <x-axis.drawer.field label="Main Task" for="edit-proj-project" name="project_id" required span="full">
             <select id="edit-proj-project" class="axis-input" required>
                 @foreach ($axisProjects as $axisProject)
                     <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
@@ -18,6 +18,12 @@
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Description" for="edit-proj-desc" name="description" span="full">
             <textarea id="edit-proj-desc" rows="3" placeholder="What this product does" class="axis-input" maxlength="5000"></textarea>
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Default product" for="edit-proj-default" name="is_default" span="full">
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+                <input type="checkbox" id="edit-proj-default" value="1" class="h-4 w-4 accent-sky-400">
+                <span>Show this product first in the product picker</span>
+            </label>
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 

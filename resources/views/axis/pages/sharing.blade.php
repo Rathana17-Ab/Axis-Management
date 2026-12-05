@@ -6,7 +6,7 @@
                         <div class="px-5 py-4 border-b border-sky-400/15 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h1 class="text-base font-bold text-white">Record sharing</h1>
-                                <p class="text-xs text-slate-400">Projects, products, tasks and reports shared with people.</p>
+                                <p class="text-xs text-slate-400">Main tasks, products, tasks and reports shared with people.</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="reloadWorkspaceSection('sharing')" class="btn-glass px-3 py-1.5 text-xs font-semibold">
@@ -23,7 +23,7 @@
                             <label class="block">
                                 <span class="block text-xs font-semibold text-slate-400 mb-1">Record type</span>
                                 <select id="share-record-type" onchange="populateWorkspaceRecordOptions()" class="axis-input w-full h-9 px-3 text-sm">
-                                    <option value="project">Project</option>
+                                    <option value="project">Main Task</option>
                                     <option value="module">Product</option>
                                     <option value="task">Task</option>
                                     <option value="report">Report</option>

@@ -618,3 +618,7 @@ html[data-theme="mint"]:not(.dark) {
     --axis-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23047857'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
     --axis-menu-bg: #FFFFFF;
 }
+
+/* Task list header icon and fact icons need darker blue on light surfaces. */
+html:not(.dark) .axis-hero-icon { color: #0369a1; background: rgba(14, 165, 233, 0.12); border-color: rgba(14, 165, 233, 0.35); }
+html:not(.dark) .axis-task-detail-meta dt i { color: #0284c7; }

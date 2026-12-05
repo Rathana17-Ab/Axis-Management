@@ -7,8 +7,18 @@
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div class="space-y-3">
                             <div>
-                                <h1 class="text-xl font-bold text-white tracking-tight">Products</h1>
-                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The products inside each project: who's on them, how far along they are, and what's due next.</p>
+                                <div class="relative z-40 inline-block">
+                                    <h1 class="text-3xl font-bold text-white tracking-tight">
+                                        <button type="button" id="mod-switch-btn" onclick="toggleMainTaskSwitcher()" class="axis-module-switch" aria-haspopup="listbox" aria-expanded="false" aria-controls="mod-switch-menu" title="Switch main task">
+                                            <span id="mod-page-title">All main tasks</span>
+                                            <i class="fa-solid fa-chevron-down axis-module-switch__chevron" aria-hidden="true"></i>
+                                        </button>
+                                    </h1>
+                                    <div id="mod-switch-menu" class="axis-module-menu hidden" onkeydown="handleMainTaskSwitcherKey(event)">
+                                        <div id="mod-switch-list" role="listbox" aria-label="Main tasks"></div>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The products inside this main task: who's on them, how far along they are, and what's due next.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="axis-meta-pill">
@@ -40,14 +50,6 @@
                         </div>
                     </div>
 
-                    <!-- Executive KPI strip (resources/views/components/axis/kpi-card.blade.php), filled by renderProjectKpis() -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="project-kpi-strip">
-                        <x-axis.kpi-card key="proj-active" accent="cyan" icon="fa-briefcase" status="Live" :live="true" title="Active products" />
-                        <x-axis.kpi-card key="proj-total" accent="emerald" icon="fa-eye" status="Active" title="Products you can see" />
-                        <x-axis.kpi-card key="proj-avg" accent="violet" icon="fa-chart-line" status="Avg" title="Average progress" />
-                        <x-axis.kpi-card key="proj-squad" accent="amber" icon="fa-users" status="Healthy" title="People on products" />
-                    </div>
-
                     <!-- AXIS SALES ATTENTION BANNER (`No visible segment requires attention` style) -->
                     <div id="axis-attention-banner" class="ent-card px-4 py-3 flex items-center justify-between gap-3" role="status" aria-live="polite">
                         <div class="flex items-center gap-3">
@@ -75,8 +77,8 @@
                                 aria-label="Search products">
                             <button type="button" id="flt-clear-search-btn" onclick="clearSingleFilter('search')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
                         </label>
-                        <select id="flt-project" onchange="applyAndNavigateFilters()" class="ent-input axis-select-control" aria-label="Project">
-                            <option value="all">All projects</option>
+                        <select id="flt-project" onchange="applyAndNavigateFilters()" class="hidden ent-input axis-select-control" aria-label="Main Task">
+                            <option value="all">All main tasks</option>
                             @foreach ($axisProjects as $axisProject)
                                 <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
                             @endforeach
@@ -179,7 +181,7 @@
                             </table>
                         </div>
                         <!-- Cards and Board views, filled by renderProjectsTable() -->
-                        <div id="mod-view-cards" class="hidden p-4 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3"></div>
+                        <div id="mod-view-cards" class="hidden p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
                         <div id="mod-view-board" class="hidden p-4 grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
 
                         <div class="px-5 py-3 border-t border-sky-400/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-white/[0.04]">

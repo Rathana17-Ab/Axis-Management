@@ -1,9 +1,9 @@
 <x-axis.drawer id="modal-add-project" mode="create" icon="fa-folder-plus"
-               breadcrumb="Projects" title="New product"
-               description="Add a product to a project. You can add tasks and teammates right after."
+               breadcrumb="Main Tasks" title="New product"
+               description="Add a product to a main task. You can add tasks and teammates right after."
                submit="handleAddProject(event)" submit-label="Create product">
     <x-axis.drawer.section title="Product" description="What you're building and who it's for.">
-        <x-axis.drawer.field label="Project" for="add-proj-project" name="project_id" required span="full">
+        <x-axis.drawer.field label="Main Task" for="add-proj-project" name="project_id" required span="full">
             <select id="add-proj-project" class="axis-input" required>
                 @foreach ($axisProjects as $axisProject)
                     <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
@@ -15,6 +15,12 @@
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Description" for="add-proj-desc" name="description" span="full">
             <textarea id="add-proj-desc" rows="3" placeholder="What this product does" class="axis-input" maxlength="5000"></textarea>
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Default product" for="add-proj-default" name="is_default" span="full">
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+                <input type="checkbox" id="add-proj-default" value="1" class="h-4 w-4 accent-sky-400">
+                <span>Show this product first in the product picker</span>
+            </label>
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 

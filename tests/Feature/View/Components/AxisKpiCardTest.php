@@ -32,17 +32,12 @@ it('only pulses the status dot for live cards', function () {
         ->assertDontSee('axis-kpi__badge-dot--live', false);
 });
 
-it('shows the four executive KPI cards on the modules page', function () {
+it('does not show the summary KPI cards on the Products page', function () {
     User::factory()->create();
 
     $this->get(route('admin.modules.index'))
         ->assertOk()
-        ->assertSee('id="project-kpi-strip"', false)
-        ->assertSeeInOrder(['Active modules', 'Modules you can see', 'Average progress', 'People on modules'])
-        ->assertSee('axis-kpi--cyan', false)
-        ->assertSee('axis-kpi--emerald', false)
-        ->assertSee('axis-kpi--violet', false)
-        ->assertSee('axis-kpi--amber', false);
+        ->assertDontSee('id="project-kpi-strip"', false);
 });
 
 it('shows the project KPI cards on the projects page', function () {
@@ -51,5 +46,5 @@ it('shows the project KPI cards on the projects page', function () {
     $this->get(route('admin.projects.index'))
         ->assertOk()
         ->assertSee('id="axis-project-kpi-strip"', false)
-        ->assertSeeInOrder(['Projects', 'Modules', 'Average progress', 'Next deadline']);
+        ->assertSeeInOrder(['Main Tasks', 'Modules', 'Average progress', 'Next deadline']);
 });

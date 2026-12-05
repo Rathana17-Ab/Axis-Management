@@ -33,6 +33,7 @@ class UpdateModuleRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'customer_name' => ['sometimes', 'required', 'string', 'max:255'],
             'status' => ['sometimes', Rule::enum(WorkStatus::class)],
+            'is_default' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'manager_name' => ['sometimes', 'string', 'max:255'],
             'deadline' => ['sometimes', 'nullable', 'date', 'after_or_equal:'.$startDate],
