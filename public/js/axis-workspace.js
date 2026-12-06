@@ -3057,6 +3057,28 @@ function renderMainTasksBoard() {
     const mainBoardHtml = shownMainTasks.length
         ? `<div class="${gridClass}">${shownMainTasks.map(cardHtml).join('')}</div>`
         : emptyStateHtml();
+    // Tasks that belong to the product only (created before main tasks, or outside one) stay reachable here.
+    const pickedProduct = projects.find(p => p.id === pickedId);
+    const looseTasks = (pickedProduct?.tasks || []).filter(t => !t.mainTaskId);
+    const looseRows = looseTasks.slice(0, 8).map(t => `
+        <li class="flex items-center gap-2.5 py-1.5">
+            <span class="w-2 h-2 rounded-full shrink-0 ${TASK_DOTS[t.status] || TASK_DOTS['Processing']}" title="${escapeHtml(t.status)}" aria-hidden="true"></span>
+            <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
+            ${t.handler ? personAvatarHtml(t.handler, t.employeeId, 'w-5 h-5') : ''}
+            <span class="text-[11px] tabular-nums text-slate-400 w-9 text-right shrink-0">${Math.round(parseFloat(t.progress) || 0)}%</span>
+        </li>`).join('');
+    const looseHtml = looseTasks.length
+        ? `<section class="mt-6 ent-card p-5 space-y-3" aria-label="Tasks not in a main task">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-sm font-bold text-white">Tasks not in a main task <span class="ml-1 text-xs font-normal text-slate-400">${looseTasks.length}</span></h2>
+                    <p class="text-xs text-slate-400 mt-0.5">These tasks belong to ${escapeHtml(pickedProduct.name)} only. Open the task list to work on them.</p>
+                </div>
+                <button type="button" onclick="openProjectTaskList(${pickedProduct.id})" class="btn-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-list-check text-[11px]" aria-hidden="true"></i><span>Open task list</span></button>
+            </div>
+            <ul class="border-t border-sky-400/15 pt-2">${looseRows}${looseTasks.length > 8 ? `<li class="pt-1.5 text-xs text-slate-400">+${looseTasks.length - 8} more</li>` : ''}</ul>
+        </section>`
+        : '';
     const orphanHtml = orphans.length
         ? `<section class="mt-6 space-y-3" aria-label="Main tasks without a product">
             <div><h2 class="text-sm font-bold text-white">Without a product</h2>
@@ -3064,7 +3086,7 @@ function renderMainTasksBoard() {
             <div class="${gridClass}">${orphans.map(cardHtml).join('')}</div></section>`
         : '';
     box.className = '';
-    box.innerHTML = mainBoardHtml + orphanHtml;
+    box.innerHTML = mainBoardHtml + looseHtml + orphanHtml;
 }
 
 /** Open a main task: its task page (add task, filters, edit, timers) for the product it holds. */
