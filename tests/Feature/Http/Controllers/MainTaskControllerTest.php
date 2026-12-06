@@ -2,38 +2,59 @@
 
 use App\Models\MainTask;
 use App\Models\Module;
+use App\Models\ProjectTask;
 use App\Models\User;
 
 describe('store', function () {
-    it('creates a main task and attaches the chosen products', function () {
+    it('creates a main task under the chosen product', function () {
         $this->actingAs(User::factory()->leader()->create());
-        $products = Module::factory()->count(2)->create();
-        $untouched = Module::factory()->create();
+        $product = Module::factory()->create();
 
-        $response = $this->postJson(route('admin.api.main-tasks.store'), [
+        $this->postJson(route('admin.api.main-tasks.store'), [
             'name' => 'Laravel System',
-            'product_ids' => $products->pluck('id')->all(),
-        ])->assertCreated()->assertJsonPath('data.name', 'Laravel System');
+            'product_ids' => [$product->id],
+        ])->assertCreated()
+            ->assertJsonPath('data.name', 'Laravel System')
+            ->assertJsonPath('data.productIds', [$product->id]);
 
-        $mainTask = MainTask::where('name', 'Laravel System')->firstOrFail();
-        expect($response->json('data.productIds'))->toEqualCanonicalizing($products->pluck('id')->all())
-            ->and($mainTask->modules()->count())->toBe(2)
-            ->and($untouched->fresh()->main_task_id)->toBeNull();
+        expect(MainTask::where('module_id', $product->id)->count())->toBe(1);
     });
 
-    it('creates a main task without products', function () {
+    it('lets one product hold many main tasks', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $product = Module::factory()->create();
+
+        foreach (['Laravel System', 'Video record'] as $name) {
+            $this->postJson(route('admin.api.main-tasks.store'), ['name' => $name, 'product_ids' => [$product->id]])
+                ->assertCreated();
+        }
+
+        expect(MainTask::where('module_id', $product->id)->pluck('name')->all())->toEqualCanonicalizing(['Laravel System', 'Video record']);
+    });
+
+    it('accepts at most one product', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $products = Module::factory()->count(2)->create();
+
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'X', 'product_ids' => $products->pluck('id')->all()])
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
+    });
+
+    it('requires a product', function () {
         $this->actingAs(User::factory()->leader()->create());
 
         $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app'])
-            ->assertCreated()
-            ->assertJsonPath('data.productIds', []);
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
+
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
     });
 
     it('allows a name that another main task already has', function () {
         $this->actingAs(User::factory()->leader()->create());
         MainTask::factory()->create(['name' => 'Mobile app']);
 
-        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app'])->assertCreated();
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [Module::factory()->create()->id]])->assertCreated();
 
         expect(MainTask::where('name', 'Mobile app')->count())->toBe(2);
     });
@@ -53,7 +74,7 @@ describe('store', function () {
     it('is leader only', function () {
         $this->actingAs(User::factory()->create());
 
-        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app'])
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [Module::factory()->create()->id]])
             ->assertForbidden();
     });
 });
@@ -62,7 +83,8 @@ describe('update', function () {
     it('renames a main task and moves it to another product', function () {
         $this->actingAs(User::factory()->leader()->create());
         $mainTask = MainTask::factory()->create(['name' => 'Mobile app']);
-        $old = Module::factory()->create(['main_task_id' => $mainTask->id]);
+        $old = Module::factory()->create();
+        $mainTask->update(['module_id' => $old->id]);
         $new = Module::factory()->create();
 
         $this->patchJson(route('admin.api.main-tasks.update', $mainTask), [
@@ -70,8 +92,7 @@ describe('update', function () {
             'product_ids' => [$new->id],
         ])->assertOk()->assertJsonPath('data.name', 'Mobile apps')->assertJsonPath('data.productIds', [$new->id]);
 
-        expect($old->fresh()->main_task_id)->toBeNull()
-            ->and($new->fresh()->main_task_id)->toBe($mainTask->id);
+        expect($mainTask->fresh()->module_id)->toBe($new->id);
     });
 
     it('allows renaming to a name another main task already has', function () {
@@ -81,6 +102,14 @@ describe('update', function () {
 
         $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['name' => 'Video record'])
             ->assertOk()->assertJsonPath('data.name', 'Video record');
+    });
+
+    it('does not let a main task be left without a product', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $mainTask = MainTask::factory()->create();
+
+        $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['product_ids' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
     });
 
     it('is leader only', function () {
@@ -95,12 +124,13 @@ describe('destroy', function () {
     it('deletes the main task and keeps its products', function () {
         $this->actingAs(User::factory()->leader()->create());
         $mainTask = MainTask::factory()->create();
-        $product = Module::factory()->create(['main_task_id' => $mainTask->id]);
+        $product = Module::factory()->create();
+        $mainTask->update(['module_id' => $product->id]);
 
         $this->deleteJson(route('admin.api.main-tasks.destroy', $mainTask))->assertNoContent();
 
         expect(MainTask::count())->toBe(0)
-            ->and($product->fresh()->main_task_id)->toBeNull();
+            ->and($product->fresh())->not->toBeNull();
     });
 
     it('is leader only', function () {
@@ -108,5 +138,119 @@ describe('destroy', function () {
 
         $this->deleteJson(route('admin.api.main-tasks.destroy', MainTask::factory()->create()))
             ->assertForbidden();
+    });
+});
+
+describe('assignment', function () {
+    it('saves who the main task is assigned to and by, and can change them', function () {
+        $leader = User::factory()->leader()->create(['name' => 'Kong Rathana']);
+        $worker = User::factory()->create(['name' => 'Wonyoung']);
+        $other = User::factory()->create(['name' => 'Sombath Sopha']);
+        $this->actingAs($leader);
+
+        $id = $this->postJson(route('admin.api.main-tasks.store'), [
+            'name' => 'Mobile app',
+            'product_ids' => [Module::factory()->create()->id],
+            'assigned_to_id' => $worker->id,
+            'assigned_by_id' => $leader->id,
+        ])->assertCreated()
+            ->assertJsonPath('data.assignedTo', 'Wonyoung')
+            ->assertJsonPath('data.assignedBy', 'Kong Rathana')
+            ->json('data.id');
+
+        $this->patchJson(route('admin.api.main-tasks.update', $id), ['assigned_to_id' => $other->id])
+            ->assertOk()
+            ->assertJsonPath('data.assignedTo', 'Sombath Sopha')
+            ->assertJsonPath('data.assignedBy', 'Kong Rathana');
+
+        $this->patchJson(route('admin.api.main-tasks.update', $id), ['assigned_to_id' => null])
+            ->assertOk()->assertJsonPath('data.assignedTo', null);
+    });
+
+    it('rejects a user that does not exist', function () {
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [Module::factory()->create()->id], 'assigned_to_id' => 999999])
+            ->assertUnprocessable()->assertJsonValidationErrors(['assigned_to_id']);
+    });
+});
+
+describe('independent tasks', function () {
+    it('keeps a task with the main task it was created in', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $product = Module::factory()->create();
+        $first = MainTask::factory()->create();
+        $second = MainTask::factory()->create();
+        $worker = User::factory()->create();
+
+        $this->postJson(route('admin.api.tasks.store', $product), [
+            'name' => 'Only for the first',
+            'emp_id' => $worker->id,
+            'main_task_id' => $first->id,
+        ])->assertCreated()->assertJsonPath('data.mainTaskId', $first->id);
+
+        expect($first->tasks()->count())->toBe(1)
+            ->and($second->tasks()->count())->toBe(0);
+    });
+
+    it('keeps the tasks when the main task is deleted', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $mainTask = MainTask::factory()->create();
+        $task = ProjectTask::factory()->create(['main_task_id' => $mainTask->id]);
+
+        $this->deleteJson(route('admin.api.main-tasks.destroy', $mainTask))->assertNoContent();
+
+        expect($task->fresh())->not->toBeNull()
+            ->and($task->fresh()->main_task_id)->toBeNull();
+    });
+});
+
+describe('details', function () {
+    it('saves description, dates, status and priority and can change them', function () {
+        $this->actingAs(User::factory()->leader()->create());
+
+        $id = $this->postJson(route('admin.api.main-tasks.store'), [
+            'name' => 'Mobile app',
+            'product_ids' => [Module::factory()->create()->id],
+            'description' => 'Everything for the mobile release',
+            'start_date' => '2026-12-01',
+            'deadline' => '2027-01-31',
+            'status' => 'Processing',
+            'priority' => 'High',
+        ])->assertCreated()
+            ->assertJsonPath('data.description', 'Everything for the mobile release')
+            ->assertJsonPath('data.startDate', '2026-12-01')
+            ->assertJsonPath('data.deadline', '2027-01-31')
+            ->assertJsonPath('data.status', 'Processing')
+            ->assertJsonPath('data.priority', 'High')
+            ->json('data.id');
+
+        $this->patchJson(route('admin.api.main-tasks.update', $id), ['status' => 'Finished', 'priority' => 'Low'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Finished')
+            ->assertJsonPath('data.priority', 'Low')
+            ->assertJsonPath('data.deadline', '2027-01-31');
+    });
+
+    it('defaults to not yet started with medium priority', function () {
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [Module::factory()->create()->id]])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'Not yet started')
+            ->assertJsonPath('data.priority', 'Medium');
+    });
+
+    it('rejects a deadline before the start date and unknown values', function () {
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.main-tasks.store'), [
+            'name' => 'Mobile app',
+            'product_ids' => [Module::factory()->create()->id],
+            'start_date' => '2026-12-10',
+            'deadline' => '2026-12-01',
+            'status' => 'Nope',
+            'priority' => 'Urgent',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['deadline', 'status', 'priority']);
     });
 });

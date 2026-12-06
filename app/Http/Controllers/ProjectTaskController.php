@@ -44,6 +44,7 @@ class ProjectTaskController extends Controller
 
             $task = $module->tasks()->make([
                 'name' => $validated['name'],
+                'main_task_id' => $validated['main_task_id'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'priority' => $validated['priority'] ?? TaskPriority::High,
                 'start_date' => $validated['start_date'] ?? null,

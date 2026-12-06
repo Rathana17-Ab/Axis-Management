@@ -23,7 +23,6 @@ class ModuleResource extends JsonResource
             'sortOrder' => $this->sort_order,
             'projectId' => $this->project_id,
             'isDefault' => $this->is_default,
-            'mainTaskId' => $this->main_task_id,
             'projectName' => $this->whenLoaded('project', fn () => $this->project?->name),
             'code' => $this->code,
             'customer' => $this->customer_name,

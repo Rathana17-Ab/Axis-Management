@@ -350,7 +350,7 @@ class AxisWorkspaceController extends Controller
                 ],
                 'projects' => ModuleResource::collection($projects)->resolve($request),
                 'axisProjects' => ProjectResource::collection($axisProjects)->resolve($request),
-                'mainTasks' => MainTaskResource::collection(MainTask::query()->with('modules')->orderBy('name')->get())->resolve($request),
+                'mainTasks' => MainTaskResource::collection(MainTask::query()->with(['assignedTo', 'assignedBy'])->orderBy('name')->get())->resolve($request),
                 'ctoReports' => CtoReportResource::collection($ctoReports)->resolve($request),
                 'teamMembers' => TeamMemberResource::collection($teamMembers)->resolve($request),
                 'departments' => DepartmentResource::collection($departments)->resolve($request),

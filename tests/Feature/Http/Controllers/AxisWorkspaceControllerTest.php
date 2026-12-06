@@ -682,3 +682,11 @@ it('lets the new task drawer pick any module, labelled with its project', functi
         ->assertSee('id="new-task-module"', false)
         ->assertSeeInOrder(['PROJ-1888 — Axis Sales (EOT Axis)', 'PROJ-1889 — Axis Hotel Commerce (EOT Axis)']);
 });
+
+it('shows the Add new Main Task button to leaders only', function () {
+    $this->actingAs(User::factory()->leader()->create());
+    $this->get(route('admin.dashboard'))->assertOk()->assertSee('Add new Main Task');
+
+    $this->actingAs(User::factory()->create());
+    $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('Add new Main Task');
+});

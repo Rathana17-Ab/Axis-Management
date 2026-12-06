@@ -6,7 +6,7 @@
                     <!-- 1. MODULE HEADER (plain, no card): back link, name + status, key facts, actions (filled by renderTaskDetailPage) -->
                     <div class="axis-task-detail-header ent-card flex flex-wrap items-start justify-between gap-x-6 gap-y-4 p-5">
                         <div class="flex-1 min-w-[min(100%,420px)]">
-                            <button type="button" onclick="openModulesOfProject(projects.find(x => x.id === activeProjectId)?.projectId)" class="axis-hero-back">
+                            <button type="button" onclick="leaveTaskPage()" class="axis-hero-back">
                                 <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
                                 <span id="td-back-label">All products</span>
                             </button>

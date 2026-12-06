@@ -23,6 +23,7 @@ class ProjectTaskResource extends JsonResource
         return [
             'id' => $this->id,
             'moduleId' => $this->module_id,
+            'mainTaskId' => $this->main_task_id,
             'name' => $this->name,
             'description' => $this->description ?? '',
             'priority' => $this->priority->value,

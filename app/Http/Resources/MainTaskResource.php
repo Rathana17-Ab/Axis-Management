@@ -21,7 +21,16 @@ class MainTaskResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'productIds' => $this->modules->pluck('id')->values()->all(),
+            'description' => $this->description,
+            'startDate' => $this->start_date?->toDateString(),
+            'deadline' => $this->deadline?->toDateString(),
+            'status' => $this->status->value,
+            'priority' => $this->priority->value,
+            'assignedToId' => $this->assigned_to_id,
+            'assignedTo' => $this->assignedTo?->name,
+            'assignedById' => $this->assigned_by_id,
+            'assignedBy' => $this->assignedBy?->name,
+            'productIds' => $this->module_id ? [$this->module_id] : [],
         ];
     }
 }

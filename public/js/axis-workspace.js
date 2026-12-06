@@ -18,6 +18,19 @@ let axisProjects = AXIS_BOOT.axisProjects || [];
 let mainTasks = AXIS_BOOT.mainTasks || [];
 /** Product picked in the header picker; the Main Task board shows only that product's main tasks. */
 let headerProductId = null;
+/** Set while the task page is showing one main task's own tasks (null = the whole product). */
+let activeMainTaskId = null;
+
+/** The tasks the task page works on: the main task's own, or all of the product's. */
+function pageTasks(product) {
+    const all = product.tasks || [];
+    return activeMainTaskId ? all.filter(t => t.mainTaskId === activeMainTaskId) : all;
+}
+
+/** Average completion of a task list (0 when empty), the same rule as a product's progress. */
+function tasksCompletion(tasks) {
+    return tasks.length ? +(tasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / tasks.length).toFixed(2) : 0;
+}
 
 // Sales workspace access state, hydrated by AxisWorkspaceController.
 let workspaceRoles = AXIS_BOOT.roles || [];
@@ -510,9 +523,9 @@ window.updateDynamicHeader = function(pageId) {
             route: 'admin/dashboard',
             title: 'Main Task',
             badge: 'Axis v4.5',
-            searchPlaceholder: 'Search projects…',
-            createLabel: 'New product',
-            createModal: 'modal-add-project'
+            searchPlaceholder: 'Search main tasks…',
+            createLabel: 'New main task',
+            createModal: 'drawer-main-task-create'
         },
         'setup': {
             section: 'Workspace',
@@ -635,7 +648,8 @@ window.updateDynamicHeader = function(pageId) {
         createBtn.setAttribute('aria-label', cfg.createLabel);
         const creatablePages = ['reports'];
         if (canManageProjects) creatablePages.push('projects');
-        if (canManageModules) creatablePages.push('dashboard', 'modules');
+        if (canManageModules) creatablePages.push('modules');
+        if (canManageProjects) creatablePages.push('dashboard');
         if (canManageTasks) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
         createBtn.classList.toggle('hidden', !creatablePages.includes(activePageId));
@@ -709,6 +723,9 @@ const AxisSearch = (() => {
         const quickActions = [];
         if (canManageProjects) {
             quickActions.push(['new-project', 'New project', 'Create a project that groups products', () => openModal('drawer-project-create')]);
+        }
+        if (canManageProjects) {
+            quickActions.push(['new-main-task', 'New main task', 'Create a main task under a product', () => openMainTaskCreateFor(boardProductId())]);
         }
         if (canManageModules) {
             quickActions.push(['new-module', 'New product', 'Add a product to a project', () => openModal('modal-add-project')]);
@@ -1028,13 +1045,16 @@ function focusTaskRow(projectId, taskId) {
 window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
     if (activePageId === 'task-detail' && !canManageTasks) return;
-    if (['dashboard', 'modules'].includes(activePageId) && !canManageModules) return;
+    if (activePageId === 'modules' && !canManageModules) return;
+    if (activePageId === 'dashboard' && !canManageProjects) return;
     if (activePageId === 'projects' && !canManageProjects) return;
 
     // Opens the create drawer for the current page straight away (no button text swap: it is an icon button)
     const openTargetModal = () => {
         if (activePageId === 'task-detail') {
             openModal('modal-create-task');
+        } else if (activePageId === 'dashboard') {
+            openMainTaskCreateFor(boardProductId());
         } else if (activePageId === 'projects') {
             openModal('drawer-project-create');
         } else if (activePageId === 'reports') {
@@ -1129,6 +1149,7 @@ window.scrollWorkspaceMain = function(edge) {
 };
 
 window.switchPage = function(pageId, history = true) {
+    if (pageId !== 'task-detail') activeMainTaskId = null; // a main task's own task list only lives on the task page
     // Server-rendered flags decide which pages this session may open.
     const guardedPages = {
         roles: canManageAdministration,
@@ -1289,6 +1310,7 @@ window.openProjectTaskList = function(projectId) {
     if (found) {
         activeProjectId = found.id;
     }
+    activeMainTaskId = null;
     switchPage('task-detail');
 };
 
@@ -2942,46 +2964,107 @@ function renderDashboardModules() {
 }
 
 /** Main Task page: the main tasks created so far, each with its products. */
+/** The product the Main Task board is showing: the picked one, else the default, else the first. */
+window.boardProductId = function() {
+    return (projects.find(p => p.id === headerProductId) || projects.find(p => p.isDefault) || projects[0])?.id ?? null;
+};
+
 function renderMainTasksBoard() {
     const box = document.getElementById('main-tasks-board');
     if (!box) return;
     // The board follows the header product picker: only that product's main tasks, empty when it has none.
-    const pickedId = (projects.find(p => p.id === headerProductId) || projects.find(p => p.isDefault) || projects[0])?.id;
+    const pickedId = boardProductId();
     const shownMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
-    if (shownMainTasks.length === 0) {
-        box.innerHTML = '';
-        return;
+    const subtitle = document.getElementById('dash-subtitle');
+    if (subtitle) {
+        const pickedName = projects.find(p => p.id === pickedId)?.name;
+        subtitle.textContent = pickedName
+            ? `${pickedName} · ${plural(shownMainTasks.length, 'main task')}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
+            : 'Main tasks group the work of a product. Pick a product to see its main tasks.';
     }
-    const VISIBLE_TASKS = 6;
-    box.innerHTML = shownMainTasks.map(mt => {
+    const orphans = mainTasks.filter(mt => !mt.productIds.some(id => projects.some(p => p.id === id)));
+    const gridClass = 'grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3';
+    const emptyStateHtml = () => {
+        const product = projects.find(p => p.id === pickedId);
+        const productName = product ? escapeHtml(product.name) : 'this product';
+        return `<div class="ent-card px-6 py-10 flex flex-col items-center text-center gap-3">
+            <span class="axis-hero-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+            <div>
+                <h2 class="text-base font-bold text-white">No main task for ${productName} yet</h2>
+                <p class="text-xs text-slate-400 mt-1 max-w-md">A main task groups the work for a product. ${canManageProjects ? 'Create one to start adding tasks, or pick another product above.' : 'Pick another product above, or ask a team leader to create one.'}</p>
+            </div>
+            ${canManageProjects ? `<button type="button" onclick="openMainTaskCreateFor(${pickedId ?? 'null'})" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i><span>Add new Main Task</span></button>` : ''}
+        </div>`;
+    };
+    const VISIBLE_TASKS = 5;
+    const ACCENTS = { 'Processing': '#38bdf8', 'Finished': '#34d399', 'Not yet started': '#fbbf24' };
+    const TASK_DOTS = { 'Processing': 'bg-sky-400', 'Finished': 'bg-emerald-400', 'Not yet started': 'bg-amber-400' };
+    const PRIORITY_FLAGS = { High: 'text-rose-400', Medium: 'text-amber-300', Low: 'text-slate-400' };
+    const cardHtml = mt => {
         const mods = mt.productIds.map(id => projects.find(p => p.id === id)).filter(Boolean);
-        const tasks = mods.flatMap(m => (m.tasks || []).map(t => ({ ...t, moduleId: m.id })));
+        const tasks = mods.flatMap(m => (m.tasks || []).filter(t => t.mainTaskId === mt.id).map(t => ({ ...t, moduleId: m.id })));
+        const doneCount = tasks.filter(t => t.status === 'Finished').length;
+        const pct = Math.round(tasksCompletion(tasks));
+        const accent = ACCENTS[mt.status] || ACCENTS['Processing'];
+        const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
+        const name = escapeHtml(mt.name);
         const taskRows = tasks.slice(0, VISIBLE_TASKS).map(t => `
-            <li><button type="button" class="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/5">
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
-                    <span class="block truncate text-[11px] text-slate-400">${escapeHtml(t.handler || 'Unassigned')}</span>
-                </span>
-                <span class="shrink-0 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${TASK_STATUS_STYLES[t.status] || TASK_STATUS_STYLES['Processing']}">${escapeHtml(t.status)}</span>
-            </button></li>`).join('');
-        const more = tasks.length > VISIBLE_TASKS ? `<li class="px-2 pt-1 text-xs text-slate-400">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
-        const empty = '<li class="px-2 py-1.5 text-sm text-slate-500">No tasks yet</li>';
-        return `<article class="ent-card p-5 flex flex-col gap-3 cursor-pointer transition-colors hover:border-sky-400/40" tabindex="0" role="link" aria-label="Open ${escapeHtml(mt.name)}"
+            <li class="flex items-center gap-2.5 py-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0 ${TASK_DOTS[t.status] || TASK_DOTS['Processing']}" title="${escapeHtml(t.status)}" aria-hidden="true"></span>
+                <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
+                ${t.handler ? personAvatarHtml(t.handler, t.employeeId, 'w-5 h-5') : ''}
+                <span class="text-[11px] tabular-nums text-slate-400 w-9 text-right shrink-0">${Math.round(parseFloat(t.progress) || 0)}%</span>
+            </li>`).join('');
+        const more = tasks.length > VISIBLE_TASKS ? `<li class="pt-1.5 text-xs text-slate-400">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
+        const person = (label, personName, personId) => `
+            <div class="min-w-0 flex items-center gap-2">
+                ${personName ? personAvatarHtml(personName, personId, 'w-7 h-7') : '<span class="w-7 h-7 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
+                <div class="min-w-0 leading-tight">
+                    <div class="text-[10px] uppercase tracking-wide text-slate-500">${label}</div>
+                    <div class="truncate text-xs font-medium ${personName ? 'text-slate-100' : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
+                </div>
+            </div>`;
+        return `<article class="ent-card axis-maintask" style="--mt-accent:${accent}" tabindex="0" role="link" aria-label="Open ${name}"
             onclick="openMainTask(${mt.id})" onkeydown="if (event.key === 'Enter' && event.target === this) openMainTask(${mt.id})">
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-base font-bold text-white leading-snug break-words">${escapeHtml(mt.name)}</h2>
-                    <p class="text-xs text-slate-400 mt-0.5 truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</p>
+            <div class="axis-maintask__head">
+                <span class="axis-maintask__icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+                <div class="min-w-0 flex-1">
+                    <h2 class="axis-maintask__title" title="${name}">${name}</h2>
+                    <p class="truncate text-xs text-slate-400">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</p>
                 </div>
                 <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
-                    <span class="text-xs text-slate-400 mr-1">${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}</span>
-                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${escapeHtml(mt.name)}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
-                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${escapeHtml(mt.name)}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
+                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
+                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
                 </div>
             </div>
-            <ul class="space-y-0.5 border-t border-sky-400/15 pt-2" aria-label="Tasks of ${escapeHtml(mt.name)}">${taskRows ? taskRows + more : empty}</ul>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span class="axis-maintask__status">${escapeHtml(mt.status)}</span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-slate-300"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)}</span>
+                <span class="inline-flex items-center gap-1.5 text-xs ${due.cls}"><i class="fa-regular fa-calendar text-[10px]" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
+            </div>
+            ${mt.description ? `<p class="axis-maintask__desc">${escapeHtml(mt.description)}</p>` : ''}
+            <div>
+                <div class="flex items-baseline justify-between text-xs">
+                    <span class="text-slate-400">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</span>
+                    <span class="font-semibold text-white tabular-nums">${pct}%</span>
+                </div>
+                <div class="axis-maintask__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+            </div>
+            <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
+            ${tasks.length ? `<ul class="axis-maintask__tasks" aria-label="Tasks of ${name}">${taskRows}${more}</ul>` : ''}
         </article>`;
-    }).join('');
+    };
+    const mainBoardHtml = shownMainTasks.length
+        ? `<div class="${gridClass}">${shownMainTasks.map(cardHtml).join('')}</div>`
+        : emptyStateHtml();
+    const orphanHtml = orphans.length
+        ? `<section class="mt-6 space-y-3" aria-label="Main tasks without a product">
+            <div><h2 class="text-sm font-bold text-white">Without a product</h2>
+            <p class="text-xs text-slate-400 mt-0.5">These main tasks are not under any product, so no product board shows them. Edit one to choose its product.</p></div>
+            <div class="${gridClass}">${orphans.map(cardHtml).join('')}</div></section>`
+        : '';
+    box.className = '';
+    box.innerHTML = mainBoardHtml + orphanHtml;
 }
 
 /** Open a main task: its task page (add task, filters, edit, timers) for the product it holds. */
@@ -2992,7 +3075,21 @@ window.openMainTask = function(id) {
         showToast(`${mt?.name || 'This main task'} has no product yet. Edit it and choose one first.`);
         return;
     }
-    openProjectTaskList(productId);
+    activeProjectId = productId;
+    activeMainTaskId = id;
+    switchPage('task-detail');
+    renderTaskDetailPage();
+};
+
+/** Open the New Main Task form with a product already chosen. */
+window.openMainTaskCreateFor = function(productId) {
+    if (!projects.length) {
+        showToast('Add a product first. A main task always belongs to a product.');
+        return;
+    }
+    openModal('drawer-main-task-create');
+    const select = document.getElementById('add-main-task-product');
+    if (select && productId) select.value = String(productId);
 };
 
 let editingMainTaskId = null;
@@ -3004,6 +3101,14 @@ window.openMainTaskEdit = function(id) {
     editingMainTaskId = id;
     document.getElementById('edit-main-task-name').value = mt.name;
     document.getElementById('edit-main-task-product').value = mt.productIds[0] ? String(mt.productIds[0]) : '';
+    document.getElementById('edit-main-task-assigned-to').value = mt.assignedToId ? String(mt.assignedToId) : '';
+    document.getElementById('edit-main-task-assigned-by').value = mt.assignedById ? String(mt.assignedById) : '';
+    document.getElementById('edit-main-task-desc').value = mt.description || '';
+    document.getElementById('edit-main-task-start').value = mt.startDate || '';
+    document.getElementById('edit-main-task-deadline').value = mt.deadline || '';
+    document.getElementById('edit-main-task-status').value = mt.status;
+    document.getElementById('edit-main-task-priority').value = mt.priority;
+    syncDateRangeField(document.getElementById('edit-main-task-schedule'));
     AxisDrawer.open('drawer-main-task-edit', { title: `Edit ${mt.name}` });
 };
 
@@ -3019,13 +3124,24 @@ window.handleUpdateMainTask = function(e) {
     }
     const chosen = document.getElementById('edit-main-task-product').value;
     const productIds = chosen ? [Number(chosen)] : [];
+    if (!productIds.length) {
+        AxisDrawer.showErrors('drawer-main-task-edit', { product_ids: ['Choose the product this main task belongs to.'] });
+        return;
+    }
     AxisDrawer.submit('drawer-main-task-edit', async () => {
-        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', mt.id), 'PATCH', { name, product_ids: productIds });
-        // A product belongs to one main task, so the chosen one leaves any other.
-        mainTasks.forEach(other => { if (other.id !== mt.id) other.productIds = other.productIds.filter(id => !productIds.includes(id)); });
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', mt.id), 'PATCH', {
+            name,
+            product_ids: productIds,
+            assigned_to_id: Number(document.getElementById('edit-main-task-assigned-to').value) || null,
+            assigned_by_id: Number(document.getElementById('edit-main-task-assigned-by').value) || null,
+            description: document.getElementById('edit-main-task-desc').value.trim() || null,
+            start_date: document.getElementById('edit-main-task-start').value || null,
+            deadline: document.getElementById('edit-main-task-deadline').value || null,
+            status: document.getElementById('edit-main-task-status').value,
+            priority: document.getElementById('edit-main-task-priority').value
+        });
         Object.assign(mt, res.data);
         mainTasks.sort((a, b) => a.name.localeCompare(b.name));
-        projects.forEach(p => { p.mainTaskId = mainTasks.find(x => x.productIds.includes(p.id))?.id ?? null; });
         if (productIds[0]) headerProductId = productIds[0];
         populateModuleDropdowns();
         renderMainTasksBoard();
@@ -3048,7 +3164,6 @@ window.deleteMainTask = async function(id) {
     try {
         await AxisAPI.request(AxisAPI.url('main-tasks.destroy', id), 'DELETE');
         mainTasks = mainTasks.filter(x => x.id !== id);
-        projects.forEach(p => { if (p.mainTaskId === id) p.mainTaskId = null; });
         renderMainTasksBoard();
         showToast(`Deleted ${mt.name}`);
     } catch (err) {
@@ -3063,15 +3178,27 @@ window.handleAddMainTask = function(e) {
     const name = document.getElementById('add-main-task-name').value.trim();
     const chosenProduct = document.getElementById('add-main-task-product').value;
     const productIds = chosenProduct ? [Number(chosenProduct)] : [];
-    if (!name) {
-        AxisDrawer.showErrors('drawer-main-task-create', { name: ['Give the main task a name.'] });
+    const addErrors = {};
+    if (!name) addErrors.name = ['Give the main task a name.'];
+    if (!productIds.length) addErrors.product_ids = ['Choose the product this main task belongs to.'];
+    if (Object.keys(addErrors).length) {
+        AxisDrawer.showErrors('drawer-main-task-create', addErrors);
         return;
     }
     AxisDrawer.submit('drawer-main-task-create', async () => {
-        const res = await AxisAPI.request(AxisAPI.url('main-tasks.store'), 'POST', { name, product_ids: productIds });
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.store'), 'POST', {
+            name,
+            product_ids: productIds,
+            assigned_to_id: Number(document.getElementById('add-main-task-assigned-to').value) || null,
+            assigned_by_id: Number(document.getElementById('add-main-task-assigned-by').value) || null,
+            description: document.getElementById('add-main-task-desc').value.trim() || null,
+            start_date: document.getElementById('add-main-task-start').value || null,
+            deadline: document.getElementById('add-main-task-deadline').value || null,
+            status: document.getElementById('add-main-task-status').value,
+            priority: document.getElementById('add-main-task-priority').value
+        });
         mainTasks.push(res.data);
         mainTasks.sort((a, b) => a.name.localeCompare(b.name));
-        projects.forEach(p => { if (productIds.includes(p.id)) p.mainTaskId = res.data.id; });
         if (productIds[0]) headerProductId = productIds[0]; // show the new card: the board follows the picked product
         populateModuleDropdowns();
         renderMainTasksBoard();
@@ -3887,6 +4014,21 @@ function populateModuleDropdowns() {
         hdrMod.value = shown ? String(shown) : '';
     }
 }
+
+/** Choosing a product on the Products page shows that product's Main Task board (not its task list). */
+/** Task page back link: a main task's tasks go back to the Main Task board, a product's go back to the products. */
+window.leaveTaskPage = function() {
+    const p = projects.find(x => x.id === activeProjectId);
+    if (activeMainTaskId && p) {
+        jumpToProduct(String(p.id));
+        return;
+    }
+    openModulesOfProject(p?.projectId);
+};
+
+window.openMainTasksOfProduct = function(productId) {
+    jumpToProduct(String(productId));
+};
 
 /** Header product picker: shows the Main Task board for the chosen product. */
 window.jumpToProduct = function(value) {
@@ -4807,7 +4949,7 @@ function productCardHtml(m) {
     const progressValue = Math.min(100, Math.max(0, pct));
     const progressCircumference = 2 * Math.PI * 20;
     const progressOffset = progressCircumference * (1 - progressValue / 100);
-    const open = `openProjectTaskList(${m.id})`;
+    const open = `openMainTasksOfProduct(${m.id})`;
     const leadLeader = teamMembers.find(member => member.position === 'leader' && member.name === m.manager);
     const leadTone = leaderToneFor(leadLeader?.id) || avatarToneFor(m.manager);
     const leadTextTone = leadTone.split(' ').find(cls => cls.startsWith('text-')) || 'text-slate-100';
@@ -4908,7 +5050,7 @@ function renderModuleCard(p, compact = false, showProject = false) {
             </div>
         </div>`;
     return `
-    <article class="axis-list-card" data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openProjectTaskList(${p.id})">
+    <article class="axis-list-card" data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openMainTasksOfProduct(${p.id})">
         <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
                 ${moduleDragHandle(name, compact)}
@@ -4949,18 +5091,22 @@ window.deleteModule = async function(moduleId) {
     const p = projects.find(x => x.id === moduleId);
     if (!p) return;
     const taskCount = (p.tasks || []).length;
+    const mainTaskCount = mainTasks.filter(mt => mt.productIds.includes(moduleId)).length;
+    const mainTaskNote = mainTaskCount ? ` Its ${plural(mainTaskCount, 'main task')} will stay, but without a product.` : '';
     const confirmed = await AxisDrawer.confirm({
         title: taskCount ? `Delete this product and its ${plural(taskCount, 'task')}?` : 'Delete this product?',
         breadcrumb: 'Products',
         message: taskCount
-            ? `Warning: ${p.name} still has ${plural(taskCount, 'task')}. They will be deleted too, with their notes, logged time and Daily Plan entries. This can't be undone.`
-            : `${p.name} has no tasks. This can't be undone.`,
+            ? `Warning: ${p.name} still has ${plural(taskCount, 'task')}. They will be deleted too, with their notes, logged time and Daily Plan entries.${mainTaskNote} This can't be undone.`
+            : `${p.name} has no tasks.${mainTaskNote} This can't be undone.`,
         confirmLabel: taskCount ? `Delete product and ${plural(taskCount, 'task')}` : 'Delete product'
     });
     if (!confirmed) return;
     try {
         await AxisAPI.request(AxisAPI.url('modules.destroy', moduleId), 'DELETE', { delete_tasks: taskCount > 0 });
         projects = projects.filter(x => x.id !== moduleId);
+        mainTasks.forEach(mt => { mt.productIds = mt.productIds.filter(id => id !== moduleId); });
+        if (headerProductId === moduleId) headerProductId = null;
         if (activeProjectId === moduleId) activeProjectId = projects[0]?.id ?? null;
         refreshWorkspaceAfterChange();
         showToast(`Deleted ${p.name}`);
@@ -4994,7 +5140,7 @@ function renderProjectRow(p, showProject = false) {
         : '');
 
     return `
-        <tr class="cursor-pointer transition-colors group" ${canManageModules ? `data-select-id="${p.id}"` : ''} data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openProjectTaskList(${p.id})">
+        <tr class="cursor-pointer transition-colors group" ${canManageModules ? `data-select-id="${p.id}"` : ''} data-module-id="${p.id}" draggable="${canReorderModules ? 'true' : 'false'}" onclick="openMainTasksOfProduct(${p.id})">
             <td class="py-3 pl-5 pr-3 axis-sticky-left">
                 <div class="flex items-center gap-3 w-[274px]">
                     ${moduleDragHandle(name)}
@@ -5657,7 +5803,7 @@ window.toggleModuleSwitcher = function(force) {
 window.chooseModuleFromSwitcher = function(moduleId) {
     toggleModuleSwitcher(false);
     document.getElementById('td-switch-btn')?.focus();
-    if (moduleId !== activeProjectId) openProjectTaskList(moduleId);
+    if (moduleId !== activeProjectId || activeMainTaskId) openProjectTaskList(moduleId);
 };
 
 /** Arrow keys move through the list, Escape closes and returns focus to the title. */
@@ -5883,7 +6029,11 @@ window.renderTaskDetailPage = function() {
     activeProjectId = p.id;
 
     const titleEl = document.getElementById('td-title');
-    if (titleEl) titleEl.textContent = p.name;
+    const scopedMainTask = activeMainTaskId ? mainTasks.find(m => m.id === activeMainTaskId) : null;
+    const backLabel = document.getElementById('td-back-label');
+    if (backLabel) backLabel.textContent = scopedMainTask ? 'Main Tasks' : 'All products';
+    const scopedTasks = pageTasks(p);
+    if (titleEl) titleEl.textContent = scopedMainTask ? scopedMainTask.name : p.name;
     const statusBadge = document.getElementById('td-status-badge');
     if (statusBadge) {
         statusBadge.textContent = p.status;
@@ -5908,13 +6058,13 @@ window.renderTaskDetailPage = function() {
 
     const subline = document.getElementById('td-subline');
     if (subline) {
-        const taskCount = (p.tasks || []).length;
-        const doneCount = (p.tasks || []).filter(t => t.status === 'Finished').length;
-        subline.textContent = [p.projectName, plural(taskCount, 'task'), `${doneCount} done`].filter(Boolean).join(' · ');
+        const taskCount = scopedTasks.length;
+        const doneCount = scopedTasks.filter(t => t.status === 'Finished').length;
+        subline.textContent = [scopedMainTask ? `Main Task of ${p.name}` : p.projectName, plural(taskCount, 'task'), `${doneCount} done`].filter(Boolean).join(' · ');
     }
     const progressTile = document.getElementById('td-progress-tile');
     if (progressTile) {
-        const pct = Math.round(computeProjectCompletion(p));
+        const pct = Math.round(scopedMainTask ? tasksCompletion(scopedTasks) : computeProjectCompletion(p));
         progressTile.classList.toggle('hidden', isVideoProduct(p));
         const progressText = document.getElementById('td-progress-text');
         if (progressText) progressText.textContent = `${pct}%`;
@@ -5926,7 +6076,7 @@ window.renderTaskDetailPage = function() {
     const hSelect = document.getElementById('td-flt-handler');
     if (hSelect) {
         const prevH = hSelect.value || 'all';
-        const modHandlers = Array.from(new Set([...(p.team || []), ...(p.tasks || []).map(t => t.handler), ...HANDLERS]));
+        const modHandlers = Array.from(new Set([...(p.team || []), ...scopedTasks.map(t => t.handler), ...HANDLERS]));
         hSelect.innerHTML = '<option value="all">Everyone</option>' +
             modHandlers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
         if (modHandlers.includes(prevH)) hSelect.value = prevH;
@@ -6082,11 +6232,11 @@ function refreshDetailSummaryCards() {
     syncQuickModulePercentages();
     if (!document.getElementById('task-kpi-strip')) return;
 
-    const tasks = p.tasks || [];
+    const tasks = pageTasks(p);
     const count = tasks.length;
     const byStatus = status => tasks.filter(t => t.status === status).length;
     const done = byStatus('Finished');
-    const pct = computeProjectCompletion(p);
+    const pct = activeMainTaskId ? tasksCompletion(tasks) : computeProjectCompletion(p);
     const estTotal = tasks.reduce((sum, t) => sum + (parseFloat(t.estHours) || 0), 0);
     const actSecTotal = tasks.reduce((sum, t) => sum + taskLiveSeconds(t), 0);
     const anyRunning = tasks.some(t => t.running);
@@ -6607,15 +6757,16 @@ function renderTasksTableRows(flashCard = false) {
     const cardsWrap = document.getElementById('td-cards-view-wrap');
     if (!tbody || !p) return;
 
-    p.tasks.forEach(t => {
+    const pTasks = pageTasks(p);
+    pTasks.forEach(t => {
         if (!Array.isArray(t.issues)) t.issues = [];
     });
 
     // Update Quick Filter Pill Counters
-    const allCount = p.tasks.length;
-    const runCount = p.tasks.filter(t => t.running).length;
-    const openCount = p.tasks.filter(t => t.issues.some(i => i.status !== 'Resolved')).length;
-    const resCount = p.tasks.filter(t => t.issues.length > 0 && t.issues.every(i => i.status === 'Resolved')).length;
+    const allCount = pTasks.length;
+    const runCount = pTasks.filter(t => t.running).length;
+    const openCount = pTasks.filter(t => t.issues.some(i => i.status !== 'Resolved')).length;
+    const resCount = pTasks.filter(t => t.issues.length > 0 && t.issues.every(i => i.status === 'Resolved')).length;
 
     const elAll = document.getElementById('cnt-tasks-all');
     const elRun = document.getElementById('cnt-tasks-running');
@@ -6632,7 +6783,7 @@ function renderTasksTableRows(flashCard = false) {
     const sortVal = document.getElementById('td-flt-sort')?.value || 'default';
     const inlineQuery = (document.getElementById('task-inline-search')?.value || '').toLowerCase().trim();
 
-    let filteredTasks = p.tasks.filter(t => {
+    let filteredTasks = pTasks.filter(t => {
         const matchIssue =
             taskIssueFilter === 'running' ? Boolean(t.running) :
             taskIssueFilter === 'open' ? t.issues.some(i => i.status !== 'Resolved') :
@@ -6661,7 +6812,7 @@ function renderTasksTableRows(flashCard = false) {
     }
     syncSortHeaders('data-task-sort', sortVal.startsWith('deadline-') ? { key: 'deadline', dir: sortVal.slice(9) } : { key: null });
 
-    syncTaskFilterChipsUI(filteredTasks.length, p.tasks.length);
+    syncTaskFilterChipsUI(filteredTasks.length, pTasks.length);
 
     if (flashCard) {
         const resCard = document.getElementById('td-results-card');
@@ -6674,7 +6825,7 @@ function renderTasksTableRows(flashCard = false) {
 
     if (filteredTasks.length === 0) {
         // A module with no tasks at all needs "add one" for leaders, not "clear your filters"
-        const emptyHtml = p.tasks.length === 0 ? `
+        const emptyHtml = pTasks.length === 0 ? `
             <div class="py-12 text-center space-y-2">
                 <div class="text-sm font-semibold text-white">No tasks yet</div>
                 <p class="text-xs text-slate-400">${canManageTasks ? `Add the first task for ${escapeHtml(p.name)}.` : 'No tasks have been added yet.'}</p>
@@ -7829,6 +7980,7 @@ window.handleCreateTask = function(e) {
             deadline: document.getElementById('new-task-end').value || null,
             emp_id: Number(document.getElementById('new-task-handler').value) || null,
             assigned_by_id: Number(document.getElementById('new-task-assigned-by')?.value) || null,
+            main_task_id: activePageId === 'task-detail' && p.id === activeProjectId ? activeMainTaskId : null,
             status: prog === 100 ? 'Finished' : document.getElementById('new-task-status').value,
             progress: prog,
             est_hours: parseFloat(document.getElementById('new-task-est').value) || 8,
@@ -9680,6 +9832,10 @@ window.handleResetTeamMemberPassword = function(e) {
 window.openModal = function(id) {
     const el = document.getElementById(id);
     if (!el) return;
+    if (id === 'drawer-main-task-create') {
+        const range = document.getElementById('add-main-task-schedule');
+        if (range) syncDateRangeField(range);
+    }
     if (id === 'modal-add-project') {
         // The lead starts as the signed-in member (when they can lead), and the date label follows the reset inputs.
         const lead = document.getElementById('add-proj-manager');

@@ -22,7 +22,7 @@ class ProjectTask extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'module_id', 'emp_id', 'assigned_by_id', 'name', 'description', 'priority', 'start_date', 'deadline',
+        'module_id', 'main_task_id', 'emp_id', 'assigned_by_id', 'name', 'description', 'priority', 'start_date', 'deadline',
         'status', 'progress', 'est_hours', 'act_seconds', 'is_running', 'timer_started_at', 'sort_order',
     ];
 

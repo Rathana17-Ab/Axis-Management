@@ -6,13 +6,15 @@
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
                             <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
-                            <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl"></p>
+                            <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl">Main tasks group the work of a product. Each one has its own tasks, owner and deadline.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 max-w-full">
-                            <button type="button" onclick="openModal('drawer-main-task-create')" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
-                                <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>
-                                <span>Add new Main Task</span>
-                            </button>
+                            @if ($canManageProjects)
+                                <button type="button" onclick="openMainTaskCreateFor(boardProductId())" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
+                                    <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>
+                                    <span>Add new Main Task</span>
+                                </button>
+                            @endif
                             <button type="button" onclick="switchPage('reports')" class="btn-glass px-3.5 py-2 text-xs font-medium flex items-center gap-2">
                                 <i class="fa-solid fa-file-lines text-[11px]" aria-hidden="true"></i>
                                 <span>Reports</span>

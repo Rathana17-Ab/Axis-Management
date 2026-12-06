@@ -7,14 +7,21 @@ use App\Http\Requests\StoreMainTaskRequest;
 use App\Http\Requests\UpdateMainTaskRequest;
 use App\Http\Resources\MainTaskResource;
 use App\Models\MainTask;
-use App\Models\Module;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class MainTaskController extends Controller
 {
     /**
-     * Create a main task and attach the chosen products to it.
+     * Fields saved straight from the request (the product link is handled separately).
+     *
+     * @var list<string>
+     */
+    private const FIELDS = ['name', 'description', 'assigned_to_id', 'assigned_by_id', 'start_date', 'deadline', 'status', 'priority'];
+
+    /**
+     * Create a main task under the chosen product.
      */
     public function store(StoreMainTaskRequest $request): JsonResponse
     {
@@ -24,22 +31,19 @@ class MainTaskController extends Controller
         $validated = $request->validated();
 
         $mainTask = DB::transaction(function () use ($validated): MainTask {
-            $mainTask = MainTask::create(['name' => $validated['name']]);
-
-            if (! empty($validated['product_ids'])) {
-                Module::query()->whereIn('id', $validated['product_ids'])->update(['main_task_id' => $mainTask->id]);
-            }
-
-            return $mainTask;
+            return MainTask::create([
+                ...Arr::only($validated, self::FIELDS),
+                'module_id' => $validated['product_ids'][0] ?? null,
+            ]);
         });
 
-        return MainTaskResource::make($mainTask->load('modules'))
+        return MainTaskResource::make($mainTask->load(['assignedTo', 'assignedBy']))
             ->response()
             ->setStatusCode(201);
     }
 
     /**
-     * Rename a main task and/or change which products belong to it.
+     * Rename a main task, change its product or who it is assigned to.
      */
     public function update(UpdateMainTaskRequest $request, MainTask $mainTask): MainTaskResource
     {
@@ -49,21 +53,18 @@ class MainTaskController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($mainTask, $validated): void {
-            if (isset($validated['name'])) {
-                $mainTask->update(['name' => $validated['name']]);
-            }
+            $mainTask->update(Arr::only($validated, self::FIELDS));
 
             if (array_key_exists('product_ids', $validated)) {
-                $mainTask->modules()->update(['main_task_id' => null]);
-                Module::query()->whereIn('id', $validated['product_ids'])->update(['main_task_id' => $mainTask->id]);
+                $mainTask->update(['module_id' => $validated['product_ids'][0] ?? null]);
             }
         });
 
-        return MainTaskResource::make($mainTask->load('modules'));
+        return MainTaskResource::make($mainTask->load(['assignedTo', 'assignedBy']));
     }
 
     /**
-     * Delete a main task. Its products are kept and simply become unassigned.
+     * Delete a main task. Its product is kept.
      */
     public function destroy(MainTask $mainTask): JsonResponse
     {

@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\TaskPriority;
+use App\Enums\WorkStatus;
 use Database\Factories\MainTaskFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -20,13 +23,63 @@ class MainTask extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'description', 'module_id', 'assigned_to_id', 'assigned_by_id', 'start_date', 'deadline', 'status', 'priority'];
 
     /**
-     * @return HasMany<Module, $this>
+     * Default attribute values (mirror the column defaults).
+     *
+     * @var array<string, mixed>
      */
-    public function modules(): HasMany
+    protected $attributes = [
+        'status' => 'Not yet started',
+        'priority' => 'Medium',
+    ];
+
+    /**
+     * The attributes that should be cast.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'start_date' => 'date',
+        'deadline' => 'date',
+        'status' => WorkStatus::class,
+        'priority' => TaskPriority::class,
+    ];
+
+    /**
+     * The product this main task belongs to. A product can hold many main tasks.
+     *
+     * @return BelongsTo<Module, $this>
+     */
+    public function module(): BelongsTo
     {
-        return $this->hasMany(Module::class);
+        return $this->belongsTo(Module::class);
+    }
+
+    /**
+     * Tasks created inside this main task. They belong to it alone.
+     *
+     * @return HasMany<ProjectTask, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(ProjectTask::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by_id');
     }
 }
