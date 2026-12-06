@@ -60,8 +60,8 @@ class ModuleController extends Controller
                 'start_date' => $validated['start_date'] ?? today(),
                 'deadline' => $deadline,
                 'manager_name' => $validated['manager_name'],
-                'team_members' => collect([$validated['manager_name'], $actingName])->filter()->unique()->values()->all(),
-                'status' => WorkStatus::Processing,
+                'team_members' => collect([$validated['manager_name'], $actingName, ...($validated['team_members'] ?? [])])->filter()->unique()->values()->all(),
+                'status' => $validated['status'] ?? WorkStatus::Processing,
                 'overdue_label' => Module::overdueLabel($deadline),
             ]);
 

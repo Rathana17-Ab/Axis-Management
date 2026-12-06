@@ -1,9 +1,9 @@
 <x-axis.drawer id="drawer-axis-project-edit" mode="edit" icon="fa-folder-tree" size="sm"
-               breadcrumb="Main Tasks" title="Edit main task"
+               breadcrumb="Projects" title="Edit project"
                description="Change the name, dates, status or description."
                submit="handleUpdateAxisProject(event)">
     <x-axis.drawer.section>
-        <x-axis.drawer.field label="Main Task name" for="edit-axis-project-name" name="name" required span="full">
+        <x-axis.drawer.field label="Project name" for="edit-axis-project-name" name="name" required span="full">
             <input type="text" id="edit-axis-project-name" class="axis-input" required maxlength="255">
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Start date" for="edit-axis-project-start" name="start_date">

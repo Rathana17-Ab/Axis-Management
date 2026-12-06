@@ -99,7 +99,7 @@ it('keeps adding existing tasks to the Daily Plan in its own Add task drawer', f
         ->assertSee('id="dp-add-list"', false);
 });
 
-it('shows Main Task as main task cards only; the products open on the Products page', function () {
+it('shows Project as project cards only; the products open on the Products page', function () {
     $this->actingAs(User::factory()->leader()->create())
         ->get(route('admin.dashboard'))
         ->assertOk()

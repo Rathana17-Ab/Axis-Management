@@ -8,6 +8,7 @@ use App\Enums\WorkspacePermission;
 use App\Http\Resources\CtoReportResource;
 use App\Http\Resources\DepartmentResource;
 use App\Http\Resources\FeatureUpgradeResource;
+use App\Http\Resources\MainTaskResource;
 use App\Http\Resources\ModuleResource;
 use App\Http\Resources\PositionResource;
 use App\Http\Resources\ProjectResource;
@@ -20,6 +21,7 @@ use App\Jobs\SendDailyPlanToTelegram;
 use App\Models\CtoReport;
 use App\Models\Department;
 use App\Models\FeatureUpgrade;
+use App\Models\MainTask;
 use App\Models\Module;
 use App\Models\Position;
 use App\Models\Project;
@@ -93,6 +95,9 @@ class AxisWorkspaceController extends Controller
      * @var list<string>
      */
     private const API_ROUTES = [
+        'main-tasks.store',
+        'main-tasks.update',
+        'main-tasks.destroy',
         'projects.store',
         'projects.update',
         'projects.destroy',
@@ -345,6 +350,7 @@ class AxisWorkspaceController extends Controller
                 ],
                 'projects' => ModuleResource::collection($projects)->resolve($request),
                 'axisProjects' => ProjectResource::collection($axisProjects)->resolve($request),
+                'mainTasks' => MainTaskResource::collection(MainTask::query()->with('modules')->orderBy('name')->get())->resolve($request),
                 'ctoReports' => CtoReportResource::collection($ctoReports)->resolve($request),
                 'teamMembers' => TeamMemberResource::collection($teamMembers)->resolve($request),
                 'departments' => DepartmentResource::collection($departments)->resolve($request),

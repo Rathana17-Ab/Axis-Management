@@ -1824,7 +1824,7 @@ table.axis-selecting tr[data-select-id][data-selected] > :first-child::before {
 .axis-hero-meta__bar { height: 4px; margin-top: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
 .axis-hero-meta__bar > span { display: block; height: 100%; border-radius: inherit; background: #38bdf8; transition: width .3s ease; }
 
-/* Main Task: the three main task cards always sit side by side as three columns (one per row only on phones). */
+/* Project: the three project cards always sit side by side as three columns (one per row only on phones). */
 #dash-groups {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

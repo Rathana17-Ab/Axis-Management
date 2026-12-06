@@ -10,7 +10,7 @@
 
                     <!-- Brand: logo and name (the name hides on narrow bars, the logo always shows) -->
                     <div class="axis-topbar__brand">
-                        <button type="button" onclick="switchPage('dashboard')" class="axis-topbar__logo" aria-label="Axis Management — Main Task">
+                        <button type="button" onclick="switchPage('dashboard')" class="axis-topbar__logo" aria-label="Axis Management — Project">
                             <img src="{{ asset('images/brand/axis-symbol-white.png') }}?v={{ filemtime(public_path('images/brand/axis-symbol-white.png')) }}" alt="" aria-hidden="true" width="40" height="40" class="block w-10 h-10 object-contain">
                         </button>
                         <div class="tb-show-md min-w-0">
@@ -24,11 +24,11 @@
                     <!-- Page title + breadcrumb -->
                     <div class="axis-topbar__heading">
                         <div class="axis-topbar__subtitle flex items-center gap-1.5 min-w-0">
-                            <button type="button" id="header-section-label" onclick="openHeaderSection()" class="axis-topbar__crumb truncate">Main Task Management</button>
+                            <button type="button" id="header-section-label" onclick="openHeaderSection()" class="axis-topbar__crumb truncate">Project Management</button>
                         </div>
                         <div class="flex items-center gap-2 min-w-0">
-                            <h2 id="header-page-title" class="axis-topbar__title truncate">Main Tasks</h2>
-                            <span id="header-page-badge" class="tb-show-lg inline-flex items-center px-2 h-5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0 whitespace-nowrap">{{ $axisProjects->count() }} main tasks</span>
+                            <h2 id="header-page-title" class="axis-topbar__title truncate">Projects</h2>
+                            <span id="header-page-badge" class="tb-show-lg inline-flex items-center px-2 h-5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0 whitespace-nowrap">{{ $axisProjects->count() }} projects</span>
                         </div>
                     </div>
 
@@ -70,7 +70,7 @@
                                 <line x1="12" y1="5" x2="12" y2="19"></line>
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                             </svg>
-                            <span id="header-create-label" class="tb-show-xl">New main task</span>
+                            <span id="header-create-label" class="tb-show-xl">New project</span>
                         </button>
 
                         <span class="axis-topbar__divider tb-show-md" aria-hidden="true"></span>

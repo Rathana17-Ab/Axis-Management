@@ -3,7 +3,7 @@
                description="Change any detail of this product, including who is on the team."
                submit="handleUpdateProject(event)">
     <x-axis.drawer.section title="Product" description="What you're building and who it's for.">
-        <x-axis.drawer.field label="Main Task" for="edit-proj-project" name="project_id" required span="full">
+        <x-axis.drawer.field label="Project" for="edit-proj-project" name="project_id" required span="full">
             <select id="edit-proj-project" class="axis-input" required>
                 @foreach ($axisProjects as $axisProject)
                     <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>

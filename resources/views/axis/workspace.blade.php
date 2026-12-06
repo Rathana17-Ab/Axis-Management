@@ -52,6 +52,8 @@
     @include('axis.drawers.project-create')
     @include('axis.drawers.axis-project-edit')
     @include('axis.drawers.add-project')
+    @include('axis.drawers.main-task-create')
+    @include('axis.drawers.main-task-edit')
     @include('axis.drawers.project-view')
     @include('axis.drawers.project-edit')
     @include('axis.drawers.create-task')

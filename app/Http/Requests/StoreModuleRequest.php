@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\WorkStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreModuleRequest extends FormRequest
 {
@@ -29,6 +31,9 @@ class StoreModuleRequest extends FormRequest
             'is_default' => ['sometimes', 'boolean'],
             'customer_name' => ['required', 'string', 'max:255'],
             'manager_name' => ['required', 'string', 'max:255'],
+            'status' => ['sometimes', Rule::enum(WorkStatus::class)],
+            'team_members' => ['sometimes', 'array'],
+            'team_members.*' => ['string', 'max:255', 'distinct'],
             'start_date' => ['nullable', 'date'],
             'deadline' => [
                 'required',

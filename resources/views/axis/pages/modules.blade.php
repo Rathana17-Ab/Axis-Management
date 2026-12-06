@@ -9,16 +9,16 @@
                             <div>
                                 <div class="relative z-40 inline-block">
                                     <h1 class="text-3xl font-bold text-white tracking-tight">
-                                        <button type="button" id="mod-switch-btn" onclick="toggleMainTaskSwitcher()" class="axis-module-switch" aria-haspopup="listbox" aria-expanded="false" aria-controls="mod-switch-menu" title="Switch main task">
-                                            <span id="mod-page-title">All main tasks</span>
+                                        <button type="button" id="mod-switch-btn" onclick="toggleMainTaskSwitcher()" class="axis-module-switch" aria-haspopup="listbox" aria-expanded="false" aria-controls="mod-switch-menu" title="Switch project">
+                                            <span id="mod-page-title">All projects</span>
                                             <i class="fa-solid fa-chevron-down axis-module-switch__chevron" aria-hidden="true"></i>
                                         </button>
                                     </h1>
                                     <div id="mod-switch-menu" class="axis-module-menu hidden" onkeydown="handleMainTaskSwitcherKey(event)">
-                                        <div id="mod-switch-list" role="listbox" aria-label="Main tasks"></div>
+                                        <div id="mod-switch-list" role="listbox" aria-label="Projects"></div>
                                     </div>
                                 </div>
-                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The products inside this main task: who's on them, how far along they are, and what's due next.</p>
+                                <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">The products inside this project: who's on them, how far along they are, and what's due next.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="axis-meta-pill">
@@ -77,8 +77,8 @@
                                 aria-label="Search products">
                             <button type="button" id="flt-clear-search-btn" onclick="clearSingleFilter('search')" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
                         </label>
-                        <select id="flt-project" onchange="applyAndNavigateFilters()" class="hidden ent-input axis-select-control" aria-label="Main Task">
-                            <option value="all">All main tasks</option>
+                        <select id="flt-project" onchange="applyAndNavigateFilters()" class="hidden ent-input axis-select-control" aria-label="Project">
+                            <option value="all">All projects</option>
                             @foreach ($axisProjects as $axisProject)
                                 <option value="{{ $axisProject->id }}">{{ $axisProject->name }}</option>
                             @endforeach

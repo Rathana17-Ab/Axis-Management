@@ -5,20 +5,20 @@
 
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
-                            <h1 class="text-xl font-bold text-white tracking-tight">Main Tasks</h1>
-                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each main task groups its products. Open one to see its products, then a product to see its tasks.</p>
+                            <h1 class="text-xl font-bold text-white tracking-tight">Projects</h1>
+                            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each project groups its products. Open one to see its products, then a product to see its tasks.</p>
                         </div>
                         @if ($canManageProjects)
                             <button type="button" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2 shrink-0 self-start">
                                 <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                                <span>New main task</span>
+                                <span>New project</span>
                             </button>
                         @endif
                     </div>
 
                     <!-- KPI strip (x-axis.kpi-card), filled by renderAxisProjectKpis() -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="axis-project-kpi-strip">
-                        <x-axis.kpi-card key="ap-total" accent="cyan" icon="fa-folder-tree" status="All" title="Main Tasks" />
+                        <x-axis.kpi-card key="ap-total" accent="cyan" icon="fa-folder-tree" status="All" title="Projects" />
                         <x-axis.kpi-card key="ap-modules" accent="emerald" icon="fa-cubes" status="Total" title="Products" />
                         <x-axis.kpi-card key="ap-avg" accent="violet" icon="fa-chart-line" status="Avg" title="Average progress" />
                         <x-axis.kpi-card key="ap-next" accent="amber" icon="fa-calendar-day" status="Next" title="Next deadline" />
@@ -28,7 +28,7 @@
                     <div class="sticky-filter-dock axis-command-bar flex flex-wrap items-center gap-2">
                         <label class="axis-field-shell axis-command-search flex items-center">
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                            <input type="text" id="ap-flt-search" oninput="renderAxisProjectsTable()" placeholder="Search by main task name or description…" aria-label="Search main tasks">
+                            <input type="text" id="ap-flt-search" oninput="renderAxisProjectsTable()" placeholder="Search by project name or description…" aria-label="Search projects">
                         </label>
                         <select id="ap-flt-status" onchange="renderAxisProjectsTable()" class="ent-input axis-select-control" aria-label="Status">
                             <option value="all">All statuses</option>
@@ -62,8 +62,8 @@
                                     <i class="fa-solid fa-folder-tree text-xs" aria-hidden="true"></i>
                                 </div>
                                 <div>
-                                    <h2 class="text-sm font-bold text-white">Main Task list</h2>
-                                    <p class="text-xs text-slate-400">Click a main task to see its products.</p>
+                                    <h2 class="text-sm font-bold text-white">Project list</h2>
+                                    <p class="text-xs text-slate-400">Click a project to see its products.</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -80,7 +80,7 @@
                                 <thead>
                                     <tr>
                                         @foreach ([
-                                            ['name', 'Main Task', 'axis-sticky-left pl-5 pr-3'],
+                                            ['name', 'Project', 'axis-sticky-left pl-5 pr-3'],
                                             ['status', 'Status', 'px-3'],
                                             ['progress', 'Progress', 'px-3'],
                                             ['modules', 'Products', 'px-3'],
@@ -111,7 +111,7 @@
                         <div id="ap-view-board" class="hidden p-4 grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
 
                         <div class="px-5 py-3 border-t border-sky-400/15 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-white/[0.04]">
-                            <span id="axis-projects-showing-text">Showing {{ $axisProjects->count() }} of {{ $axisProjects->count() }} main tasks</span>
+                            <span id="axis-projects-showing-text">Showing {{ $axisProjects->count() }} of {{ $axisProjects->count() }} projects</span>
                             <span id="ap-view-hint" class="hidden sm:inline text-slate-500">Scroll sideways to see every column</span>
                         </div>
                     </div>

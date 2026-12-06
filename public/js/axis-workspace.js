@@ -1,5 +1,5 @@
 // =====================================================================
-// EOT CoreSystem — Axis Main Task Management workspace (Axis Suite v4.5)
+// EOT CoreSystem — Axis Project Management workspace (Axis Suite v4.5)
 // State is hydrated from Laravel (`window.AxisBootstrap`, rendered by
 // resources/views/axis/workspace.blade.php) and every mutation is
 // applied optimistically, then persisted through `window.AxisAPI`.
@@ -15,6 +15,9 @@ let departments = AXIS_BOOT.departments || [];
 let positions = AXIS_BOOT.positions || [];
 // CTO model: Project (e.g. EOT Axis) → Module (`projects` above) → Task, assigned to an employee by a leader.
 let axisProjects = AXIS_BOOT.axisProjects || [];
+let mainTasks = AXIS_BOOT.mainTasks || [];
+/** Product picked in the header picker; the Main Task board shows only that product's main tasks. */
+let headerProductId = null;
 
 // Sales workspace access state, hydrated by AxisWorkspaceController.
 let workspaceRoles = AXIS_BOOT.roles || [];
@@ -507,7 +510,7 @@ window.updateDynamicHeader = function(pageId) {
             route: 'admin/dashboard',
             title: 'Main Task',
             badge: 'Axis v4.5',
-            searchPlaceholder: 'Search main tasks…',
+            searchPlaceholder: 'Search projects…',
             createLabel: 'New product',
             createModal: 'modal-add-project'
         },
@@ -515,8 +518,8 @@ window.updateDynamicHeader = function(pageId) {
             section: 'Workspace',
             route: 'admin/setup',
             title: 'Set Up',
-            badge: `${axisProjects.length} main tasks · ${projects.length} products`,
-            searchPlaceholder: 'Search main tasks, products, or tasks…'
+            badge: `${axisProjects.length} projects · ${projects.length} products`,
+            searchPlaceholder: 'Search projects, products, or tasks…'
         },
         'daily-plan': {
             section: 'Planning',
@@ -533,16 +536,16 @@ window.updateDynamicHeader = function(pageId) {
             searchPlaceholder: 'Search your workspace…'
         },
         'projects': {
-            section: 'Main Task Management',
+            section: 'Project Management',
             route: 'admin/project',
-            title: 'Main Tasks',
-            badge: `${axisProjects.length} main task${axisProjects.length === 1 ? '' : 's'}`,
-            searchPlaceholder: 'Search main tasks…',
-            createLabel: 'New main task',
+            title: 'Projects',
+            badge: `${axisProjects.length} project${axisProjects.length === 1 ? '' : 's'}`,
+            searchPlaceholder: 'Search projects…',
+            createLabel: 'New project',
             createModal: 'drawer-project-create'
         },
         'modules': {
-            section: moduleProjectFilterName() || 'Main Task Management',
+            section: moduleProjectFilterName() || 'Project Management',
             route: 'admin/modules',
             title: 'Products',
             badge: `${projects.length} product${projects.length === 1 ? '' : 's'}`,
@@ -551,14 +554,14 @@ window.updateDynamicHeader = function(pageId) {
             createModal: 'modal-add-project'
         },
         'module-details': {
-            section: activeProj.projectName || 'Main Task Management',
+            section: activeProj.projectName || 'Project Management',
             route: `admin/module-details/${activeProj.id}`,
             title: 'Product details',
             badge: activeProj.code || 'Product',
             searchPlaceholder: 'Search products…'
         },
         'task-detail': {
-            section: activeProj.projectName || 'Main Task Management',
+            section: activeProj.projectName || 'Project Management',
             route: `admin/project-task-list/${activeProj.id}?code=${activeProj.code}`,
             title: `${activeProj.name} · Tasks`,
             badge: `${activeProj.code} · ${(activeProj.tasks || []).length} tasks`,
@@ -665,7 +668,7 @@ const AxisSearch = (() => {
     const TYPE_STYLE = {
         page: { icon: 'fa-compass', cls: 'bg-slate-500/15 text-slate-200 border-white/10', label: 'Page' },
         action: { icon: 'fa-bolt', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/25', label: 'Action' },
-        project: { icon: 'fa-layer-group', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/25', label: 'Main Task' },
+        project: { icon: 'fa-layer-group', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/25', label: 'Project' },
         module: { icon: 'fa-briefcase', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/25', label: 'Product' },
         task: { icon: 'fa-list-check', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/25', label: 'Task' },
         issue: { icon: 'fa-bug', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/25', label: 'Note' },
@@ -673,7 +676,7 @@ const AxisSearch = (() => {
         person: { icon: 'fa-user', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/25', label: 'Person' },
     };
     const GROUP_TITLES = {
-        recent: 'Recent', action: 'Quick actions', page: 'Go to', project: 'Main Tasks', module: 'Products', task: 'Tasks', issue: 'Issue notes',
+        recent: 'Recent', action: 'Quick actions', page: 'Go to', project: 'Projects', module: 'Products', task: 'Tasks', issue: 'Issue notes',
         report: 'Reports', person: 'People',
     };
     const GROUP_ORDER = ['recent', 'action', 'project', 'module', 'task', 'issue', 'person', 'report', 'page'];
@@ -691,8 +694,8 @@ const AxisSearch = (() => {
     function buildIndex() {
         const items = [];
         const pages = [
-            ['dashboard', 'Main Task', 'Overview of every main task'],
-            ['projects', 'Main Tasks', 'Every main task and its products'],
+            ['dashboard', 'Main Task', 'Your main tasks'],
+            ['projects', 'Projects', 'Every project and its products'],
             ['modules', 'Products', 'All products and their progress'],
             ['reports', 'Reports', 'Daily & weekly reports'],
             ['team', 'Team', 'People and sign-in access'],
@@ -705,10 +708,10 @@ const AxisSearch = (() => {
         const activeProj = projects.find(p => p.id === activeProjectId);
         const quickActions = [];
         if (canManageProjects) {
-            quickActions.push(['new-project', 'New main task', 'Create a main task that groups products', () => openModal('drawer-project-create')]);
+            quickActions.push(['new-project', 'New project', 'Create a project that groups products', () => openModal('drawer-project-create')]);
         }
         if (canManageModules) {
-            quickActions.push(['new-module', 'New product', 'Add a product to a main task', () => openModal('modal-add-project')]);
+            quickActions.push(['new-module', 'New product', 'Add a product to a project', () => openModal('modal-add-project')]);
         }
         if (canManageTasks) {
             quickActions.push(['new-task', 'New task', activeProj ? `Add a task to ${activeProj.name}` : 'Add a task to the current project', () => {
@@ -769,7 +772,7 @@ const AxisSearch = (() => {
             const count = projects.filter(p => p.manager === name || (p.team || []).includes(name)).length;
             items.push({
                 type: 'person', key: name, title: name, subtitle,
-                meta: count ? `${count} main task${count === 1 ? '' : 's'}` : '',
+                meta: count ? `${count} project${count === 1 ? '' : 's'}` : '',
                 haystack: `${name} ${subtitle}`,
                 run: () => {
                     switchPage('modules');
@@ -1140,7 +1143,7 @@ window.switchPage = function(pageId, history = true) {
 
     // Product pages need at least one product; with none yet, guide the user to create one first
     if (['task-detail', 'module-details'].includes(pageId) && projects.length === 0) {
-        if (typeof showToast === 'function') showToast('Create a main task and a product first, then add tasks to it.');
+        if (typeof showToast === 'function') showToast('Create a project and a product first, then add tasks to it.');
         pageId = 'projects';
     }
     const allPages = document.querySelectorAll('.app-page');
@@ -1392,7 +1395,7 @@ function renderSetupPage() {
                     ${setupRowActionsHtml(project.name, axisProjectManageButtonsHtml(project, Number(project.moduleCount) || modulesOfProject(project.id).length))}
                 </td>
             </tr>`).join('')
-        : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No main tasks yet.</td></tr>';
+        : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No projects yet.</td></tr>';
 
     productBody.innerHTML = projects.length
         ? projects.map(product => `
@@ -2751,7 +2754,7 @@ function renderDashboardProjectCards() {
 
     if (axisProjects.length === 0 || candidates.length === 0) {
         container.innerHTML = axisProjects.length === 0
-            ? '<p class="py-6 text-center text-xs text-slate-400">No main tasks yet.</p>'
+            ? '<p class="py-6 text-center text-xs text-slate-400">No projects yet.</p>'
             : `<p class="py-6 text-center text-xs text-slate-400">${dashboardNoMatchText(dashboardProjectSearch, 'projects')}</p>`;
         updateDashboardScrollButtons('dash-project-cards');
         return;
@@ -2781,7 +2784,7 @@ function renderDashboardProjectCards() {
         return `
             <article class="axis-list-card min-w-0" role="button" tabindex="0"
                      onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}"
-                     aria-label="Open the Main Tasks page">
+                     aria-label="Open the Projects page">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h3 class="text-sm font-semibold text-white truncate" title="${name}">${name}</h3>
@@ -2796,7 +2799,7 @@ function renderDashboardProjectCards() {
                     <div><dt class="text-slate-500">Open issues</dt><dd class="mt-0.5 ${st.openIssues ? 'text-amber-300 font-semibold' : 'text-slate-400'}">${st.openIssues || 'None'}</dd></div>
                 </dl>
                 <div class="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-white/[0.06]">
-                    <span class="text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0">Main Task list <i class="fa-solid fa-arrow-right text-[10px] ml-1" aria-hidden="true"></i></span>
+                    <span class="text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0">Project list <i class="fa-solid fa-arrow-right text-[10px] ml-1" aria-hidden="true"></i></span>
                     <div class="text-right text-xs">
                         <div class="text-slate-300 whitespace-nowrap">${shortDate(ap.deadline)}</div>
                         <div class="${due.cls}">${escapeHtml(due.text)}</div>
@@ -2808,15 +2811,15 @@ function renderDashboardProjectCards() {
 }
 
 /**
- * Main Task: one card per project (Laravel System, Mobile app, Video record…).
+ * Project: one card per project (Laravel System, Mobile app, Video record…).
  * A card opens that project's products; the products themselves are not listed here.
  */
-/** Main Task: one card per main task, built like the product cards. Clicking a card opens its products. */
+/** Project: one card per project, built like the product cards. Clicking a card opens its products. */
 function renderDashboardGroups() {
     const box = document.getElementById('dash-groups');
     if (!box) return;
     if (!axisProjects.length) {
-        box.innerHTML = '<p class="py-6 text-center text-xs text-slate-400 md:col-span-3">No main tasks yet.</p>';
+        box.innerHTML = '<p class="py-6 text-center text-xs text-slate-400 md:col-span-3">No projects yet.</p>';
         return;
     }
     box.innerHTML = dashboardProjectChoices().map(ap => {
@@ -2858,7 +2861,7 @@ function renderDashboardGroups() {
                      aria-label="Open the products of ${name}">
                 <div class="flex items-start justify-between gap-3 min-w-0">
                     <div class="min-w-0">
-                        <span class="text-[11px] text-slate-400">Main Task</span>
+                        <span class="text-[11px] text-slate-400">Project</span>
                         <h3 class="mt-1 text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
                         <span class="inline-flex mt-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
                     </div>
@@ -2922,12 +2925,12 @@ function renderDashboardGroups() {
     }).join('');
 }
 
-/** Main tasks in name order. */
+/** Projects in name order. */
 function dashboardProjectChoices() {
     return axisProjects.slice().sort((left, right) => left.name.localeCompare(right.name));
 }
 
-/** A main task card opens the Products page for that main task, as cards. */
+/** A project card opens the Products page for that project, as cards. */
 window.setDashboardProject = function(id) {
     setListView('modules', 'cards');
     openModulesOfProject(Number(id));
@@ -2935,7 +2938,148 @@ window.setDashboardProject = function(id) {
 
 function renderDashboardModules() {
     renderDashboardGroups();
+    renderMainTasksBoard();
 }
+
+/** Main Task page: the main tasks created so far, each with its products. */
+function renderMainTasksBoard() {
+    const box = document.getElementById('main-tasks-board');
+    if (!box) return;
+    // The board follows the header product picker: only that product's main tasks, empty when it has none.
+    const pickedId = (projects.find(p => p.id === headerProductId) || projects.find(p => p.isDefault) || projects[0])?.id;
+    const shownMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
+    if (shownMainTasks.length === 0) {
+        box.innerHTML = '';
+        return;
+    }
+    const VISIBLE_TASKS = 6;
+    box.innerHTML = shownMainTasks.map(mt => {
+        const mods = mt.productIds.map(id => projects.find(p => p.id === id)).filter(Boolean);
+        const tasks = mods.flatMap(m => (m.tasks || []).map(t => ({ ...t, moduleId: m.id })));
+        const taskRows = tasks.slice(0, VISIBLE_TASKS).map(t => `
+            <li><button type="button" class="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/5">
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
+                    <span class="block truncate text-[11px] text-slate-400">${escapeHtml(t.handler || 'Unassigned')}</span>
+                </span>
+                <span class="shrink-0 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${TASK_STATUS_STYLES[t.status] || TASK_STATUS_STYLES['Processing']}">${escapeHtml(t.status)}</span>
+            </button></li>`).join('');
+        const more = tasks.length > VISIBLE_TASKS ? `<li class="px-2 pt-1 text-xs text-slate-400">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
+        const empty = '<li class="px-2 py-1.5 text-sm text-slate-500">No tasks yet</li>';
+        return `<article class="ent-card p-5 flex flex-col gap-3 cursor-pointer transition-colors hover:border-sky-400/40" tabindex="0" role="link" aria-label="Open ${escapeHtml(mt.name)}"
+            onclick="openMainTask(${mt.id})" onkeydown="if (event.key === 'Enter' && event.target === this) openMainTask(${mt.id})">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-base font-bold text-white leading-snug break-words">${escapeHtml(mt.name)}</h2>
+                    <p class="text-xs text-slate-400 mt-0.5 truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
+                    <span class="text-xs text-slate-400 mr-1">${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}</span>
+                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${escapeHtml(mt.name)}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
+                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${escapeHtml(mt.name)}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
+                </div>
+            </div>
+            <ul class="space-y-0.5 border-t border-sky-400/15 pt-2" aria-label="Tasks of ${escapeHtml(mt.name)}">${taskRows ? taskRows + more : empty}</ul>
+        </article>`;
+    }).join('');
+}
+
+/** Open a main task: its task page (add task, filters, edit, timers) for the product it holds. */
+window.openMainTask = function(id) {
+    const mt = mainTasks.find(x => x.id === id);
+    const productId = mt?.productIds.find(pid => projects.some(p => p.id === pid));
+    if (!productId) {
+        showToast(`${mt?.name || 'This main task'} has no product yet. Edit it and choose one first.`);
+        return;
+    }
+    openProjectTaskList(productId);
+};
+
+let editingMainTaskId = null;
+
+window.openMainTaskEdit = function(id) {
+    if (!canManageProjects) return;
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt) return;
+    editingMainTaskId = id;
+    document.getElementById('edit-main-task-name').value = mt.name;
+    document.getElementById('edit-main-task-product').value = mt.productIds[0] ? String(mt.productIds[0]) : '';
+    AxisDrawer.open('drawer-main-task-edit', { title: `Edit ${mt.name}` });
+};
+
+window.handleUpdateMainTask = function(e) {
+    if (!canManageProjects) return;
+    e.preventDefault();
+    const mt = mainTasks.find(x => x.id === editingMainTaskId);
+    if (!mt) return;
+    const name = document.getElementById('edit-main-task-name').value.trim();
+    if (!name) {
+        AxisDrawer.showErrors('drawer-main-task-edit', { name: ['Give the main task a name.'] });
+        return;
+    }
+    const chosen = document.getElementById('edit-main-task-product').value;
+    const productIds = chosen ? [Number(chosen)] : [];
+    AxisDrawer.submit('drawer-main-task-edit', async () => {
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', mt.id), 'PATCH', { name, product_ids: productIds });
+        // A product belongs to one main task, so the chosen one leaves any other.
+        mainTasks.forEach(other => { if (other.id !== mt.id) other.productIds = other.productIds.filter(id => !productIds.includes(id)); });
+        Object.assign(mt, res.data);
+        mainTasks.sort((a, b) => a.name.localeCompare(b.name));
+        projects.forEach(p => { p.mainTaskId = mainTasks.find(x => x.productIds.includes(p.id))?.id ?? null; });
+        if (productIds[0]) headerProductId = productIds[0];
+        populateModuleDropdowns();
+        renderMainTasksBoard();
+        closeModal('drawer-main-task-edit');
+        showToast(`Saved ${mt.name}`);
+    });
+};
+
+window.deleteMainTask = async function(id) {
+    if (!canManageProjects) return;
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt) return;
+    const confirmed = await AxisDrawer.confirm({
+        title: 'Delete this main task?',
+        breadcrumb: 'Main Task',
+        message: `${mt.name} will be deleted. Its product and tasks are kept.`,
+        confirmLabel: 'Delete main task'
+    });
+    if (!confirmed) return;
+    try {
+        await AxisAPI.request(AxisAPI.url('main-tasks.destroy', id), 'DELETE');
+        mainTasks = mainTasks.filter(x => x.id !== id);
+        projects.forEach(p => { if (p.mainTaskId === id) p.mainTaskId = null; });
+        renderMainTasksBoard();
+        showToast(`Deleted ${mt.name}`);
+    } catch (err) {
+        AxisAPI.fail(err);
+    }
+};
+
+/** Create a main task from the Main Task page: a name and the products that belong to it. */
+window.handleAddMainTask = function(e) {
+    if (!canManageProjects) return;
+    e.preventDefault();
+    const name = document.getElementById('add-main-task-name').value.trim();
+    const chosenProduct = document.getElementById('add-main-task-product').value;
+    const productIds = chosenProduct ? [Number(chosenProduct)] : [];
+    if (!name) {
+        AxisDrawer.showErrors('drawer-main-task-create', { name: ['Give the main task a name.'] });
+        return;
+    }
+    AxisDrawer.submit('drawer-main-task-create', async () => {
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.store'), 'POST', { name, product_ids: productIds });
+        mainTasks.push(res.data);
+        mainTasks.sort((a, b) => a.name.localeCompare(b.name));
+        projects.forEach(p => { if (productIds.includes(p.id)) p.mainTaskId = res.data.id; });
+        if (productIds[0]) headerProductId = productIds[0]; // show the new card: the board follows the picked product
+        populateModuleDropdowns();
+        renderMainTasksBoard();
+        e.target.reset();
+        closeModal('drawer-main-task-create');
+        showToast(`Created main task ${res.data.name}`);
+    });
+};
 
 let dashboardTaskOrder = 'deadline:asc';
 let dashboardTaskSearch = '';
@@ -3359,18 +3503,18 @@ function renderAxisProjectKpis() {
         { label: 'Not yet started', count: byStatus('Not yet started'), color: '#FBBF24' },
     ];
     setKpiValue(document.getElementById('kpi-ap-total'), total);
-    setKpiText('kpi-ap-total-desc', total ? segments.filter(seg => seg.count).map(seg => `${seg.count} ${seg.label.toLowerCase()}`).join(' · ') : 'No main tasks yet');
-    document.getElementById('kpi-ap-total-visual').innerHTML = total ? kpiBarHtml(segments, `Main Tasks: ${segments.map(seg => `${seg.count} ${seg.label.toLowerCase()}`).join(', ')}`) : '';
-    document.getElementById('kpi-ap-total-footer').innerHTML = `<span>${plural(total, 'main task')}</span>`;
+    setKpiText('kpi-ap-total-desc', total ? segments.filter(seg => seg.count).map(seg => `${seg.count} ${seg.label.toLowerCase()}`).join(' · ') : 'No projects yet');
+    document.getElementById('kpi-ap-total-visual').innerHTML = total ? kpiBarHtml(segments, `Projects: ${segments.map(seg => `${seg.count} ${seg.label.toLowerCase()}`).join(', ')}`) : '';
+    document.getElementById('kpi-ap-total-footer').innerHTML = `<span>${plural(total, 'project')}</span>`;
 
     // 2. Modules — how many modules sit under the projects, one bar segment per project
     const counts = axisProjects.map(ap => ({ label: ap.name, count: modulesOfProject(ap.id).length }));
     const moduleTotal = projects.length;
     setKpiValue(document.getElementById('kpi-ap-modules'), moduleTotal);
-    setKpiText('kpi-ap-modules-desc', `Across ${plural(total, 'main task')}`);
+    setKpiText('kpi-ap-modules-desc', `Across ${plural(total, 'project')}`);
     const opacity = [1, 0.7, 0.45, 0.28, 0.18];
     document.getElementById('kpi-ap-modules-visual').innerHTML = moduleTotal
-        ? kpiBarHtml(counts.map((c, i) => ({ ...c, opacity: opacity[Math.min(i, opacity.length - 1)] })), `Products per main task: ${counts.map(c => `${c.count} in ${c.label}`).join(', ')}`)
+        ? kpiBarHtml(counts.map((c, i) => ({ ...c, opacity: opacity[Math.min(i, opacity.length - 1)] })), `Products per project: ${counts.map(c => `${c.count} in ${c.label}`).join(', ')}`)
         : '';
     const biggest = [...counts].sort((x, y) => y.count - x.count)[0];
     document.getElementById('kpi-ap-modules-footer').innerHTML = biggest && biggest.count
@@ -3381,15 +3525,15 @@ function renderAxisProjectKpis() {
     const progress = axisProjects.map(ap => ({ name: ap.name, pct: axisProjectProgress(ap.id) })).sort((x, y) => y.pct - x.pct);
     const avg = total ? progress.reduce((sum, ap) => sum + ap.pct, 0) / total : 0;
     setKpiValue(document.getElementById('kpi-ap-avg'), +avg.toFixed(1), { decimals: 1, unit: '%' });
-    setKpiText('kpi-ap-avg-desc', `Average across ${plural(total, 'main task')}`);
+    setKpiText('kpi-ap-avg-desc', `Average across ${plural(total, 'project')}`);
     document.getElementById('kpi-ap-avg-visual').innerHTML = total
-        ? `<div class="axis-kpi-columns" role="img" aria-label="Completion per main task, highest to lowest">
+        ? `<div class="axis-kpi-columns" role="img" aria-label="Completion per project, highest to lowest">
             ${progress.map((ap, i) => `<span class="axis-kpi-columns__bar" style="height:${Math.max(4, ap.pct)}%;transition-delay:${i * 40}ms" title="${escapeHtml(ap.name)}: ${Math.round(ap.pct)}%"></span>`).join('')}
            </div>`
         : '';
     document.getElementById('kpi-ap-avg-footer').innerHTML = total
         ? `<span>Lowest <span class="text-slate-200 font-mono">${Math.round(progress[total - 1].pct)}%</span></span><span>Highest <span class="text-slate-200 font-mono">${Math.round(progress[0].pct)}%</span></span>`
-        : '<span>No main tasks yet</span>';
+        : '<span>No projects yet</span>';
 
     // 4. Next deadline — the nearest deadline among unfinished projects
     const upcoming = axisProjects
@@ -3405,10 +3549,10 @@ function renderAxisProjectKpis() {
     } else {
         nextEl.textContent = '—';
         setKpiStatus('ap-next', 'None');
-        setKpiText('kpi-ap-next-desc', total ? 'No open main task has a deadline' : 'No main tasks yet');
+        setKpiText('kpi-ap-next-desc', total ? 'No open project has a deadline' : 'No projects yet');
     }
     document.getElementById('kpi-ap-next-visual').innerHTML = '';
-    document.getElementById('kpi-ap-next-footer').innerHTML = `<span>${plural(upcoming.length, 'open main task')} with a deadline</span>`;
+    document.getElementById('kpi-ap-next-footer').innerHTML = `<span>${plural(upcoming.length, 'open project')} with a deadline</span>`;
 
     revealKpiCards('axis-project-kpi-strip');
 }
@@ -3503,9 +3647,9 @@ window.renderAxisProjectsTable = function() {
     syncSortSelect('ap-flt-sort', axisProjectSort);
     const view = applyListView('projects');
 
-    document.getElementById('axis-projects-showing-text').textContent = `Showing ${rows.length} of ${axisProjects.length} main task${axisProjects.length === 1 ? '' : 's'}`;
+    document.getElementById('axis-projects-showing-text').textContent = `Showing ${rows.length} of ${axisProjects.length} project${axisProjects.length === 1 ? '' : 's'}`;
 
-    const emptyText = axisProjects.length ? 'No main tasks match these filters' : 'No main tasks yet. Create one to start adding products.';
+    const emptyText = axisProjects.length ? 'No projects match these filters' : 'No projects yet. Create one to start adding products.';
     if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="9" class="py-12 text-center text-slate-400">${emptyText}</td></tr>`;
         document.getElementById('ap-view-cards').innerHTML = `<p class="col-span-full py-10 text-center text-sm text-slate-400">${emptyText}</p>`;
@@ -3518,7 +3662,7 @@ window.renderAxisProjectsTable = function() {
         return;
     }
     if (view === 'board') {
-        document.getElementById('ap-view-board').innerHTML = boardHtml(rows, r => r.ap.status, r => renderAxisProjectCard(r, true), 'No main tasks');
+        document.getElementById('ap-view-board').innerHTML = boardHtml(rows, r => r.ap.status, r => renderAxisProjectCard(r, true), 'No projects');
         return;
     }
 
@@ -3648,7 +3792,7 @@ window.openAddModuleFor = function(projectId) {
 
 window.exportAxisProjectsCSV = function() {
     const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Main Task', 'Description', 'Status', 'Progress %', 'Products', 'Tasks done', 'Tasks total', 'People', 'Open issues', 'Start date', 'Deadline']];
+    const rows = [['Project', 'Description', 'Status', 'Progress %', 'Products', 'Tasks done', 'Tasks total', 'People', 'Open issues', 'Start date', 'Deadline']];
     axisProjects.forEach(ap => {
         const st = axisProjectStats(ap);
         rows.push([ap.name, ap.description, ap.status, Math.round(st.progress), st.mods.map(m => m.name).join('; '),
@@ -3661,7 +3805,7 @@ window.exportAxisProjectsCSV = function() {
     link.download = 'Axis_Projects_Export.csv';
     link.click();
     URL.revokeObjectURL(url);
-    showToast('Downloaded the main task list');
+    showToast('Downloaded the project list');
 };
 
 let editingAxisProjectId = null;
@@ -3712,10 +3856,10 @@ window.deleteAxisProject = async function(id) {
         return;
     }
     const confirmed = await AxisDrawer.confirm({
-        title: 'Delete this main task?',
-        breadcrumb: 'Main Tasks',
+        title: 'Delete this project?',
+        breadcrumb: 'Projects',
         message: `${ap.name} has no products. This can't be undone.`,
-        confirmLabel: 'Delete main task'
+        confirmLabel: 'Delete project'
     });
     if (!confirmed) return;
     try {
@@ -3739,19 +3883,23 @@ function populateModuleDropdowns() {
         hdrMod.innerHTML = projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
         const shown = activePageId === 'task-detail' && projects.some(p => p.id === activeProjectId)
             ? activeProjectId
-            : (projects.find(p => p.isDefault) || projects[0])?.id;
+            : (projects.find(p => p.id === headerProductId) || projects.find(p => p.isDefault) || projects[0])?.id;
         hdrMod.value = shown ? String(shown) : '';
     }
 }
 
-/** Header product picker: opens the product's task list. */
+/** Header product picker: shows the Main Task board for the chosen product. */
 window.jumpToProduct = function(value) {
     const moduleId = parseInt(value, 10) || null;
-    if (moduleId) openProjectTaskList(moduleId);
+    if (!moduleId) return;
+    headerProductId = moduleId;
+    switchPage('dashboard');
+    populateModuleDropdowns();
+    renderMainTasksBoard();
 };
 
 window.resetProjectFilters = function() {
-    // The main task stays: this page belongs to it. Only the other filters are cleared.
+    // The project stays: this page belongs to it. Only the other filters are cleared.
     document.getElementById('flt-product').value = 'all';
     document.getElementById('flt-status').value = 'all';
     document.getElementById('flt-search').value = '';
@@ -3880,19 +4028,19 @@ function renderAttentionBanner() {
     icon.classList.add('bg-amber-500/15', 'border-amber-400/30', 'text-amber-300');
 }
 
-/** Title of the Products page: the picked main task's name, kept in step with the filter and the switcher. */
+/** Title of the Products page: the picked project's name, kept in step with the filter and the switcher. */
 function renderModulesHeading() {
     const value = document.getElementById('flt-project')?.value || 'all';
     const title = document.getElementById('mod-page-title');
-    if (title) title.textContent = moduleProjectFilterName() || 'All main tasks';
+    if (title) title.textContent = moduleProjectFilterName() || 'All projects';
 }
 
-/** Main task switcher in the Products page title: same menu look as the task page's product switcher. */
+/** Project switcher in the Products page title: same menu look as the task page's product switcher. */
 function renderMainTaskSwitcher() {
     const list = document.getElementById('mod-switch-list');
     if (!list) return;
     const current = document.getElementById('flt-project')?.value || 'all';
-    const rows = [{ id: 'all', name: 'All main tasks', count: projects.length }]
+    const rows = [{ id: 'all', name: 'All projects', count: projects.length }]
         .concat(axisProjects.map(ap => ({ id: String(ap.id), name: ap.name, count: modulesOfProject(ap.id).length })));
     list.innerHTML = rows.map(row => `
         <button type="button" role="option" aria-selected="${row.id === current}" data-main-task-option="${row.id}"
@@ -4210,11 +4358,11 @@ window.renderProjectsTable = function(shouldScroll = false) {
 
     const moduleView = applyListView('modules');
     if (filtered.length === 0) {
-        const emptyText = projects.length === 0 ? 'No products yet. Create a main task, then add a product to it.' : 'No products match these filters';
+        const emptyText = projects.length === 0 ? 'No products yet. Create a project, then add a product to it.' : 'No products match these filters';
         document.getElementById('mod-view-cards').innerHTML = `<p class="col-span-full py-10 text-center text-sm text-slate-400">${emptyText}</p>`;
         document.getElementById('mod-view-board').innerHTML = boardHtml([], () => null, () => '', 'None');
         tbody.innerHTML = projects.length === 0
-            ? `<tr><td colspan="9" class="py-12 text-center text-slate-400">No products yet. Create a main task, then add a product to it.</td></tr>`
+            ? `<tr><td colspan="9" class="py-12 text-center text-slate-400">No products yet. Create a project, then add a product to it.</td></tr>`
             : `<tr><td colspan="9" class="py-12 text-center text-slate-400">No products match these filters</td></tr>`;
         document.getElementById('projects-showing-text').textContent = `Showing 0 of ${projects.length} products`;
         return;
@@ -4611,10 +4759,10 @@ function projectAddModuleButtonHtml(ap) {
 function axisProjectManageButtonsHtml(ap, moduleCount = 0) {
     if (!canManageProjects) return '';
     const name = escapeHtml(ap.name);
-    return `<button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}">
+    return `<button type="button" onclick="openAxisProjectEdit(${ap.id})" class="axis-row-btn" title="Edit project" aria-label="Edit ${name}">
                 <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
             </button>
-            <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="${moduleCount ? 'Remove its products before deleting' : 'Delete main task'}" aria-label="Delete ${name}">
+            <button type="button" onclick="deleteAxisProject(${ap.id})" class="axis-row-btn axis-row-btn--danger" title="${moduleCount ? 'Remove its products before deleting' : 'Delete project'}" aria-label="Delete ${name}">
                 <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
             </button>`;
 }
@@ -4636,7 +4784,7 @@ function moduleEditDeleteButtonsHtml(p) {
 }
 
 /**
- * The product card shown on the Products page's Cards view (the card Main Task used to list):
+ * The product card shown on the Products page's Cards view (the card Project used to list):
  * progress ring, stats, priority chips, lead, who assigned the tasks, and the action buttons.
  */
 function productCardHtml(m) {
@@ -4854,7 +5002,7 @@ function renderProjectRow(p, showProject = false) {
                     <div class="min-w-0">
                         <div class="text-sm font-semibold text-white truncate group-hover:text-sky-300 transition-colors" title="${name}">${name}</div>
                         <div class="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5 whitespace-nowrap">
-                            ${showProject && p.projectName ? `<span class="truncate max-w-[80px] text-slate-300" title="Main Task: ${escapeHtml(p.projectName)}">${escapeHtml(p.projectName)}</span><span class="text-slate-600">·</span>` : ''}
+                            ${showProject && p.projectName ? `<span class="truncate max-w-[80px] text-slate-300" title="Project: ${escapeHtml(p.projectName)}">${escapeHtml(p.projectName)}</span><span class="text-slate-600">·</span>` : ''}
                             <span class="font-mono text-slate-300">${escapeHtml(p.code)}</span>
                             <span class="text-slate-600">·</span>
                             <span class="w-1.5 h-1.5 rounded-full ${PRODUCT_DOTS[p.product] || 'bg-slate-400'} shrink-0"></span>
@@ -4944,13 +5092,14 @@ window.handleAddProject = function(e) {
     const description = document.getElementById('add-proj-desc').value.trim();
     const startDate = document.getElementById('add-proj-start').value;
 
-    // Customer and Lead are no longer collected in the form: inherit the customer
-    // from the selected project and use the signed-in member as the lead.
-    const customer = projectSelect.options[projectSelect.selectedIndex]?.text.trim() || '';
-    const teamMembers = window.AxisBootstrap?.teamMembers || [];
-    const manager = teamMembers.find(member => member.id === window.AxisBootstrap?.currentUserId)?.name
-        || teamMembers[0]?.name
-        || '';
+    const customer = document.getElementById('add-proj-customer').value.trim();
+    const manager = document.getElementById('add-proj-manager').value;
+    const status = document.getElementById('add-proj-status').value;
+    const team = [...document.querySelectorAll('#add-proj-team input:checked')].map(cb => cb.value);
+    if (!customer) {
+        AxisDrawer.showErrors('modal-add-project', { customer_name: ['Who is this product for?'] });
+        return;
+    }
 
     AxisDrawer.submit('modal-add-project', async () => {
         const res = await AxisAPI.request(AxisAPI.url('modules.store'), 'POST', {
@@ -4958,6 +5107,8 @@ window.handleAddProject = function(e) {
             name: name,
             customer_name: customer,
             manager_name: manager,
+            status: status,
+            team_members: team,
             description: description || null,
             start_date: startDate || null,
             deadline: deadline,
@@ -5003,7 +5154,7 @@ window.handleCreateAxisProject = function(e) {
         refreshWorkspaceAfterChange({ selectedProjectId: res.data.id });
         e.target.reset();
         closeModal('drawer-project-create');
-        showToast(`Created main task ${res.data.name}`);
+        showToast(`Created project ${res.data.name}`);
     });
 };
 
@@ -5035,7 +5186,7 @@ function syncAxisProjectOptions(selectId = null) {
     const filter = document.getElementById('flt-project');
     if (filter) {
         const current = filter.value;
-        filter.innerHTML = '<option value="all">All main tasks</option>' + options;
+        filter.innerHTML = '<option value="all">All projects</option>' + options;
         filter.value = axisProjects.some(ap => String(ap.id) === current) ? current : 'all';
     }
 }
@@ -5669,7 +5820,7 @@ window.renderModuleDetailsPage = function() {
     setText('md-code-badge', p.code || '—');
     setText('md-sort-order', `Order ${p.sortOrder ?? '—'}`);
     setText('md-description', p.description || 'No description yet.');
-    setText('md-project-name', p.projectName || 'Unassigned main task');
+    setText('md-project-name', p.projectName || 'Unassigned project');
     setText('md-product', product);
 
     const productEl = document.getElementById('md-product');
@@ -9529,6 +9680,13 @@ window.handleResetTeamMemberPassword = function(e) {
 window.openModal = function(id) {
     const el = document.getElementById(id);
     if (!el) return;
+    if (id === 'modal-add-project') {
+        // The lead starts as the signed-in member (when they can lead), and the date label follows the reset inputs.
+        const lead = document.getElementById('add-proj-manager');
+        if (lead && [...lead.options].some(o => o.value === currentUser.name)) lead.value = currentUser.name;
+        const range = document.getElementById('add-proj-schedule');
+        if (range) syncDateRangeField(range);
+    }
     if (id === 'modal-create-task') {
         syncNewTaskModuleSelect();
         duplicateSourceTaskId = null; // a plain "New task" is not a duplicate; duplicateTask sets it after opening
@@ -9618,7 +9776,7 @@ window.exportProjectsCSV = function() {
     a.download = 'Axis_Suite_Projects_Export.csv';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Downloaded the main task list');
+    showToast('Downloaded the project list');
 };
 
 // =====================================================================
@@ -10215,11 +10373,11 @@ function initRowSelections() {
 
     AxisRowSelect.attach({
         tbodyId: 'axis-projects-tbody',
-        noun: 'main task',
-        breadcrumb: 'Main Tasks',
+        noun: 'project',
+        breadcrumb: 'Projects',
         confirm: ids => ({
-            title: `Delete ${plural(ids.length, 'main task')}?`,
-            message: 'Main tasks that still have products are skipped. The rest are removed and this cannot be undone.',
+            title: `Delete ${plural(ids.length, 'project')}?`,
+            message: 'Projects that still have products are skipped. The rest are removed and this cannot be undone.',
             confirmLabel: `Delete ${ids.length}`,
         }),
         deleteMany: async ids => {

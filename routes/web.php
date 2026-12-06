@@ -6,6 +6,7 @@ use App\Http\Controllers\CtoReportController;
 use App\Http\Controllers\DailyPlanController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FeatureUpgradeController;
+use App\Http\Controllers\MainTaskController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PositionController;
@@ -79,6 +80,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::patch('/projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+
+        Route::post('/main-tasks', [MainTaskController::class, 'store'])->name('main-tasks.store');
+        Route::patch('/main-tasks/{mainTask}', [MainTaskController::class, 'update'])->name('main-tasks.update');
+        Route::delete('/main-tasks/{mainTask}', [MainTaskController::class, 'destroy'])->name('main-tasks.destroy');
 
         Route::post('/modules', [ModuleController::class, 'store'])->name('modules.store');
         Route::patch('/modules/{module}', [ModuleController::class, 'update'])->name('modules.update');

@@ -449,3 +449,24 @@ describe('default product', function () {
             ->and($module->fresh()->is_default)->toBeTrue();
     });
 });
+
+describe('store with status and team', function () {
+    it('saves the chosen status and team along with the lead', function () {
+        $this->actingAs(User::factory()->leader()->create(['name' => 'Kong Rathana']));
+        $project = Project::factory()->create();
+
+        $this->postJson(route('admin.api.modules.store'), [
+            'project_id' => $project->id,
+            'name' => 'Axis Payroll',
+            'customer_name' => 'Ms. Dara',
+            'manager_name' => 'Zhang linghe',
+            'status' => WorkStatus::NotStarted->value,
+            'team_members' => ['Wonyoung', 'Sombath Sopha'],
+            'deadline' => now()->addDays(10)->toDateString(),
+        ])->assertCreated()
+            ->assertJsonPath('data.status', WorkStatus::NotStarted->value);
+
+        $module = Module::where('name', 'Axis Payroll')->firstOrFail();
+        expect($module->team_members)->toContain('Zhang linghe', 'Wonyoung', 'Sombath Sopha');
+    });
+});

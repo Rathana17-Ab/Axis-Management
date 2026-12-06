@@ -15,14 +15,14 @@
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 min-h-[44px]">
         <div>
             <h1 class="text-xl font-bold text-white tracking-tight">Set Up</h1>
-            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Manage main tasks, products, and team access.</p>
+            <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Manage projects, products, and team access.</p>
         </div>
         @if ($setupTab === 'overview')
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 @if ($canManageProjects)
                     <button type="button" id="setup-create-project" onclick="openModal('drawer-project-create')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
                         <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
-                        <span>New main task</span>
+                        <span>New project</span>
                     </button>
                 @endif
                 @if ($canManageModules)

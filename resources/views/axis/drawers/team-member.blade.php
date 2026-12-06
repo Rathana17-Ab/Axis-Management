@@ -1,6 +1,6 @@
 <x-axis.drawer id="modal-team-member" mode="create" icon="fa-user-plus"
                breadcrumb="Team" title="Add a person"
-               description="They'll be able to sign in and be assigned to main tasks and tasks."
+               description="They'll be able to sign in and be assigned to projects and tasks."
                submit="handleSaveTeamMember(event)" submit-label="Add person" busy-label="Adding…">
     <x-axis.drawer.section title="Profile">
         <x-axis.drawer.field label="Name" for="tm-name-input" name="name" required>
