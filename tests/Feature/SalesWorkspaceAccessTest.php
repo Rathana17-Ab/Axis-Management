@@ -324,24 +324,11 @@ it('denies module details for an unshared module', function () {
         ->assertForbidden();
 });
 
-it('does not let Sales Person start or pause the timer on a task assigned to them', function () {
-    $this->freezeTime();
+it('lets Sales Person start the timer on a task assigned to them', function () {
     $sales = workspaceMemberWithRole(WorkspaceRole::SalesPerson);
-    $task = ProjectTask::factory()->running()->create([
-        'emp_id' => $sales->id,
-        'act_seconds' => 120,
-    ]);
-    $startedAt = $task->timer_started_at->toDateTimeString();
+    $task = ProjectTask::factory()->create(['emp_id' => $sales->id, 'is_running' => false]);
 
-    $this->actingAs($sales)
-        ->postJson(route('admin.api.tasks.timer.toggle', $task))
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Only team leaders can manage tasks.');
-
-    $fresh = $task->fresh();
-    expect($fresh->is_running)->toBeTrue()
-        ->and($fresh->act_seconds)->toBe(120)
-        ->and($fresh->timer_started_at->toDateTimeString())->toBe($startedAt);
+    $this->actingAs($sales)->postJson(route('admin.api.tasks.timer.toggle', $task))->assertOk();
 });
 
 it('keeps logged time when Sales Person edits an allowed field on an assigned task', function () {
@@ -365,24 +352,15 @@ it('keeps logged time when Sales Person edits an allowed field on an assigned ta
         ->is_running->toBeTrue();
 });
 
-it('does not let Sales Person change leader-only task fields', function (string $field) {
+it('lets Sales Person change any field of a task assigned to them', function () {
     $sales = workspaceMemberWithRole(WorkspaceRole::SalesPerson);
-    $task = ProjectTask::factory()->create(['emp_id' => $sales->id, 'name' => 'Original name']);
-    $leader = User::factory()->leader()->create(['name' => 'Lead One']);
-
-    $payload = match ($field) {
-        'name' => ['name' => 'Renamed by Sales'],
-        'priority' => ['priority' => 'Low'],
-        'status' => ['status' => 'Finished'],
-        'progress' => ['progress' => 50],
-        'emp_id' => ['emp_id' => $leader->id],
-        'assigned_by_id' => ['assigned_by_id' => $leader->id],
-    };
+    $task = ProjectTask::factory()->create(['emp_id' => $sales->id]);
 
     $this->actingAs($sales)
-        ->patchJson(route('admin.api.tasks.update', $task), $payload)
-        ->assertForbidden();
-})->with(['name', 'priority', 'status', 'progress', 'emp_id', 'assigned_by_id']);
+        ->patchJson(route('admin.api.tasks.update', $task), ['name' => 'Renamed by Sales', 'priority' => 'Low', 'progress' => 50])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Renamed by Sales');
+});
 
 it('does not let Sales Person time-track a task assigned to someone else', function () {
     $sales = workspaceMemberWithRole(WorkspaceRole::SalesPerson);

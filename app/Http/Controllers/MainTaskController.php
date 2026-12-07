@@ -47,10 +47,14 @@ class MainTaskController extends Controller
      */
     public function update(UpdateMainTaskRequest $request, MainTask $mainTask): MainTaskResource
     {
-        $this->authorizeTeamLeader('Only team leaders can edit main tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();
+
+        // Team members may adjust status, priority and dates from the card; everything else stays with leaders.
+        if (! ($this->actingMember()?->isLeader() ?? false) && array_diff(array_keys($validated), ['status', 'priority', 'start_date', 'deadline']) !== []) {
+            abort(403, 'Only team leaders can edit main tasks.');
+        }
 
         DB::transaction(function () use ($mainTask, $validated): void {
             $mainTask->update(Arr::only($validated, self::FIELDS));

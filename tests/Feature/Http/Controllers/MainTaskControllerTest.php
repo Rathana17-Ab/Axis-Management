@@ -274,3 +274,14 @@ describe('import into a main task', function () {
             ->assertUnprocessable()->assertJsonValidationErrors(['main_task_id']);
     });
 });
+
+it('lets a non-leader change only status, priority and deadline of a main task', function () {
+    $this->actingAs(User::factory()->create());
+    $mainTask = MainTask::factory()->create();
+
+    $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['status' => 'Finished', 'priority' => 'Low', 'deadline' => '2027-03-01'])
+        ->assertOk()
+        ->assertJsonPath('data.priority', 'Low');
+
+    $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['name' => 'Renamed'])->assertForbidden();
+});

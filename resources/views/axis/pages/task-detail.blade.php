@@ -40,7 +40,7 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            @if ($canManageTasks)
+                            @if ($canManageModules)
                                 <button type="button" onclick="openProjectEdit(activeProjectId)" class="btn-glass axis-hero-action" title="Edit this product's details and team">
                                     <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                     <span>Edit</span>
@@ -50,7 +50,7 @@
                                 <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
                                 <span>Export</span>
                             </button>
-                            @if ($canManageTasks)
+                            @if ($canEditTaskList)
                                 <button type="button" onclick="openTaskImportDrawer()" class="btn-glass axis-hero-action">
                                     <i class="fa-solid fa-file-import text-xs" aria-hidden="true"></i>
                                     <span>Import</span>
@@ -60,7 +60,7 @@
                                 <i class="fa-solid fa-bug text-xs" aria-hidden="true"></i>
                                 <span>Issues</span>
                             </button>
-                            @if ($canManageTasks)
+                            @if ($canEditTaskList)
                                 <button type="button" onclick="openModal('modal-create-task')" class="btn-primary-glass axis-hero-action">
                                     <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                                     <span>New task</span>
@@ -165,7 +165,7 @@
                                     <h2 class="axis-task-list-title text-sm font-bold text-white">Task list</h2>
                                     <span id="td-showing-count-pill" class="axis-task-list-count">Showing 4 of 4 tasks</span>
                                 </div>
-                                <p class="text-xs text-slate-400">{{ $canManageTasks ? 'Click any field to change it. Changes save automatically.' : 'Review task progress, timing and notes.' }}</p>
+                                <p class="text-xs text-slate-400">{{ $canEditTaskList ? 'Click any field to change it. Changes save automatically.' : 'Review task progress, timing and notes.' }}</p>
                             </div>
 
                         </div>
@@ -188,8 +188,8 @@
                                                 <i class="fa-solid fa-sort" aria-hidden="true"></i>
                                             </button>
                                         </th>
-                                        <th class="py-3 pl-3 {{ $canManageTasks ? 'pr-8' : 'pr-5' }}">Notes</th>
-                                        @if ($canManageTasks)
+                                        <th class="py-3 pl-3 {{ $canEditTaskList ? 'pr-8' : 'pr-5' }}">Notes</th>
+                                        @if ($canEditTaskList)
                                             <th id="td-actions-header" class="py-3 pl-3 pr-5 axis-sticky-right text-right">Actions</th>
                                         @endif
                                     </tr>

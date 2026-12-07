@@ -90,19 +90,15 @@ describe('store', function () {
             ->assertJsonValidationErrors(['name', 'emp_id']);
     });
 
-    it('does not let a non-leader add a task', function () {
+    it('lets a non-leader add a task', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
         $employee = User::factory()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
-            'name' => 'Not allowed',
-            'emp_id' => $employee->id,
-        ])
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
+        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Allowed', 'emp_id' => $employee->id])
+            ->assertCreated();
 
-        expect($module->tasks()->count())->toBe(0);
+        expect($module->tasks()->count())->toBe(1);
     });
 });
 
@@ -215,14 +211,14 @@ describe('import', function () {
         expect($module->tasks()->count())->toBe(0);
     });
 
-    it('forbids non-leaders from previewing task lists', function () {
+    it('lets non-leaders preview task lists', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
 
         $this->post(route('admin.api.tasks.import.preview', $module), [
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', "Task Name\nImported task"),
         ], ['Accept' => 'application/json'])
-            ->assertForbidden();
+            ->assertOk();
     });
 
     it('imports edited task rows entered manually', function () {
@@ -282,7 +278,7 @@ describe('import', function () {
 
         expect($module->tasks()->count())->toBe(1);
     });
-    it('forbids a non-leader from importing task CSV files', function () {
+    it('lets a non-leader import task CSV files', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
         $employee = User::factory()->create(['email' => 'developer@example.com']);
@@ -294,9 +290,9 @@ describe('import', function () {
         $this->post(route('admin.api.tasks.import', $module), [
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
-            ->assertForbidden();
+            ->assertCreated();
 
-        expect($module->tasks()->count())->toBe(0);
+        expect($module->tasks()->count())->toBe(1);
     });
 
     it('forbids a leader whose role lacks record management permission from importing', function () {
@@ -576,7 +572,7 @@ describe('update', function () {
     });
 });
 
-describe('leader-only task controls', function () {
+describe('non-leader task controls', function () {
     it('lets a non-leader edit a field that is not leader-only', function () {
         $this->actingAs(User::factory()->create());
         $task = ProjectTask::factory()->create(['description' => 'Original details']);
@@ -588,26 +584,16 @@ describe('leader-only task controls', function () {
         expect($task->fresh()->description)->toBe('Developer edit');
     });
 
-    it('refuses leader-only task field changes from a non-leader', function (string $field) {
+    it('lets a non-leader change any task field', function () {
         $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create(['name' => 'Original name']);
-        $leader = User::factory()->leader()->create(['name' => 'Lead One']);
+        $task = ProjectTask::factory()->create();
+        $leader = User::factory()->leader()->create();
 
-        $payload = match ($field) {
-            'name' => ['name' => 'Developer edit'],
-            'priority' => ['priority' => 'Low'],
-            'status' => ['status' => 'Finished'],
-            'progress' => ['progress' => 100],
-            'emp_id' => ['emp_id' => $leader->id],
-            'assigned_by_id' => ['assigned_by_id' => $leader->id],
-        };
-        $columns = ['name', 'priority', 'status', 'progress', 'emp_id', 'assigned_by_id'];
-        $before = $task->fresh()->only($columns);
-
-        $this->patchJson(route('admin.api.tasks.update', $task), $payload)->assertForbidden();
-
-        expect($task->fresh()->only($columns))->toEqual($before);
-    })->with(['name', 'priority', 'status', 'progress', 'emp_id', 'assigned_by_id']);
+        $this->patchJson(route('admin.api.tasks.update', $task), ['name' => 'Dev edit', 'priority' => 'Low', 'status' => 'Finished', 'progress' => 100, 'emp_id' => $leader->id])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Dev edit')
+            ->assertJsonPath('data.status', 'Finished');
+    });
 
     it('lets a leader change leader-only task fields', function () {
         $task = ProjectTask::factory()->create();
@@ -631,58 +617,16 @@ describe('leader-only task controls', function () {
             ->assertJsonPath('data.assignedBy', 'Lead One');
     });
 
-    it('refuses task creation from a non-leader', function () {
+    it('lets a non-leader delete a task and control its timer', function () {
         $this->actingAs(User::factory()->create());
-        $module = Module::factory()->create();
-        $employee = User::factory()->create();
+        $task = ProjectTask::factory()->create(['is_running' => false]);
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Not allowed', 'emp_id' => $employee->id])
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
+        $this->postJson(route('admin.api.tasks.timer.toggle', $task))->assertOk();
+        $this->postJson(route('admin.api.tasks.timer.reset', $task))->assertOk();
+        $this->deleteJson(route('admin.api.tasks.destroy', $task))->assertNoContent();
 
-        expect(ProjectTask::count())->toBe(0);
+        $this->assertModelMissing($task);
     });
-
-    it('refuses task deletion from a non-leader', function () {
-        $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create();
-
-        $this->deleteJson(route('admin.api.tasks.destroy', $task))
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
-
-        $this->assertModelExists($task);
-    });
-
-    it('refuses logged-time reset from a non-leader', function () {
-        $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create(['act_seconds' => 120, 'is_running' => false]);
-
-        $this->postJson(route('admin.api.tasks.timer.reset', $task))
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
-
-        expect($task->fresh()->act_seconds)->toBe(120);
-    });
-
-    it('refuses timer start and pause from a non-leader', function (bool $running) {
-        $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create([
-            'is_running' => $running,
-            'timer_started_at' => $running ? now() : null,
-            'act_seconds' => 90,
-        ]);
-        $startedAt = $task->timer_started_at?->toDateTimeString();
-
-        $this->postJson(route('admin.api.tasks.timer.toggle', $task))
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can manage tasks.');
-
-        $fresh = $task->fresh();
-        expect($fresh->is_running)->toBe($running)
-            ->and($fresh->act_seconds)->toBe(90)
-            ->and($fresh->timer_started_at?->toDateTimeString())->toBe($startedAt);
-    })->with([false, true]);
 });
 
 describe('timer', function () {

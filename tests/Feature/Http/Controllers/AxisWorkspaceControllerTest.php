@@ -244,7 +244,7 @@ it('hides module edit controls from a non-leader on the details page', function 
         ->assertOk()
         ->assertViewHas('canManageTasks', false)
         ->assertViewHas('canManageModules', false)
-        ->assertDontSee('openAddTaskFor(activeProjectId)', false)
+        ->assertSee('openAddTaskFor(activeProjectId)', false)
         ->assertDontSee('openProjectEdit(activeProjectId)', false);
 });
 
@@ -334,19 +334,17 @@ it('shows task management controls to a leader', function () {
         ->assertSee("openModal('modal-create-task')", false);
 });
 
-it('hides task management controls from a non-leader', function () {
+it('gives a non-leader the task list controls but keeps team and Daily Plan management leader-only', function () {
     $this->actingAs(User::factory()->create());
     $module = Module::factory()->create();
 
     $this->get(route('admin.projects.tasks', $module))
         ->assertOk()
+        ->assertViewHas('canEditTaskList', true)
         ->assertViewHas('canManageTasks', false)
-        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageTasks'] === false)
-        ->assertDontSee('id="td-actions-header"', false)
-        ->assertSee('<th class="py-3 pl-3 pr-5">Notes</th>', false)
-        ->assertDontSee("openModal('modal-create-task')", false)
-        ->assertSee('Review task progress, timing and notes.', false)
-        ->assertDontSee('Click any field to change it.', false);
+        ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canEditTaskList'] === true && $bootstrap['canManageTeam'] === false)
+        ->assertSee("openModal('modal-create-task')", false)
+        ->assertSee('Click any field to change it.', false);
 });
 
 it('returns 404 for the task list of a missing project', function () {

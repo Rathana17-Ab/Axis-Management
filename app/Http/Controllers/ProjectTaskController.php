@@ -34,7 +34,6 @@ class ProjectTaskController extends Controller
      */
     public function store(StoreProjectTaskRequest $request, Module $module): JsonResponse
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();
@@ -89,7 +88,6 @@ class ProjectTaskController extends Controller
      */
     public function previewImport(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $file = $request->file('file');
@@ -106,7 +104,6 @@ class ProjectTaskController extends Controller
      */
     public function import(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();
@@ -160,7 +157,6 @@ class ProjectTaskController extends Controller
      */
     public function toggleTimer(ProjectTask $task): ProjectTaskResource
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspaceRecord('update-record', $task);
 
         $task = DB::transaction(function () use ($task): ProjectTask {
@@ -180,7 +176,6 @@ class ProjectTaskController extends Controller
      */
     public function resetTimer(ProjectTask $task): ProjectTaskResource
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspaceRecord('update-record', $task);
 
         $task->resetTimer();
@@ -194,7 +189,6 @@ class ProjectTaskController extends Controller
      */
     public function destroy(ProjectTask $task): Response
     {
-        $this->authorizeTeamLeader('Only team leaders can manage tasks.');
         $this->authorizeWorkspaceRecord('update-record', $task);
 
         $task->delete();

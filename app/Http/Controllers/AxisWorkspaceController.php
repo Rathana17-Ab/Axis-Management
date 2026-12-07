@@ -170,6 +170,7 @@ class AxisWorkspaceController extends Controller
         $isSignedIn = Auth::check();
         $canManageTeam = $currentUser?->isLeader() ?? false;
         $canManageTasks = $canManageTeam;
+        $canEditTaskList = $isSignedIn && (! ($currentUser?->hasWorkspaceRole() ?? false) || $currentUser->hasWorkspacePermission(WorkspacePermission::RecordsManageAll));
         $canManageModules = $canManageTeam;
         $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
@@ -289,6 +290,7 @@ class AxisWorkspaceController extends Controller
             'currentUser' => $currentUser,
             'canManageTeam' => $canManageTeam,
             'canManageTasks' => $canManageTasks,
+            'canEditTaskList' => $canEditTaskList,
             'canManageModules' => $canManageModules,
             'canManageProjects' => $canManageProjects,
             'canAccessAdministration' => $canAccessAdministration,
@@ -307,6 +309,7 @@ class AxisWorkspaceController extends Controller
                 'isSignedIn' => $isSignedIn,
                 'canManageTeam' => $canManageTeam,
                 'canManageTasks' => $canManageTasks,
+                'canEditTaskList' => $canEditTaskList,
                 'canManageModules' => $canManageModules,
                 'canManageProjects' => $canManageProjects,
                 'roleKeys' => $isSignedIn ? ($currentUser?->roles->pluck('slug')->all() ?? []) : [],

@@ -39,7 +39,7 @@
                                     <span>Edit</span>
                                 </button>
                             @endif
-                            @if ($canManageTasks)
+                            @if ($canEditTaskList)
                                 <button type="button" onclick="openAddTaskFor(activeProjectId)" class="btn-glass axis-hero-action" title="Add a task to this product">
                                     <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                                     <span>Add task</span>

@@ -2144,3 +2144,19 @@ select.axis-maintask__status--select option { background: #0f294c; color: #f1f5f
 .axis-selection-bar.hidden { display: none; }
 html:not(.dark) .axis-selection-bar { background: #ffffff; border-color: rgba(15, 35, 70, 0.2); box-shadow: 0 12px 32px rgba(15, 35, 70, 0.18); }
 html:not(.dark) .axis-selection-bar [data-rs="count"] { color: #0f172a; }
+
+/* Star glows in proportion to finished tasks (--glow 0..1); full gold and pulsing when all are done. */
+.axis-maintask__star.is-partial {
+    color: color-mix(in srgb, #fbbf24 calc(35% + var(--glow) * 65%), rgba(148, 163, 184, 0.45));
+    filter: drop-shadow(0 0 calc(2px + var(--glow) * 6px) rgba(251, 191, 36, calc(0.25 + var(--glow) * 0.5)));
+}
+/* Priority and deadline pills are editable for leaders. */
+.axis-maintask__pill--edit { cursor: pointer; }
+.axis-maintask__pill--edit:hover { border-color: rgba(148, 163, 184, 0.4); }
+.axis-maintask__pill--edit select,
+.axis-maintask__pill--edit input {
+    background: transparent; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; outline: none; color-scheme: dark;
+}
+.axis-maintask__pill--edit select option { background: #0f294c; color: #f1f5f9; }
+.axis-maintask__pill--edit:focus-within { outline: 2px solid #38bdf8; outline-offset: 1px; }
+html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }

@@ -59,6 +59,7 @@ const canManageP18 = () => workspaceCan('p18.manage');
 const canManageAdministration = () => workspaceCan('administration.access');
 const canManageTeam = AXIS_BOOT.canManageTeam === true;
 const canManageTasks = AXIS_BOOT.canManageTasks === true;
+const canEditTaskList = AXIS_BOOT.canEditTaskList === true;
 const canManageModules = AXIS_BOOT.canManageModules === true;
 const canManageProjects = AXIS_BOOT.canManageProjects === true;
 
@@ -656,7 +657,7 @@ window.updateDynamicHeader = function(pageId) {
         if (canManageProjects) creatablePages.push('projects');
         if (canManageModules) creatablePages.push('modules');
         if (canManageProjects) creatablePages.push('dashboard');
-        if (canManageTasks) creatablePages.push('task-detail');
+        if (canEditTaskList) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
         createBtn.classList.toggle('hidden', !creatablePages.includes(activePageId));
     }
@@ -736,7 +737,7 @@ const AxisSearch = (() => {
         if (canManageModules) {
             quickActions.push(['new-module', 'New product', 'Add a product to a project', () => openModal('modal-add-project')]);
         }
-        if (canManageTasks) {
+        if (canEditTaskList) {
             quickActions.push(['new-task', 'New task', activeProj ? `Add a task to ${activeProj.name}` : 'Add a task to the current project', () => {
                 if (activeProj) openProjectTaskList(activeProj.id);
                 openModal('modal-create-task');
@@ -1050,7 +1051,7 @@ function focusTaskRow(projectId, taskId) {
 
 window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
-    if (activePageId === 'task-detail' && !canManageTasks) return;
+    if (activePageId === 'task-detail' && !canEditTaskList) return;
     if (activePageId === 'modules' && !canManageModules) return;
     if (activePageId === 'dashboard' && !canManageProjects) return;
     if (activePageId === 'projects' && !canManageProjects) return;
@@ -3088,18 +3089,22 @@ function renderMainTasksBoard() {
                     <p class="axis-maintask__product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
                 </div>
                 <div class="axis-maintask__actions" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
-                    <span class="axis-maintask__star ${allDone ? 'is-complete' : ''}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : 'Shines when every task is finished'}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+                    <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
                     <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-maintask__action" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button>
                     ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-maintask__action" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
                     <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-maintask__action axis-maintask__action--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>` : ''}
                 </div>
             </div>
             <div class="axis-maintask__meta">
-                ${canManageProjects
+                ${canEditTaskList
                     ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
                     : `<span class="axis-maintask__status">${escapeHtml(mt.status)}</span>`}
-                <span class="axis-maintask__pill"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>
-                <span class="axis-maintask__pill axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
+                                ${canEditTaskList
+                    ? `<label class="axis-maintask__pill axis-maintask__pill--edit" onclick="event.stopPropagation()" title="Change priority"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i><select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High','Medium','Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v} priority</option>`).join('')}</select></label>`
+                    : `<span class="axis-maintask__pill"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>`}
+                                ${canEditTaskList
+                    ? `<label class="axis-maintask__pill axis-maintask__pill--edit axis-maintask__due ${due.cls}" onclick="event.stopPropagation()" title="Change deadline${mt.deadline ? ` (${due.text})` : ''}"><i class="fa-regular fa-calendar" aria-hidden="true"></i><input type="date" value="${mt.deadline || ''}" ${mt.startDate ? `min="${mt.startDate}"` : ''} onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'deadline', this.value || null)" aria-label="Deadline of ${name}"></label>`
+                    : `<span class="axis-maintask__pill axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>`}
             </div>
             ${progressEnabled ? `
             <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
@@ -3187,9 +3192,29 @@ let viewingMainTaskId = null;
 
 /** Read-only details of a main task: status, progress from its own tasks, people, dates and the task list. */
 /** Leaders change a main task's status straight from its card. */
+/** Leaders change a main task's priority or deadline straight from its card. */
+window.updateMainTaskField = async function(id, field, value) {
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt || !canEditTaskList) return;
+    const previous = mt[field];
+    const key = field;
+    mt[key] = value;
+    try {
+        const payload = { [field]: value };
+        if (field === 'deadline') payload.start_date = mt.startDate || null;
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', id), 'PATCH', payload);
+        Object.assign(mt, res.data);
+        showToast(field === 'priority' ? `${mt.name} is now ${mt.priority} priority` : `Deadline of ${mt.name} updated`);
+    } catch (err) {
+        mt[key] = previous;
+        AxisAPI.fail(err);
+    }
+    renderMainTasksBoard();
+};
+
 window.updateMainTaskStatus = async function(id, status) {
     const mt = mainTasks.find(x => x.id === id);
-    if (!mt || !canManageProjects || mt.status === status) return;
+    if (!mt || !canEditTaskList || mt.status === status) return;
     const previous = mt.status;
     mt.status = status;
     renderMainTasksBoard();
@@ -5050,7 +5075,7 @@ function moduleStats(p) {
 }
 
 function moduleAddTaskButtonHtml(p) {
-    if (!canManageTasks) return '';
+    if (!canEditTaskList) return '';
     const name = escapeHtml(p.name);
     return `<button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-circle-plus text-xs" aria-hidden="true"></i></button>`;
 }
@@ -5244,7 +5269,7 @@ function renderModuleCard(p, compact = false, showProject = false) {
 
 /** Open a module's task list with the New task drawer ready. */
 window.openAddTaskFor = function(moduleId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     openProjectTaskList(moduleId);
     openModal('modal-create-task');
 };
@@ -7035,8 +7060,8 @@ function renderTasksTableRows(flashCard = false) {
         const emptyHtml = pTasks.length === 0 ? `
             <div class="py-12 text-center space-y-2">
                 <div class="text-sm font-semibold text-white">No tasks yet</div>
-                <p class="text-xs text-slate-400">${canManageTasks ? `Add the first task for ${escapeHtml(p.name)}.` : 'No tasks have been added yet.'}</p>
-                ${canManageTasks ? '<button type="button" onclick="openModal(\'modal-create-task\')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold mt-1">New task</button>' : ''}
+                <p class="text-xs text-slate-400">${canEditTaskList ? `Add the first task for ${escapeHtml(p.name)}.` : 'No tasks have been added yet.'}</p>
+                ${canEditTaskList ? '<button type="button" onclick="openModal(\'modal-create-task\')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold mt-1">New task</button>' : ''}
             </div>
         ` : `
             <div class="py-12 text-center space-y-2">
@@ -7045,7 +7070,7 @@ function renderTasksTableRows(flashCard = false) {
                 <button type="button" onclick="resetTaskDetailFilters()" class="btn-glass px-3.5 py-1.5 text-xs font-semibold mt-1">Reset filters</button>
             </div>
         `;
-        tbody.innerHTML = `<tr><td colspan="${canManageTasks ? 10 : 9}">${emptyHtml}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${canEditTaskList ? 10 : 9}">${emptyHtml}</td></tr>`;
         if (cardsWrap) cardsWrap.innerHTML = `<div class="col-span-2">${emptyHtml}</div>`;
         return;
     }
@@ -7082,7 +7107,7 @@ function renderTasksTableRows(flashCard = false) {
                             <button type="button" onclick="openDevIssueDrawer(${t.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${openIss > 0 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40' : 'bg-sky-500/15 text-sky-200 border-sky-400/30'}">
                                 <i class="fa-solid fa-bug mr-1"></i>${issues.length} notes (${openIss} open)
                             </button>
-                            ${canManageTasks ? `
+                            ${canEditTaskList ? `
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="toggleTaskStopwatch(${t.id})" ${timerDisabled ? 'disabled aria-disabled="true"' : ''} title="${timerDisabled ? 'Finished tasks cannot be timed' : (t.running ? 'Pause timer' : 'Start timer')}"
                                     class="btn-glass px-2.5 py-1 text-xs font-semibold ${timerDisabled ? 'text-slate-400 opacity-40 cursor-not-allowed' : (t.running ? 'text-amber-300' : 'text-sky-300')}" aria-label="${t.running ? 'Pause timer' : 'Start timer'}">
@@ -7397,7 +7422,7 @@ function taskTimerStartDisabled(t) {
 
 /** Action buttons for a task, shared by the table and card views so both offer the same actions. */
 function taskActionsHtml(t) {
-    if (!canManageTasks) return '';
+    if (!canEditTaskList) return '';
 
     const name = escapeHtml(t.name);
     return `
@@ -7488,10 +7513,10 @@ function renderTaskRow(t) {
             : `<button type="button" onclick="openDevIssueDrawer(${t.id})" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200 whitespace-nowrap"><i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i>${issues.length} fixed</button>`;
 
     return `
-        <tr data-task-row="${t.id}" ${canManageTasks ? `data-select-id="${t.id}"` : ''} class="${t.running ? 'timer-running-row' : ''} transition-colors group">
+        <tr data-task-row="${t.id}" ${canEditTaskList ? `data-select-id="${t.id}"` : ''} class="${t.running ? 'timer-running-row' : ''} transition-colors group">
             <td class="py-3 pl-5 pr-3 axis-sticky-left">
                 <div class="w-[290px]">
-                    ${canManageTasks ? `
+                    ${canEditTaskList ? `
                     <input type="text" value="${name}" title="${name}" aria-label="Task name"
                         oninput="updateTaskField(${t.id}, 'name', this.value)"
                         class="${GHOST_FIELD} w-full px-1.5 py-0.5 -ml-1.5 text-sm font-semibold text-white truncate">` : readOnlyTaskNameHtml(t.name)}
@@ -7509,12 +7534,12 @@ function renderTaskRow(t) {
                 </div>
             </td>
             <td class="py-3 px-3">
-                ${canManageTasks
+                ${canEditTaskList
                     ? statusSelectHtml(`updateTaskStatus(${t.id}, this.value)`, t.status, name, `task-status-${t.id}`)
                     : readOnlyTaskStatusHtml(t.status, name)}
             </td>
             <td class="py-3 px-3">
-                ${canManageTasks ? `
+                ${canEditTaskList ? `
                 <div class="flex items-center gap-2 w-[150px]">
                     <div class="axis-progress-track" id="task-track-${t.id}" role="slider" tabindex="0"
                         aria-label="Progress of ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${formatProgressValue(prog)}" aria-valuetext="${formatProgressValue(prog)}%"
@@ -7539,7 +7564,7 @@ function renderTaskRow(t) {
                 </div>` : readOnlyTaskProgressHtml(prog, barColor)}
             </td>
             <td class="py-3 px-3">
-                ${canManageTasks ? `
+                ${canEditTaskList ? `
                 <div class="flex items-center gap-3 w-[220px]">
                     ${personAvatarHtml(t.handler, t.employeeId)}
                     <select onchange="updateTaskAssignment(${t.id}, 'emp_id', this.value)" title="Assignee: ${escapeHtml(t.handler || 'Unassigned')}. Click to change." aria-label="Assignee"
@@ -7547,14 +7572,14 @@ function renderTaskRow(t) {
                 </div>` : readOnlyTaskAssigneeHtml(t)}
             </td>
             <td class="py-3 px-3">
-                ${canManageTasks ? `
+                ${canEditTaskList ? `
                 <div class="w-[180px]">
                     <select onchange="updateTaskAssignment(${t.id}, 'assigned_by_id', this.value)" title="Assigned by: ${escapeHtml(t.assignedBy || 'not recorded')}. Click to change." aria-label="Assigned by"
                         class="axis-assignee-select axis-person-field ${t.assignedById ? '' : 'is-empty'}">${assignerOptions}</select>
                 </div>` : readOnlyTaskAssignedByHtml(t)}
             </td>
             <td class="py-3 px-3">
-                ${canManageTasks ? `
+                ${canEditTaskList ? `
                 <div class="relative inline-flex items-center">
                     <span class="w-1.5 h-1.5 rounded-full bg-current absolute left-2 pointer-events-none" aria-hidden="true"></span>
                     <select onchange="updateTaskField(${t.id}, 'priority', this.value); renderTasksTableRows();" aria-label="Priority"
@@ -7568,7 +7593,7 @@ function renderTaskRow(t) {
             </td>
             <td class="py-3 px-3">
                 <div class="flex items-center gap-2.5 w-[200px]">
-                    ${canManageTasks ? `
+                    ${canEditTaskList ? `
                     <button type="button" onclick="toggleTaskStopwatch(${t.id})" aria-label="${t.running ? 'Pause timer' : 'Start timer'}" title="${timerDisabled ? 'Finished tasks cannot be timed' : (t.running ? 'Pause timer' : 'Start timer')}" ${timerDisabled ? 'disabled aria-disabled="true"' : ''}
                         class="w-8 h-8 rounded-full shrink-0 inline-flex items-center justify-center transition-colors ${timerDisabled ? 'bg-white/5 text-slate-500 cursor-not-allowed opacity-50' : (t.running ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30' : 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25')}">
                         <i class="fa-solid ${t.running ? 'fa-pause' : 'fa-play'} text-[10px]" aria-hidden="true"></i>
@@ -7597,8 +7622,8 @@ function renderTaskRow(t) {
                     ${t.endDate ? `<span class="block text-xs ${due.cls} whitespace-nowrap">${escapeHtml(due.text)}</span>` : ''}
                 </button>
             </td>
-            <td class="py-3 pl-3 ${canManageTasks ? 'pr-8' : 'pr-5'}">${notesHtml}</td>
-            ${canManageTasks ? `
+            <td class="py-3 pl-3 ${canEditTaskList ? 'pr-8' : 'pr-5'}">${notesHtml}</td>
+            ${canEditTaskList ? `
             <td class="py-3 pl-3 pr-5 axis-sticky-right">
                 <div class="flex items-center justify-end">
                     ${taskActionsHtml(t)}
@@ -7615,7 +7640,7 @@ const TASK_API_FIELDS = { name: 'name', description: 'description', priority: 'p
  * The server validates that the assigner is a leader; names come back with the response.
  */
 window.updateTaskAssignment = function(taskId, apiField, value) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const snapshot = { employeeId: t.employeeId, handler: t.handler, assignedById: t.assignedById, assignedBy: t.assignedBy };
@@ -7671,7 +7696,7 @@ function taskChangeMessage(task, payload) {
 }
 
 window.updateTaskField = function(taskId, field, value) {
-    if ((field === 'name' || field === 'priority') && !canManageTasks) return;
+    if ((field === 'name' || field === 'priority') && !canEditTaskList) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     t[field] = value;
@@ -7686,7 +7711,7 @@ window.updateTaskField = function(taskId, field, value) {
 };
 
 window.updateTaskStatus = function(taskId, newStatus) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const snapshot = {
@@ -7763,7 +7788,7 @@ function paintTaskProgressBar(taskId, pct) {
 
 /** Set the progress number then apply it once (same path as typing + Enter). */
 function setTaskProgressFromSlider(taskId, pct) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const input = document.getElementById('task-pct-input-' + taskId);
     if (!input) return;
     input.value = Math.min(100, Math.max(0, pct));
@@ -7775,7 +7800,7 @@ function setTaskProgressFromSlider(taskId, pct) {
  * releasing applies the value once. Values snap to 5% steps, like the arrow keys.
  */
 window.startTaskProgressDrag = function(e, taskId, track) {
-    if (!canManageTasks || e.button !== 0) return;
+    if (!canEditTaskList || e.button !== 0) return;
     e.preventDefault();
     track.focus({ preventScroll: true });
     const input = document.getElementById('task-pct-input-' + taskId);
@@ -7813,7 +7838,7 @@ window.startTaskProgressDrag = function(e, taskId, track) {
 
 /** Keyboard on the focused bar: ←/→ or ↑/↓ change by 5%, Home = 0%, End = 100%. */
 window.handleTaskProgressSliderKey = function(e, taskId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const input = document.getElementById('task-pct-input-' + taskId);
     if (!input) return;
     const current = Number(input.dataset.committed) || 0;
@@ -7829,14 +7854,14 @@ window.handleTaskProgressSliderKey = function(e, taskId) {
 
 /** While typing: only the bar previews the value — status and saving wait for the commit. */
 window.previewTaskProgress = function(taskId, raw) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const pct = parseProgressInput(raw);
     if (pct !== null) paintTaskProgressBar(taskId, pct);
 };
 
 /** Enter / Tab / click away: apply the value once (invalid or blank input reverts). */
 window.commitTaskProgressInput = function(taskId, input) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const committed = Number(input.dataset.committed) || 0;
     const pct = parseProgressInput(input.value);
     if (pct === null) {
@@ -7859,7 +7884,7 @@ window.commitTaskProgressInput = function(taskId, input) {
 };
 
 window.handleTaskProgressKey = function(e, taskId, input) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     if (e.key === 'Enter') {
         e.preventDefault();
         input.blur(); // fires "change" → commit
@@ -7879,7 +7904,7 @@ window.handleTaskProgressKey = function(e, taskId, input) {
 };
 
 window.updateTaskProgress = function(taskId, val) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const prev = t.progress;
@@ -7935,7 +7960,7 @@ window.updateTaskEst = function(taskId, val) {
 };
 
 window.toggleTaskStopwatch = function(taskId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const p = projects.find(x => x.id === activeProjectId);
     if (!p) return;
     const t = p.tasks.find(x => x.id === taskId);
@@ -7980,7 +8005,7 @@ window.toggleTaskStopwatch = function(taskId) {
 };
 
 window.resetTaskStopwatch = function(taskId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const p = projects.find(x => x.id === activeProjectId);
     if (!p) return;
     const t = p.tasks.find(x => x.id === taskId);
@@ -8022,7 +8047,7 @@ window.resetTaskStopwatch = function(taskId) {
 };
 
 window.deleteTaskRow = async function(taskId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const { p } = findTaskWithModule(taskId);
     if (!p) return;
     const idx = p.tasks.findIndex(x => x.id === taskId);
@@ -8068,7 +8093,7 @@ function syncNewTaskModuleSelect() {
 let editingTaskId = null;
 
 window.openTaskEdit = function(taskId) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     const { p, t } = findTaskWithModule(taskId);
     if (!t) return;
     editingTaskId = t.id;
@@ -8110,7 +8135,7 @@ window.syncTaskEditStatusFromProgress = function(raw) {
 };
 
 window.handleUpdateTask = function(e) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     e.preventDefault();
     const t = findTaskById(editingTaskId);
     if (!t) return;
@@ -8164,7 +8189,7 @@ window.handleUpdateTask = function(e) {
 };
 
 window.handleCreateTask = function(e) {
-    if (!canManageTasks) return;
+    if (!canEditTaskList) return;
     e.preventDefault();
     const moduleId = Number(document.getElementById('new-task-module')?.value) || activeProjectId;
     const p = projects.find(x => x.id === moduleId);
