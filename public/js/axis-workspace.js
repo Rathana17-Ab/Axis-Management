@@ -1894,7 +1894,7 @@ function dailyPlanActionsHtml(key, task, name) {
         : '';
     const removeLabel = task.standalone ? 'Delete' : 'Remove from the plan';
     return `
-        <td class="py-3 px-3 text-right whitespace-nowrap">
+        <td class="py-3 px-3 text-right whitespace-nowrap axis-sticky-right">
             <div class="flex items-center justify-end gap-1">
                 <button type="button" onclick="copyDailyPlanTelegram('${key}')" class="p-1.5 rounded-lg text-sky-400 hover:text-sky-200 text-xs transition-colors" title="Copy for Telegram" aria-label="Copy ${name} for Telegram">
                     <i class="fa-solid fa-copy" aria-hidden="true"></i>
@@ -1958,7 +1958,7 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
     const name = escapeHtml(task.name);
     return `
         <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
-            <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(product, task)}</td>
+            <td class="py-3 px-3 min-w-[240px] max-w-[300px] axis-sticky-left">${dailyPlanTaskCellHtml(product, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${product ? `<span class="block truncate" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
@@ -1976,7 +1976,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     const productName = product?.name || task.productName || '';
     return `
         <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
-            <td class="py-3 px-3 min-w-[240px] max-w-[300px]">${dailyPlanTaskCellHtml(null, task)}</td>
+            <td class="py-3 px-3 min-w-[240px] max-w-[300px] axis-sticky-left">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, null)}</td>
@@ -5459,7 +5459,8 @@ window.exportActiveTasksCSV = function() {
     const rows = [
         ['Task ID', 'Task Name', 'Handler', 'Priority', 'Status', 'Progress %', 'Start Date', 'End Date', 'Est Hours', 'Actual Time', 'Dev Notes Count']
     ];
-    (p.tasks || []).forEach(t => {
+    // On a main task's task page, export only that main task's tasks.
+    pageTasks(p).forEach(t => {
         rows.push([
             'TASK-' + t.id,
             t.name,
@@ -5474,7 +5475,8 @@ window.exportActiveTasksCSV = function() {
             (t.issues || []).length
         ]);
     });
-    downloadTaskCsv(rows, `${p.code}_${p.name.replace(/\s+/g, '_')}_Tasks.csv`);
+    const scopedName = activeMainTaskId ? mainTasks.find(m => m.id === activeMainTaskId)?.name : null;
+    downloadTaskCsv(rows, `${p.code}_${(scopedName || p.name).replace(/\s+/g, '_')}_Tasks.csv`);
     showToast(`Downloaded ${p.code} tasks`);
 };
 
@@ -5739,7 +5741,8 @@ window.importProjectTasks = function(event) {
         let response;
         try {
             response = await AxisAPI.request(AxisAPI.url('tasks.import', moduleId), 'POST', {
-                rows: taskImportRows.map(row => ({ ...row }))
+                rows: taskImportRows.map(row => ({ ...row })),
+                main_task_id: activeMainTaskId || null
             });
         } catch (error) {
             if (error?.status === 422 && error.body?.errors) {

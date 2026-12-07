@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ImportProjectTasksRequest extends FormRequest
 {
@@ -31,6 +32,7 @@ class ImportProjectTasksRequest extends FormRequest
                 'extensions:csv,xls,xlsx',
                 'max:2048',
             ],
+            'main_task_id' => ['nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
             'rows' => ['required_without:file', 'prohibits:file', 'array', 'min:1', 'max:500'],
             'rows.*' => ['required', 'array'],
         ];

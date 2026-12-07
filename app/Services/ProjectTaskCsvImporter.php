@@ -75,9 +75,9 @@ class ProjectTaskCsvImporter
      *
      * @return EloquentCollection<int, ProjectTask>
      */
-    public function import(Module $module, UploadedFile $file): EloquentCollection
+    public function import(Module $module, UploadedFile $file, ?int $mainTaskId = null): EloquentCollection
     {
-        return $this->persistRows($module, $this->readRows($file));
+        return $this->persistRows($module, $this->readRows($file), $mainTaskId);
     }
 
     /**
@@ -99,7 +99,7 @@ class ProjectTaskCsvImporter
      * @param  list<array<string, mixed>>  $rows
      * @return EloquentCollection<int, ProjectTask>
      */
-    public function importRows(Module $module, array $rows): EloquentCollection
+    public function importRows(Module $module, array $rows, ?int $mainTaskId = null): EloquentCollection
     {
         $normalizedRows = [];
 
@@ -110,7 +110,7 @@ class ProjectTaskCsvImporter
             ];
         }
 
-        return $this->persistRows($module, $normalizedRows);
+        return $this->persistRows($module, $normalizedRows, $mainTaskId);
     }
 
     /**
@@ -441,13 +441,13 @@ class ProjectTaskCsvImporter
      * @param  list<array{line: int, data: array<string, mixed>}>  $rows
      * @return EloquentCollection<int, ProjectTask>
      */
-    private function persistRows(Module $module, array $rows): EloquentCollection
+    private function persistRows(Module $module, array $rows, ?int $mainTaskId = null): EloquentCollection
     {
         $validatedRows = $this->validateRows($rows);
         $usersByIdentity = $this->findActiveUsers($validatedRows);
         $importRows = $this->resolveAssignments($validatedRows, $usersByIdentity);
 
-        $tasks = DB::transaction(function () use ($module, $importRows): EloquentCollection {
+        $tasks = DB::transaction(function () use ($module, $importRows, $mainTaskId): EloquentCollection {
             $nextSortOrder = (int) $module->tasks()->max('sort_order') + 1;
             $tasks = new EloquentCollection;
 
@@ -456,6 +456,7 @@ class ProjectTaskCsvImporter
                 $progress = filled($data['progress'] ?? null) ? (float) $data['progress'] : 0.0;
                 $task = $module->tasks()->make([
                     'name' => $data['name'],
+                    'main_task_id' => $mainTaskId,
                     'description' => $data['description'] ?? null,
                     'priority' => filled($data['priority'] ?? null)
                         ? TaskPriority::from($data['priority'])

@@ -113,7 +113,7 @@ class ProjectTaskController extends Controller
         $file = $request->file('file');
 
         if ($file instanceof UploadedFile) {
-            $tasks = $importer->import($module, $file);
+            $tasks = $importer->import($module, $file, $validated['main_task_id'] ?? null);
         } else {
             $rows = $validated['rows'] ?? null;
 
@@ -121,7 +121,7 @@ class ProjectTaskController extends Controller
                 throw ValidationException::withMessages(['rows' => 'Add at least one task row to import.']);
             }
 
-            $tasks = $importer->importRows($module, $rows);
+            $tasks = $importer->importRows($module, $rows, $validated['main_task_id'] ?? null);
         }
 
         return response()->json([

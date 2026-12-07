@@ -29,7 +29,7 @@ class StoreProjectTaskRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'main_task_id' => ['nullable', 'integer', 'exists:main_tasks,id'],
+            'main_task_id' => ['nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
             'description' => ['nullable', 'string', 'max:10000'],
             'priority' => ['sometimes', Rule::enum(TaskPriority::class)],
             'start_date' => ['nullable', 'date'],

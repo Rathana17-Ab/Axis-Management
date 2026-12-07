@@ -78,10 +78,10 @@
             <button type="button" id="dp-flt-reset" onclick="clearDailyPlanFilters()" class="hidden btn-glass h-11 px-3 text-xs font-semibold whitespace-nowrap">Clear filters</button>
         </div>
         <div class="overflow-x-auto" data-dp-view="tasks">
-            <table class="w-full min-w-[1200px] ent-table text-left border-collapse">
+            <table class="w-full min-w-[1200px] ent-table axis-wide-table text-left border-collapse">
                 <thead>
                     <tr>
-                        <th class="py-3 px-3">Task</th>
+                        <th class="py-3 px-3 axis-sticky-left">Task</th>
                         <th class="py-3 px-3">Product</th>
                         <th class="py-3 px-3">Assigned to</th>
                         <th class="py-3 px-3">Assigned by</th>
@@ -90,7 +90,7 @@
                         <th class="py-3 px-3">Status</th>
                         <th class="py-3 px-3">Task dates</th>
                         @if ($canManageTasks)
-                            <th class="py-3 px-3 text-right">Actions</th>
+                            <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>
                         @endif
                     </tr>
                 </thead>
@@ -98,16 +98,16 @@
             </table>
         </div>
         <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
-            <table class="w-full min-w-[900px] ent-table text-left border-collapse">
+            <table class="w-full min-w-[900px] ent-table axis-wide-table text-left border-collapse">
                 <thead>
                     <tr>
-                        <th class="py-3 px-3">Plan</th>
+                        <th class="py-3 px-3 axis-sticky-left">Plan</th>
                         <th class="py-3 px-3">Assigned to</th>
                         <th class="py-3 px-3">Product</th>
                         <th class="py-3 px-3">Assigned by</th>
                         <th class="py-3 px-3">Plan date</th>
                         @if ($canManageTasks)
-                            <th class="py-3 px-3 text-right">Actions</th>
+                            <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>
                         @endif
                     </tr>
                 </thead>

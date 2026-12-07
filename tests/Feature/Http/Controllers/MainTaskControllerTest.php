@@ -179,8 +179,8 @@ describe('independent tasks', function () {
     it('keeps a task with the main task it was created in', function () {
         $this->actingAs(User::factory()->leader()->create());
         $product = Module::factory()->create();
-        $first = MainTask::factory()->create();
-        $second = MainTask::factory()->create();
+        $first = MainTask::factory()->create(['module_id' => $product->id]);
+        $second = MainTask::factory()->create(['module_id' => $product->id]);
         $worker = User::factory()->create();
 
         $this->postJson(route('admin.api.tasks.store', $product), [
@@ -252,5 +252,25 @@ describe('details', function () {
             'status' => 'Nope',
             'priority' => 'Urgent',
         ])->assertUnprocessable()->assertJsonValidationErrors(['deadline', 'status', 'priority']);
+    });
+});
+
+describe('import into a main task', function () {
+    it('keeps imported tasks inside the main task and refuses another product main task', function () {
+        $leader = User::factory()->leader()->create(['name' => 'Zhang linghe']);
+        $this->actingAs($leader);
+        $product = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $product->id]);
+        $elsewhere = MainTask::factory()->create(['module_id' => Module::factory()->create()->id]);
+        $rows = [['name' => 'Imported task', 'assignee_email' => 'Zhang linghe']];
+
+        $this->postJson(route('admin.api.tasks.import', $product), ['rows' => $rows, 'main_task_id' => $mainTask->id])
+            ->assertCreated()
+            ->assertJsonPath('data.0.mainTaskId', $mainTask->id);
+
+        expect($mainTask->tasks()->count())->toBe(1);
+
+        $this->postJson(route('admin.api.tasks.import', $product), ['rows' => $rows, 'main_task_id' => $elsewhere->id])
+            ->assertUnprocessable()->assertJsonValidationErrors(['main_task_id']);
     });
 });
