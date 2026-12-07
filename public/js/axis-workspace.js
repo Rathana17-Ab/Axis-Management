@@ -3009,19 +3009,19 @@ function renderMainTasksBoard() {
         const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
         const name = escapeHtml(mt.name);
         const taskRows = tasks.slice(0, VISIBLE_TASKS).map(t => `
-            <li class="flex items-center gap-2.5 py-1.5">
+            <li class="axis-maintask__task">
                 <span class="w-2 h-2 rounded-full shrink-0 ${TASK_DOTS[t.status] || TASK_DOTS['Processing']}" title="${escapeHtml(t.status)}" aria-hidden="true"></span>
                 <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
                 ${t.handler ? personAvatarHtml(t.handler, t.employeeId, 'w-5 h-5') : ''}
-                <span class="text-[11px] tabular-nums text-slate-400 w-9 text-right shrink-0">${Math.round(parseFloat(t.progress) || 0)}%</span>
+                <span class="axis-maintask__pct">${Math.round(parseFloat(t.progress) || 0)}%</span>
             </li>`).join('');
-        const more = tasks.length > VISIBLE_TASKS ? `<li class="pt-1.5 text-xs text-slate-400">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
+        const more = tasks.length > VISIBLE_TASKS ? `<li class="axis-maintask__more">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
         const person = (label, personName, personId) => `
-            <div class="min-w-0 flex items-center gap-2">
-                ${personName ? personAvatarHtml(personName, personId, 'w-7 h-7') : '<span class="w-7 h-7 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
-                <div class="min-w-0 leading-tight">
-                    <div class="text-[10px] uppercase tracking-wide text-slate-500">${label}</div>
-                    <div class="truncate text-xs font-medium ${personName ? 'text-slate-100' : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
+            <div class="axis-maintask__person">
+                ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8') : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
+                <div class="min-w-0">
+                    <div class="axis-maintask__label">${label}</div>
+                    <div class="truncate text-sm font-medium ${personName ? 'text-slate-100' : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
                 </div>
             </div>`;
         return `<article class="ent-card axis-maintask" style="--mt-accent:${accent}" tabindex="0" role="link" aria-label="Open ${name}"
@@ -3030,28 +3030,29 @@ function renderMainTasksBoard() {
                 <span class="axis-maintask__icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
                 <div class="min-w-0 flex-1">
                     <h2 class="axis-maintask__title" title="${name}">${name}</h2>
-                    <p class="truncate text-xs text-slate-400">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</p>
+                    <p class="axis-maintask__product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
                 </div>
-                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
+                <div class="axis-maintask__actions" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
+                    <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-row-btn" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
                     ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
                     <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div class="axis-maintask__meta">
                 <span class="axis-maintask__status">${escapeHtml(mt.status)}</span>
-                <span class="inline-flex items-center gap-1.5 text-xs text-slate-300"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)}</span>
-                <span class="inline-flex items-center gap-1.5 text-xs ${due.cls}"><i class="fa-regular fa-calendar text-[10px]" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-slate-300"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>
+                <span class="axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
             </div>
             ${mt.description ? `<p class="axis-maintask__desc">${escapeHtml(mt.description)}</p>` : ''}
-            <div>
-                <div class="flex items-baseline justify-between text-xs">
-                    <span class="text-slate-400">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</span>
-                    <span class="font-semibold text-white tabular-nums">${pct}%</span>
+            <div class="axis-maintask__progress">
+                <div class="flex items-baseline justify-between">
+                    <span class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</span>
+                    <span class="axis-maintask__percent">${pct}%</span>
                 </div>
                 <div class="axis-maintask__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
             </div>
             <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
-            ${tasks.length ? `<ul class="axis-maintask__tasks" aria-label="Tasks of ${name}">${taskRows}${more}</ul>` : ''}
+            ${tasks.length ? `<div class="axis-maintask__tasks-wrap"><div class="axis-maintask__label">Tasks</div><ul class="axis-maintask__tasks" aria-label="Tasks of ${name}">${taskRows}${more}</ul></div>` : ''}
         </article>`;
     };
     const mainBoardHtml = shownMainTasks.length
@@ -3114,6 +3115,52 @@ window.openMainTaskCreateFor = function(productId) {
     if (select && productId) select.value = String(productId);
 };
 
+let viewingMainTaskId = null;
+
+/** Read-only details of a main task: status, progress from its own tasks, people, dates and the task list. */
+window.openMainTaskDetails = function(id) {
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt) return;
+    viewingMainTaskId = id;
+    const d = document.getElementById('drawer-main-task-view');
+    const set = (key, value) => { const el = d.querySelector(`[data-mt-view="${key}"]`); if (el) el.textContent = value; };
+    const fmt = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+    const mods = mt.productIds.map(pid => projects.find(p => p.id === pid)).filter(Boolean);
+    const tasks = mods.flatMap(m => (m.tasks || []).filter(t => t.mainTaskId === mt.id));
+    const done = tasks.filter(t => t.status === 'Finished').length;
+    const pct = Math.round(tasksCompletion(tasks));
+    const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
+    const person = (name, personId) => name
+        ? `${personAvatarHtml(name, personId, 'w-7 h-7')}<span>${escapeHtml(name)}</span>`
+        : '<span class="text-slate-500">Not set</span>';
+
+    set('status', mt.status);
+    const statusEl = d.querySelector('[data-mt-view="status"]');
+    if (statusEl) statusEl.className = `inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PROJECT_STATUS_STYLES[mt.status] || PROJECT_STATUS_STYLES['Processing']}`;
+    set('progress', `${pct}%`);
+    set('tasksDone', String(done));
+    set('tasksTotal', String(tasks.length));
+    set('timeLeft', due.text);
+    set('deadlineShort', fmt(mt.deadline));
+    d.querySelector('[data-mt-view="progressBar"]').style.width = `${pct}%`;
+    set('product', mods.length ? mods.map(m => m.name).join(', ') : 'No product');
+    set('priority', mt.priority);
+    d.querySelector('[data-mt-view="assignedTo"]').innerHTML = person(mt.assignedTo, mt.assignedToId);
+    d.querySelector('[data-mt-view="assignedBy"]').innerHTML = person(mt.assignedBy, mt.assignedById);
+    set('description', mt.description || '—');
+    set('startDate', fmt(mt.startDate));
+    set('deadline', fmt(mt.deadline));
+    d.querySelector('[data-mt-view="tasks"]').innerHTML = tasks.map(t => `
+        <li class="flex items-center gap-2.5 py-2">
+            <span class="w-2 h-2 rounded-full shrink-0 ${t.status === 'Finished' ? 'bg-emerald-400' : t.status === 'Not yet started' ? 'bg-amber-400' : 'bg-sky-400'}" title="${escapeHtml(t.status)}" aria-hidden="true"></span>
+            <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
+            ${t.handler ? `<span class="text-xs text-slate-400 truncate max-w-[40%]">${escapeHtml(t.handler)}</span>` : ''}
+            <span class="w-9 text-right text-[11px] tabular-nums text-slate-400">${Math.round(parseFloat(t.progress) || 0)}%</span>
+        </li>`).join('') || '<li class="py-2 text-sm text-slate-500">No tasks yet</li>';
+
+    AxisDrawer.open('drawer-main-task-view', { title: mt.name, description: `${mt.status} · ${pct}% done.` });
+};
+
 let editingMainTaskId = null;
 
 window.openMainTaskEdit = function(id) {
@@ -3121,6 +3168,7 @@ window.openMainTaskEdit = function(id) {
     const mt = mainTasks.find(x => x.id === id);
     if (!mt) return;
     editingMainTaskId = id;
+    AxisDrawer.close('drawer-main-task-view');
     document.getElementById('edit-main-task-name').value = mt.name;
     document.getElementById('edit-main-task-product').value = mt.productIds[0] ? String(mt.productIds[0]) : '';
     document.getElementById('edit-main-task-assigned-to').value = mt.assignedToId ? String(mt.assignedToId) : '';

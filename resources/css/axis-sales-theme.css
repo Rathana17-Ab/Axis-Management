@@ -1919,3 +1919,46 @@ table.axis-selecting tr[data-select-id][data-selected] > :first-child::before {
 .axis-maintask__tasks { margin: -4px 0 0; padding: 0; list-style: none; }
 html:not(.dark) .axis-maintask__title { color: #0f172a; }
 html:not(.dark) .axis-maintask__desc { color: #475569; }
+
+/* Main Task card, refined: accent-coloured name, calmer labels, clearer sections. */
+.axis-maintask { gap: 16px; padding: 22px 22px 18px; }
+.axis-maintask__title {
+    font-size: 17px;
+    letter-spacing: -0.01em;
+    color: color-mix(in srgb, var(--mt-accent) 72%, #ffffff);
+}
+html:not(.dark) .axis-maintask__title { color: color-mix(in srgb, var(--mt-accent) 62%, #0f172a); }
+.axis-maintask__product {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: #94a3b8;
+    min-width: 0;
+}
+.axis-maintask__product i { font-size: 10px; opacity: 0.8; }
+.axis-maintask__actions { display: flex; align-items: center; gap: 2px; flex: none; opacity: 0.55; transition: opacity 0.15s ease; }
+.axis-maintask:hover .axis-maintask__actions,
+.axis-maintask:focus-within .axis-maintask__actions { opacity: 1; }
+@media (hover: none) { .axis-maintask__actions { opacity: 1; } }
+.axis-maintask__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.axis-maintask__due { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; margin-left: auto; }
+.axis-maintask__due i { font-size: 11px; }
+.axis-maintask__label { font-size: 11px; font-weight: 500; letter-spacing: 0.01em; color: #94a3b8; }
+.axis-maintask__percent { font-size: 13px; font-weight: 700; color: var(--mt-accent); font-variant-numeric: tabular-nums; }
+.axis-maintask__bar { height: 8px; margin-top: 8px; }
+.axis-maintask__people { padding: 14px 0; gap: 14px; }
+.axis-maintask__person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.axis-maintask__tasks-wrap { display: flex; flex-direction: column; gap: 6px; margin-top: -2px; }
+.axis-maintask__tasks { margin: 0; }
+.axis-maintask__task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+.axis-maintask__task:first-child { border-top: 0; }
+.axis-maintask__pct { width: 36px; flex: none; text-align: right; font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.axis-maintask__more { padding-top: 6px; font-size: 12px; color: #94a3b8; }
