@@ -1962,3 +1962,31 @@ html:not(.dark) .axis-maintask__title { color: color-mix(in srgb, var(--mt-accen
 .axis-maintask__task:first-child { border-top: 0; }
 .axis-maintask__pct { width: 36px; flex: none; text-align: right; font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
 .axis-maintask__more { padding-top: 6px; font-size: 12px; color: #94a3b8; }
+
+/* File inputs: keep the "Choose File" button and file name on one centred line. */
+input[type="file"].axis-input {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    height: auto;
+    min-height: 0;
+    padding: 8px;
+    line-height: 32px;
+    text-align: left;
+    cursor: pointer;
+}
+input[type="file"].axis-input::file-selector-button {
+    align-self: center;
+    margin: 0 12px 0 0;
+    padding: 0 14px;
+    height: 32px;
+    line-height: 32px;
+    border: 1px solid var(--sales-border);
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.12);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
