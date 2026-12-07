@@ -62,7 +62,7 @@
 
                     <!-- Project cards, filled by renderDashboardGroups(). Hidden for now: the page is a blank board. -->
                     <!-- Main tasks created so far, filled by renderMainTasksBoard() -->
-                    <div id="main-tasks-board" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+                    <div id="main-tasks-board" class="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
 
                     <div id="dash-groups" hidden style="display:none" class="grid grid-cols-1 gap-4 md:grid-cols-3" role="group" aria-label="Projects"></div>
 

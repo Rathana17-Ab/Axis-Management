@@ -1990,3 +1990,17 @@ input[type="file"].axis-input::file-selector-button {
     font-weight: 600;
     cursor: pointer;
 }
+
+/* Main Task cards are details only and share one height: the description always takes two lines. */
+.axis-maintask__desc { min-height: calc(2 * 1.5em); }
+.axis-maintask__desc--empty { color: #64748b; }
+.axis-maintask__people { margin-top: auto; }
+
+/* Main Task progress as a ring instead of a long bar. */
+.axis-maintask__progress--ring { display: flex; align-items: center; gap: 14px; }
+.axis-maintask__ring { position: relative; width: 64px; height: 64px; flex: none; }
+.axis-maintask__ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.axis-maintask__ring circle { fill: none; stroke-width: 3.5; }
+.axis-maintask__ring-track { stroke: rgba(148, 163, 184, 0.2); }
+.axis-maintask__ring-value { stroke: var(--mt-accent); stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+.axis-maintask__ring .axis-maintask__percent { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }

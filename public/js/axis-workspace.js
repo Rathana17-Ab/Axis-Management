@@ -3039,7 +3039,7 @@ function renderMainTasksBoard() {
             : 'Main tasks group the work of a product. Pick a product to see its main tasks.';
     }
     const orphans = mainTasks.filter(mt => !mt.productIds.some(id => projects.some(p => p.id === id)));
-    const gridClass = 'grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3';
+    const gridClass = 'grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3';
     const emptyStateHtml = () => {
         const product = projects.find(p => p.id === pickedId);
         const productName = product ? escapeHtml(product.name) : 'this product';
@@ -3052,7 +3052,6 @@ function renderMainTasksBoard() {
             ${canManageProjects ? `<button type="button" onclick="openMainTaskCreateFor(${pickedId ?? 'null'})" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i><span>Add new Main Task</span></button>` : ''}
         </div>`;
     };
-    const VISIBLE_TASKS = 5;
     const ACCENTS = { 'Processing': '#38bdf8', 'Finished': '#34d399', 'Not yet started': '#fbbf24' };
     const TASK_DOTS = { 'Processing': 'bg-sky-400', 'Finished': 'bg-emerald-400', 'Not yet started': 'bg-amber-400' };
     const PRIORITY_FLAGS = { High: 'text-rose-400', Medium: 'text-amber-300', Low: 'text-slate-400' };
@@ -3064,14 +3063,6 @@ function renderMainTasksBoard() {
         const accent = ACCENTS[mt.status] || ACCENTS['Processing'];
         const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
         const name = escapeHtml(mt.name);
-        const taskRows = tasks.slice(0, VISIBLE_TASKS).map(t => `
-            <li class="axis-maintask__task">
-                <span class="w-2 h-2 rounded-full shrink-0 ${TASK_DOTS[t.status] || TASK_DOTS['Processing']}" title="${escapeHtml(t.status)}" aria-hidden="true"></span>
-                <span class="min-w-0 flex-1 truncate text-sm text-slate-100">${escapeHtml(t.name)}</span>
-                ${t.handler ? personAvatarHtml(t.handler, t.employeeId, 'w-5 h-5') : ''}
-                <span class="axis-maintask__pct">${Math.round(parseFloat(t.progress) || 0)}%</span>
-            </li>`).join('');
-        const more = tasks.length > VISIBLE_TASKS ? `<li class="axis-maintask__more">+${tasks.length - VISIBLE_TASKS} more</li>` : '';
         const person = (label, personName, personId) => `
             <div class="axis-maintask__person">
                 ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8') : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
@@ -3099,16 +3090,18 @@ function renderMainTasksBoard() {
                 <span class="inline-flex items-center gap-1.5 text-xs text-slate-300"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>
                 <span class="axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
             </div>
-            ${mt.description ? `<p class="axis-maintask__desc">${escapeHtml(mt.description)}</p>` : ''}
-            <div class="axis-maintask__progress">
-                <div class="flex items-baseline justify-between">
-                    <span class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</span>
+            <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
+            <div class="axis-maintask__progress axis-maintask__progress--ring">
+                <div class="axis-maintask__ring" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+                    <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="axis-maintask__ring-track" cx="18" cy="18" r="15.5"/><circle class="axis-maintask__ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
                     <span class="axis-maintask__percent">${pct}%</span>
                 </div>
-                <div class="axis-maintask__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-slate-100">Progress</div>
+                    <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
+                </div>
             </div>
             <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
-            ${tasks.length ? `<div class="axis-maintask__tasks-wrap"><div class="axis-maintask__label">Tasks</div><ul class="axis-maintask__tasks" aria-label="Tasks of ${name}">${taskRows}${more}</ul></div>` : ''}
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
