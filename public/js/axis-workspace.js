@@ -2969,17 +2969,73 @@ window.boardProductId = function() {
     return (projects.find(p => p.id === headerProductId) || projects.find(p => p.isDefault) || projects[0])?.id ?? null;
 };
 
+const MAIN_TASK_FILTER_DEFAULTS = { search: '', status: 'all', priority: 'all', assignee: 'all', sort: 'newest' };
+let mainTaskFilters = { ...MAIN_TASK_FILTER_DEFAULTS };
+
+window.setMainTaskFilter = function(key, value) {
+    mainTaskFilters[key] = value;
+    renderMainTasksBoard();
+};
+
+window.resetMainTaskFilters = function() {
+    mainTaskFilters = { ...MAIN_TASK_FILTER_DEFAULTS };
+    const search = document.getElementById('mt-flt-search');
+    if (search) search.value = '';
+    renderMainTasksBoard();
+};
+
+/** Applies the Main Task filter bar and sort to the main tasks of the picked product. */
+function filterMainTasks(list) {
+    const f = mainTaskFilters;
+    const q = f.search.trim().toLowerCase();
+    const pctOf = mt => tasksCompletion(mt.productIds.flatMap(id => (projects.find(p => p.id === id)?.tasks || []).filter(t => t.mainTaskId === mt.id)));
+    const rank = { High: 0, Medium: 1, Low: 2 };
+    const result = list.filter(mt =>
+        (!q || [mt.name, mt.description, mt.assignedTo, mt.assignedBy].some(v => (v || '').toLowerCase().includes(q)))
+        && (f.status === 'all' || mt.status === f.status)
+        && (f.priority === 'all' || mt.priority === f.priority)
+        && (f.assignee === 'all' || String(mt.assignedToId) === f.assignee));
+    const sorters = {
+        name: (a, b) => a.name.localeCompare(b.name),
+        deadline: (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'),
+        'progress-desc': (a, b) => pctOf(b) - pctOf(a),
+        'progress-asc': (a, b) => pctOf(a) - pctOf(b),
+        priority: (a, b) => (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1),
+        newest: (a, b) => b.id - a.id,
+    };
+    return result.sort(sorters[f.sort] || sorters.newest);
+}
+
+/** Keeps the "Assigned to" options in step with the picked product's main tasks and shows the clear-search button. */
+function syncMainTaskFilterBar(productMainTasks) {
+    const select = document.getElementById('mt-flt-assignee');
+    if (select) {
+        const people = new Map();
+        productMainTasks.forEach(mt => { if (mt.assignedToId) people.set(String(mt.assignedToId), mt.assignedTo); });
+        if (mainTaskFilters.assignee !== 'all' && !people.has(mainTaskFilters.assignee)) mainTaskFilters.assignee = 'all';
+        select.innerHTML = '<option value="all">Everyone</option>' + [...people].sort((a, b) => a[1].localeCompare(b[1]))
+            .map(([id, name]) => `<option value="${id}">${escapeHtml(name)}</option>`).join('');
+        select.value = mainTaskFilters.assignee;
+    }
+    const clear = document.getElementById('mt-flt-clear-search');
+    if (clear) clear.classList.toggle('hidden', !mainTaskFilters.search);
+}
+
 function renderMainTasksBoard() {
     const box = document.getElementById('main-tasks-board');
     if (!box) return;
     // The board follows the header product picker: only that product's main tasks, empty when it has none.
     const pickedId = boardProductId();
-    const shownMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
+    const productMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
+    syncMainTaskFilterBar(productMainTasks);
+    const shownMainTasks = filterMainTasks(productMainTasks);
+    const filterBar = document.getElementById('main-task-filter-bar');
+    if (filterBar) filterBar.hidden = productMainTasks.length === 0;
     const subtitle = document.getElementById('dash-subtitle');
     if (subtitle) {
         const pickedName = projects.find(p => p.id === pickedId)?.name;
         subtitle.textContent = pickedName
-            ? `${pickedName} · ${plural(shownMainTasks.length, 'main task')}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
+            ? `${pickedName} · ${shownMainTasks.length === productMainTasks.length ? plural(shownMainTasks.length, 'main task') : `${shownMainTasks.length} of ${plural(productMainTasks.length, 'main task')}`}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
             : 'Main tasks group the work of a product. Pick a product to see its main tasks.';
     }
     const orphans = mainTasks.filter(mt => !mt.productIds.some(id => projects.some(p => p.id === id)));
@@ -3055,9 +3111,13 @@ function renderMainTasksBoard() {
             ${tasks.length ? `<div class="axis-maintask__tasks-wrap"><div class="axis-maintask__label">Tasks</div><ul class="axis-maintask__tasks" aria-label="Tasks of ${name}">${taskRows}${more}</ul></div>` : ''}
         </article>`;
     };
+    const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
+        <h2 class="text-base font-bold text-white">No main task matches these filters</h2>
+        <button type="button" onclick="resetMainTaskFilters()" class="btn-glass px-3.5 py-2 text-xs font-semibold">Reset filters</button>
+    </div>`;
     const mainBoardHtml = shownMainTasks.length
         ? `<div class="${gridClass}">${shownMainTasks.map(cardHtml).join('')}</div>`
-        : emptyStateHtml();
+        : (productMainTasks.length ? noMatchHtml : emptyStateHtml());
     // Tasks that belong to the product only (created before main tasks, or outside one) stay reachable here.
     const pickedProduct = projects.find(p => p.id === pickedId);
     const looseTasks = (pickedProduct?.tasks || []).filter(t => !t.mainTaskId);

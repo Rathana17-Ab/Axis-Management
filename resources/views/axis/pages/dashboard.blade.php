@@ -22,6 +22,44 @@
                         </div>
                     </div>
 
+                    <!-- Main Task filters: narrow the cards of the picked product. Applied by renderMainTasksBoard(). -->
+                    <div id="main-task-filter-bar" class="axis-command-bar flex flex-wrap items-center gap-2">
+                        <label class="axis-field-shell axis-command-search flex items-center">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="text" id="mt-flt-search" oninput="setMainTaskFilter('search', this.value)" placeholder="Search by name, description or person…" aria-label="Search main tasks">
+                            <button type="button" id="mt-flt-clear-search" onclick="setMainTaskFilter('search', ''); document.getElementById('mt-flt-search').value = ''" class="hidden axis-field-shell__clear" aria-label="Clear search">&times;</button>
+                        </label>
+                        <select id="mt-flt-status" onchange="setMainTaskFilter('status', this.value)" class="ent-input axis-select-control" aria-label="Status">
+                            <option value="all">All statuses</option>
+                            @foreach (\App\Enums\WorkStatus::cases() as $workStatus)
+                                <option value="{{ $workStatus->value }}">{{ $workStatus->value }}</option>
+                            @endforeach
+                        </select>
+                        <select id="mt-flt-priority" onchange="setMainTaskFilter('priority', this.value)" class="ent-input axis-select-control" aria-label="Priority">
+                            <option value="all">All priorities</option>
+                            @foreach (\App\Enums\TaskPriority::cases() as $taskPriority)
+                                <option value="{{ $taskPriority->value }}">{{ $taskPriority->value }}</option>
+                            @endforeach
+                        </select>
+                        <select id="mt-flt-assignee" onchange="setMainTaskFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Assigned to">
+                            <option value="all">Everyone</option>
+                        </select>
+                        <select id="mt-flt-sort" onchange="setMainTaskFilter('sort', this.value)" class="ent-input axis-select-control" aria-label="Sort by">
+                            <option value="newest">Newest first</option>
+                            <option value="name">Name (A–Z)</option>
+                            <option value="deadline">Deadline (soonest)</option>
+                            <option value="progress-desc">Progress (highest)</option>
+                            <option value="progress-asc">Progress (lowest)</option>
+                            <option value="priority">Priority (high first)</option>
+                        </select>
+                        <div class="axis-command-actions flex items-center gap-1.5">
+                            <button type="button" onclick="resetMainTaskFilters()" class="btn-glass text-xs font-semibold flex items-center gap-1.5 shrink-0" title="Reset all filters">
+                                <i class="fa-solid fa-rotate-left text-[10px]" aria-hidden="true"></i>
+                                <span>Reset</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Project cards, filled by renderDashboardGroups(). Hidden for now: the page is a blank board. -->
                     <!-- Main tasks created so far, filled by renderMainTasksBoard() -->
                     <div id="main-tasks-board" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
