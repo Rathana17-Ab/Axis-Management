@@ -28,12 +28,11 @@ class ImportProjectTasksRequest extends FormRequest
                 'required_without:rows',
                 'prohibits:rows',
                 'file',
-                'mimetypes:text/plain,text/csv,application/csv,application/vnd.ms-excel,application/x-ole-storage,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'extensions:csv,xls,xlsx',
-                'max:2048',
+                'extensions:csv,txt,tsv,xls,xlsx,ods',
+                'max:10240',
             ],
             'main_task_id' => ['nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
-            'rows' => ['required_without:file', 'prohibits:file', 'array', 'min:1', 'max:500'],
+            'rows' => ['required_without:file', 'prohibits:file', 'array', 'min:1', 'max:5000'],
             'rows.*' => ['required', 'array'],
         ];
     }
@@ -46,12 +45,11 @@ class ImportProjectTasksRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.required' => 'Choose a CSV, XLS, or XLSX task list to import.',
-            'file.mimetypes' => 'Upload a CSV, XLS, or XLSX task list.',
-            'file.extensions' => 'The file must use a .csv, .xls, or .xlsx extension.',
-            'file.max' => 'Task list files may not be larger than 2 MB.',
+            'file.required' => 'Choose a CSV, Excel, or text task list to import.',
+            'file.extensions' => 'Upload a .csv, .tsv, .txt, .xls, .xlsx, or .ods task list.',
+            'file.max' => 'Task list files may not be larger than 10 MB.',
             'rows.required_without' => 'Add at least one task row to import.',
-            'rows.max' => 'A task import may contain no more than 500 rows.',
+            'rows.max' => 'A task import may contain no more than 5,000 rows.',
         ];
     }
 }

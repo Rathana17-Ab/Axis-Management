@@ -245,28 +245,28 @@ describe('import', function () {
             ->assertJsonPath('data.0.progress', 100);
     });
 
-    it('returns 422 and imports no rows when any CSV assignee is inactive', function () {
+    it('imports every row and leaves an inactive or unknown assignee empty with a warning', function () {
         $module = Module::factory()->create();
         User::factory()->create(['email' => 'active@example.com']);
         User::factory()->inactive()->create(['email' => 'inactive@example.com']);
         $csv = implode("\n", [
             'name,assignee_email',
             'Valid row,active@example.com',
-            'Invalid row,inactive@example.com',
+            'Unmatched row,inactive@example.com',
         ]);
 
         $this->post(route('admin.api.tasks.import', $module), [
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'file' => 'Row 3: Assignee must match an active employee by email or full name.',
-            ]);
+            ->assertCreated()
+            ->assertJsonPath('imported', 2)
+            ->assertJsonPath('data.1.handler', '')
+            ->assertJsonPath('warnings.0', 'No active user matched the team member "inactive@example.com"; those tasks were left without one.');
 
-        expect($module->tasks()->count())->toBe(0);
+        expect($module->tasks()->count())->toBe(2);
     });
 
-    it('returns 422 with a row-specific message when a CSV date is invalid', function () {
+    it('leaves an unreadable CSV date empty and still imports the task', function () {
         $module = Module::factory()->create();
         $employee = User::factory()->create(['email' => 'developer@example.com']);
         $csv = implode("\n", [
@@ -277,14 +277,11 @@ describe('import', function () {
         $this->post(route('admin.api.tasks.import', $module), [
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'file' => 'Row 2: The start date field must match the format Y-m-d.',
-            ]);
+            ->assertCreated()
+            ->assertJsonPath('data.0.startDate', null);
 
-        expect($module->tasks()->count())->toBe(0);
+        expect($module->tasks()->count())->toBe(1);
     });
-
     it('forbids a non-leader from importing task CSV files', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
@@ -332,11 +329,11 @@ describe('import', function () {
         expect($module->tasks()->count())->toBe(0);
     });
 
-    it('returns 422 when the uploaded file does not have a CSV extension', function () {
+    it('returns 422 when the uploaded file is not a spreadsheet or text list', function () {
         $module = Module::factory()->create();
 
         $this->post(route('admin.api.tasks.import', $module), [
-            'file' => UploadedFile::fake()->createWithContent('tasks.txt', "name,assignee_email\nTask,person@example.com"),
+            'file' => UploadedFile::fake()->createWithContent('tasks.pdf', "name,assignee_email\nTask,person@example.com"),
         ], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['file']);

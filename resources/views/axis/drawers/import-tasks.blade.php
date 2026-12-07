@@ -1,11 +1,11 @@
 <x-axis.drawer id="drawer-task-import" mode="create" icon="fa-file-import" size="lg"
                breadcrumb="Tasks" title="Import tasks"
-               description="Add up to 500 tasks to the product currently open in Task List. Upload a task list to preview it, or enter rows manually."
+               description="Add up to 5,000 tasks to the product currently open in Task List. Upload a task list to preview it, or enter rows manually."
                submit="importProjectTasks(event)" submit-label="Import tasks" busy-label="Importing…">
     <x-axis.drawer.section title="Add task rows" description="CSV, Excel, and Google Sheets exports are supported. Common task-list headers and values are normalized automatically.">
         <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
             <p class="text-xs leading-relaxed text-slate-400">
-                Use an active employee's email or full name for the assignee, and an active leader's email or name for Assigned by. Names must identify one person.
+                Match people by email or full name. A name or email that does not match one active person is left blank instead of blocking the import.
             </p>
             <button type="button" id="task-import-manual-toggle" onclick="startManualTaskImport()"
                     class="btn-glass shrink-0 px-3 py-2 text-xs font-semibold">
@@ -15,9 +15,9 @@
 
         <div class="sm:col-span-2 space-y-3">
             <x-axis.drawer.field label="Upload a task list" for="task-import-file" name="file" span="full"
-                                 hint="CSV, XLS, or XLSX up to 2 MB. Google Sheets can be downloaded as CSV or Excel.">
+                                 hint="CSV, TSV, TXT, XLS, XLSX, or ODS up to 10 MB. Only a task name is needed; anything that cannot be matched is left blank.">
                 <input type="file" id="task-import-file" name="file"
-                       accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                       accept=".csv,.tsv,.txt,.xls,.xlsx,.ods"
                        class="axis-input text-xs">
             </x-axis.drawer.field>
 

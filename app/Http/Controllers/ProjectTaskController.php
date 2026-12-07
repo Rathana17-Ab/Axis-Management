@@ -126,6 +126,7 @@ class ProjectTaskController extends Controller
 
         return response()->json([
             'imported' => $tasks->count(),
+            'warnings' => $importer->warnings(),
             'data' => ProjectTaskResource::collection($tasks)->resolve($request),
         ], 201);
     }

@@ -108,3 +108,9 @@ it('embeds the Axis logo in the invitation email so the header image shows in Gm
     expect($logo)->not->toBeNull()
         ->and(file_get_contents(resource_path('views/vendor/mail/html/header.blade.php')))->toContain('cid:axis-logo');
 });
+
+it('exposes the resend invitation route to the workspace script', function () {
+    $this->actingAs(User::factory()->leader()->create());
+
+    $this->get(route('admin.team.index'))->assertOk()->assertSee('team.invitation', false);
+});

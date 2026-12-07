@@ -129,6 +129,7 @@ class AxisWorkspaceController extends Controller
         'team.update',
         'team.toggle-login',
         'team.password',
+        'team.invitation',
         'team.destroy',
         'user-roles.update',
         'presence.index',

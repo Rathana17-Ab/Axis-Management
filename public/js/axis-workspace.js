@@ -5914,7 +5914,8 @@ window.importProjectTasks = function(event) {
         taskImportRows = [];
         taskImportIsManual = false;
         closeModal('drawer-task-import');
-        showToast(`Imported ${response.imported} tasks.`);
+        const notes = Array.isArray(response.warnings) ? response.warnings : [];
+        showToast(notes.length ? `Imported ${response.imported} tasks. ${notes.slice(0, 3).join(' ')}${notes.length > 3 ? ` (+${notes.length - 3} more notes)` : ''}` : `Imported ${response.imported} tasks.`);
     });
 };
 
@@ -9820,7 +9821,9 @@ window.resendTeamInvitation = async function(id) {
         const res = await AxisAPI.request(AxisAPI.url('team.invitation', m.id), 'POST');
         showToast(res.data.message);
     } catch (err) {
-        AxisAPI.fail(err);
+        console.error('[AxisAPI]', err);
+        const tooSoon = err.status === 429 || /too many/i.test(err.message || '');
+        showToast(tooSoon ? 'An invitation was just sent. Please wait a minute before resending.' : `Couldn't resend the invitation: ${err.message || 'network error'}`, 'error');
     }
 };
 

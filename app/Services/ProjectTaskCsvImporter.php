@@ -12,9 +12,7 @@ use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Exception as PhpSpreadsheetException;
@@ -38,18 +36,18 @@ class ProjectTaskCsvImporter
         'est_hours',
     ];
 
-    private const MAX_ROWS = 500;
+    private const MAX_ROWS = 5000;
 
-    private const MAX_COLUMNS = 50;
+    private const MAX_COLUMNS = 200;
 
     private const MAX_ERRORS = 50;
 
     private const HEADER_ALIASES = [
         'name' => [
             'name', 'task name', 'task title', 'title', 'task', 'tasks', 'activity', 'to do', 'todo',
-            'subject', 'work item', 'work item name', 'action item',
+            'subject', 'work item', 'work item name', 'action item', 'summary', 'item', 'story', 'ticket', 'feature', 'deliverable', 'work',
         ],
-        'description' => ['description', 'task description', 'details', 'detail', 'notes', 'task details'],
+        'description' => ['description', 'task description', 'details', 'detail', 'notes', 'note', 'task details', 'remark', 'remarks', 'comment', 'comments'],
         'assignee_email' => [
             'assignee_email', 'assignee email', 'assignee', 'assignee name', 'employee', 'employee name',
             'handler', 'handler name', 'owner', 'assigned to', 'assigned to email', 'assigned employee',
@@ -57,13 +55,13 @@ class ProjectTaskCsvImporter
         ],
         'assigned_by_email' => [
             'assigned_by_email', 'assigned by email', 'assigned by', 'assigned by name', 'assigner',
-            'leader', 'created by',
+            'leader', 'lead', 'created by', 'manager', 'requester', 'reporter', 'assigner name',
         ],
         'priority' => ['priority', 'task priority', 'importance', 'urgency'],
-        'status' => ['status', 'task status', 'work status', 'state'],
-        'progress' => ['progress', 'progress %', 'progress percent', 'completion', 'completion %', 'percent complete'],
-        'start_date' => ['start_date', 'start date', 'started on', 'begin date'],
-        'deadline' => ['deadline', 'due date', 'end date', 'target date', 'finish date'],
+        'status' => ['status', 'task status', 'work status', 'state', 'stage'],
+        'progress' => ['progress', 'progress %', 'progress percent', 'completion', 'completion %', 'percent complete', 'percent', 'complete', 'done'],
+        'start_date' => ['start_date', 'start date', 'start', 'started on', 'begin date', 'begin', 'from'],
+        'deadline' => ['deadline', 'due date', 'due', 'end date', 'end', 'target date', 'finish date', 'finish'],
         'est_hours' => [
             'est_hours', 'est hours', 'estimated hours', 'hours', 'hours estimate', 'time estimate',
             'estimated time', 'estimate hours',
@@ -131,6 +129,7 @@ class ProjectTaskCsvImporter
 
             if ($reader instanceof Csv) {
                 $reader->setDelimiter($this->guessCsvDelimiter($path));
+                $reader->setInputEncoding(Csv::GUESS_ENCODING);
             }
 
             $reader->setReadDataOnly(true);
@@ -230,8 +229,10 @@ class ProjectTaskCsvImporter
         }
 
         if ($headerIndex === null) {
-            $this->reject(['The task list must include a header row with a task name column.']);
+            [$headerIndex, $headerMap] = $this->guessHeaderRow($sheetRows);
         }
+
+        $headerMap = $this->inferUnmappedColumns(array_slice($sheetRows, $headerIndex + 1), $headerMap);
 
         $rows = [];
 
@@ -243,19 +244,10 @@ class ProjectTaskCsvImporter
             $data = array_fill_keys(self::HEADERS, null);
 
             foreach ($headerMap as $headerIndex => $canonicalHeader) {
-                $data[$canonicalHeader] = $this->normalizeCellValue(
+                $data[$canonicalHeader] ??= $this->normalizeCellValue(
                     $canonicalHeader,
                     $values[$headerIndex] ?? null,
                 );
-            }
-
-            $cellText = implode('', array_map(
-                static fn (mixed $value): string => is_scalar($value) ? (string) $value : '',
-                $values,
-            ));
-
-            if (! mb_check_encoding($cellText, 'UTF-8')) {
-                $this->reject(['Row '.($index + 1).' must use UTF-8 encoding.']);
             }
 
             $rows[] = [
@@ -273,6 +265,233 @@ class ProjectTaskCsvImporter
         }
 
         return $rows;
+    }
+
+    /**
+     * Columns whose header is not recognised are matched by what they contain: statuses, priorities, dates,
+     * percentages, hours, people who exist in the team, and the longest free text for the description.
+     * Only task fields that no header already claimed are filled.
+     *
+     * @param  list<list<mixed>>  $bodyRows
+     * @param  array<int, string>  $headerMap
+     * @return array<int, string>
+     */
+    private function inferUnmappedColumns(array $bodyRows, array $headerMap): array
+    {
+        $bodyRows = array_values(array_filter($bodyRows, fn (array $row): bool => ! $this->isBlankRow($row)));
+
+        if ($bodyRows === []) {
+            return $headerMap;
+        }
+
+        $columnCount = max(array_map('count', array_slice($bodyRows, 0, 200)));
+        $people = $this->activePeopleKeys();
+        $claimed = array_flip($headerMap);
+        $found = ['status' => [], 'priority' => [], 'progress' => [], 'date' => [], 'person' => [], 'hours' => [], 'text' => []];
+
+        for ($column = 0; $column < $columnCount; $column++) {
+            if (isset($headerMap[$column])) {
+                continue;
+            }
+
+            $values = [];
+
+            foreach (array_slice($bodyRows, 0, 200) as $row) {
+                $value = $row[$column] ?? null;
+
+                if (is_scalar($value) && trim((string) $value) !== '') {
+                    $values[] = $value;
+                }
+            }
+
+            if ($values === []) {
+                continue;
+            }
+
+            $share = fn (callable $test): float => count(array_filter($values, $test)) / count($values);
+            $text = static fn (mixed $value): string => trim((string) $value);
+
+            if ($share(fn ($v): bool => in_array($this->normalizeStatus($text($v)), array_column(WorkStatus::cases(), 'value'), true)) >= 0.6) {
+                $found['status'][] = $column;
+            } elseif ($share(fn ($v): bool => TaskPriority::tryFrom($this->normalizePriority($text($v))) !== null) >= 0.6) {
+                $found['priority'][] = $column;
+            } elseif ($share(fn ($v): bool => preg_match('/^\d+(\.\d+)?\s*%$/', $text($v)) === 1) >= 0.6) {
+                $found['progress'][] = $column;
+            } elseif ($share(fn ($v): bool => $this->looksLikeDate($v)) >= 0.6) {
+                $found['date'][] = $column;
+            } elseif ($share(fn ($v): bool => isset($people[$this->personKey($v)])) >= 0.5) {
+                $found['person'][] = $column;
+            } elseif ($share(fn ($v): bool => preg_match('/^\d+(\.\d+)?\s*(hours?|hrs?|h)$/i', $text($v)) === 1) >= 0.8) {
+                $found['hours'][] = $column;
+            } else {
+                $found['text'][$column] = array_sum(array_map(static fn ($v): int => mb_strlen((string) $v), $values)) / count($values);
+            }
+        }
+
+        $assign = function (string $field, int $column) use (&$headerMap, &$claimed): void {
+            if (! isset($claimed[$field])) {
+                $headerMap[$column] = $field;
+                $claimed[$field] = true;
+            }
+        };
+
+        foreach ($found['status'] as $column) {
+            $assign('status', $column);
+        }
+
+        foreach ($found['priority'] as $column) {
+            $assign('priority', $column);
+        }
+
+        foreach ($found['progress'] as $column) {
+            $assign('progress', $column);
+        }
+
+        foreach ($found['hours'] as $column) {
+            $assign('est_hours', $column);
+        }
+
+        foreach ($found['date'] as $position => $column) {
+            $assign(count($found['date']) === 1 || $position > 0 ? 'deadline' : 'start_date', $column);
+        }
+
+        foreach ($found['person'] as $position => $column) {
+            $assign($position === 0 ? 'assignee_email' : 'assigned_by_email', $column);
+        }
+
+        if (! isset($claimed['description']) && $found['text'] !== []) {
+            arsort($found['text']);
+            $column = array_key_first($found['text']);
+
+            if (! isset($claimed['name'])) {
+                $assign('name', $column);
+            } elseif ($found['text'][$column] >= 20) {
+                $assign('description', $column);
+            }
+        }
+
+        return $headerMap;
+    }
+
+    /**
+     * True when any cell is clearly data rather than a label: a date, status, priority, percentage or a known person.
+     *
+     * @param  list<mixed>  $row
+     */
+    private function rowHasTypedCell(array $row): bool
+    {
+        $people = $this->activePeopleKeys();
+
+        foreach ($row as $cell) {
+            if (! is_scalar($cell) || trim((string) $cell) === '') {
+                continue;
+            }
+
+            $text = trim((string) $cell);
+
+            if ($this->looksLikeDate($cell)
+                || isset($people[$this->personKey($cell)])
+                || in_array($this->normalizeStatus($text), array_column(WorkStatus::cases(), 'value'), true)
+                || TaskPriority::tryFrom($this->normalizePriority($text)) !== null
+                || preg_match('/^\d+(\.\d+)?\s*%$/', $text) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function looksLikeDate(mixed $value): bool
+    {
+        if (is_int($value) || is_float($value)) {
+            return $value > 20000 && $value < 2958466;
+        }
+
+        $text = trim((string) $value);
+
+        return ! is_numeric($text) && $this->isValidDate($this->normalizeDate($value, $text));
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function activePeopleKeys(): array
+    {
+        $keys = [];
+
+        foreach (User::query()->where('status', EmployeeStatus::Active->value)->get(['name', 'email']) as $user) {
+            $keys[$this->personKey($user->name)] = true;
+            $keys[$this->personKey($user->email)] = true;
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Problems that did not stop the import (skipped rows, unmatched people, ignored values).
+     *
+     * @var list<string>
+     */
+    private array $warnings = [];
+
+    /**
+     * Messages about data that was skipped or left blank during the last import or preview.
+     *
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        return $this->warnings;
+    }
+
+    /**
+     * A file without a recognisable "task name" header is still read: the first row is the header when it
+     * names any known field (the name then sits in the first unrecognised column), and otherwise every row is a task name.
+     *
+     * @param  list<list<mixed>>  $sheetRows
+     * @return array{0: int, 1: array<int, string>}
+     */
+    private function guessHeaderRow(array $sheetRows): array
+    {
+        foreach (array_slice($sheetRows, 0, 20, true) as $index => $candidate) {
+            if ($this->isBlankRow($candidate)) {
+                continue;
+            }
+
+            $map = $this->mapHeaders($candidate);
+
+            if ($map === []) {
+                $next = null;
+
+                foreach (array_slice($sheetRows, $index + 1, null, true) as $following) {
+                    if (! $this->isBlankRow($following)) {
+                        $next = $following;
+
+                        break;
+                    }
+                }
+
+                $looksLikeHeader = $next !== null
+                    && ! $this->rowHasTypedCell($candidate)
+                    && $this->rowHasTypedCell($next);
+
+                return $looksLikeHeader ? [$index, [0 => 'name']] : [-1, [0 => 'name']];
+            }
+
+            foreach ($candidate as $column => $cell) {
+                if (! isset($map[$column]) && is_scalar($cell) && trim((string) $cell) !== '') {
+                    $map[$column] = 'name';
+
+                    return [$index, $map];
+                }
+            }
+
+            $map[0] = 'name';
+
+            return [$index, $map];
+        }
+
+        $this->reject(['The task list does not contain any task rows.']);
     }
 
     /**
@@ -296,12 +515,6 @@ class ProjectTaskCsvImporter
             if (isset($aliases[$normalizedHeader])) {
                 $mappedHeaders[$index] = $aliases[$normalizedHeader];
             }
-        }
-
-        $mappedCanonicalHeaders = array_values($mappedHeaders);
-
-        if (count($mappedCanonicalHeaders) !== count(array_unique($mappedCanonicalHeaders))) {
-            $this->reject(['The task list contains multiple columns for the same task field. Keep only one of each.']);
         }
 
         return $mappedHeaders;
@@ -463,7 +676,7 @@ class ProjectTaskCsvImporter
                         : TaskPriority::High,
                     'start_date' => $data['start_date'] ?? null,
                     'deadline' => $data['deadline'] ?? null,
-                    'emp_id' => $row['assignee']->id,
+                    'emp_id' => $row['assignee']?->id,
                     'assigned_by_id' => $row['assignedBy']?->id,
                     'est_hours' => filled($data['est_hours'] ?? null) ? (float) $data['est_hours'] : 8,
                     'sort_order' => $nextSortOrder++,
@@ -486,52 +699,93 @@ class ProjectTaskCsvImporter
     }
 
     /**
+     * Clean every row instead of rejecting the file: only a task name is needed, and any value that cannot be
+     * understood is left blank (the task default applies) and reported as a warning.
+     *
      * @param  list<array{line: int, data: array<string, string|null>}>  $rows
      * @return list<array{line: int, data: array<string, mixed>}>
      */
     private function validateRows(array $rows): array
     {
-        $rules = [
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:10000'],
-            'assignee_email' => ['required', 'string', 'max:255'],
-            'assigned_by_email' => ['nullable', 'string', 'max:255'],
-            'priority' => ['nullable', Rule::enum(TaskPriority::class)],
-            'status' => ['nullable', Rule::enum(WorkStatus::class)],
-            'progress' => ['nullable', 'numeric', 'between:0,100'],
-            'start_date' => ['nullable', 'date_format:Y-m-d'],
-            'deadline' => ['nullable', 'date_format:Y-m-d'],
-            'est_hours' => ['nullable', 'numeric', 'min:0', 'max:999999'],
-        ];
-        $messages = [
-            'name.required' => 'Task name is required.',
-            'assignee_email.required' => 'Assignee email or full name is required.',
-        ];
-        $validatedRows = [];
-        $errors = [];
+        $this->warnings = [];
+        $cleanRows = [];
 
         foreach ($rows as $row) {
-            $validator = Validator::make($row['data'], $rules, $messages);
+            $data = $row['data'];
+            $name = trim((string) ($data['name'] ?? ''));
 
-            if ($validator->fails()) {
-                foreach ($validator->errors()->all() as $message) {
-                    $errors[] = "Row {$row['line']}: {$message}";
-                }
+            if ($name === '') {
+                $this->warnings[] = "Row {$row['line']} was skipped because it has no task name.";
 
                 continue;
             }
 
-            $validatedRows[] = [
-                'line' => $row['line'],
-                'data' => $validator->validated(),
-            ];
+            $data['name'] = mb_substr($name, 0, 255);
+            $data['description'] = filled($data['description'] ?? null) ? mb_substr((string) $data['description'], 0, 10000) : null;
+
+            if (filled($data['priority'] ?? null) && TaskPriority::tryFrom((string) $data['priority']) === null) {
+                $this->warnings[] = "Row {$row['line']}: priority \"{$data['priority']}\" was not recognised, so the default was used.";
+                $data['priority'] = null;
+            }
+
+            if (filled($data['status'] ?? null) && WorkStatus::tryFrom((string) $data['status']) === null) {
+                $this->warnings[] = "Row {$row['line']}: status \"{$data['status']}\" was not recognised, so the default was used.";
+                $data['status'] = null;
+            }
+
+            if (filled($data['progress'] ?? null)) {
+                $data['progress'] = is_numeric($data['progress']) ? (string) max(0, min(100, (float) $data['progress'])) : null;
+            }
+
+            foreach (['start_date', 'deadline'] as $dateField) {
+                if (filled($data[$dateField] ?? null) && ! $this->isValidDate((string) $data[$dateField])) {
+                    $this->warnings[] = "Row {$row['line']}: {$dateField} \"{$data[$dateField]}\" is not a date, so it was left empty.";
+                    $data[$dateField] = null;
+                }
+            }
+
+            if (filled($data['est_hours'] ?? null)) {
+                $data['est_hours'] = $this->parseHours((string) $data['est_hours']);
+            }
+
+            $cleanRows[] = ['line' => $row['line'], 'data' => $data];
         }
 
-        if ($errors !== []) {
-            $this->reject($errors);
+        if ($cleanRows === []) {
+            $this->reject(['The task list does not contain any task rows with a task name.']);
         }
 
-        return $validatedRows;
+        return $cleanRows;
+    }
+
+    private function isValidDate(string $value): bool
+    {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
+    }
+
+    /**
+     * Accepts 4, 4.5, "4h", "1:30" or "1:00:03" and returns hours as a number, or null when unreadable.
+     */
+    private function parseHours(string $value): ?string
+    {
+        $value = trim($value);
+
+        if (is_numeric($value)) {
+            return (string) max(0, min(999999, (float) $value));
+        }
+
+        if (preg_match('/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/', $value, $parts) === 1) {
+            return (string) round(((int) $parts[1]) + ((int) $parts[2]) / 60 + ((int) ($parts[3] ?? 0)) / 3600, 2);
+        }
+
+        return null;
+    }
+
+    private function personKey(mixed $value): string
+    {
+        return Str::lower(trim(preg_replace('/\s+/', ' ', (string) $value) ?? ''));
     }
 
     /**
@@ -543,10 +797,10 @@ class ProjectTaskCsvImporter
         $identities = [];
 
         foreach ($rows as $row) {
-            $identities[] = Str::lower(trim($row['data']['assignee_email']));
-
-            if (filled($row['data']['assigned_by_email'] ?? null)) {
-                $identities[] = Str::lower(trim($row['data']['assigned_by_email']));
+            foreach (['assignee_email', 'assigned_by_email'] as $field) {
+                if (filled($row['data'][$field] ?? null)) {
+                    $identities[] = $this->personKey($row['data'][$field]);
+                }
             }
         }
 
@@ -561,8 +815,8 @@ class ProjectTaskCsvImporter
                 ->get(['id', 'email', 'name', 'position']);
 
             foreach ($users as $user) {
-                $usersByIdentity[Str::lower($user->email)][$user->id] = $user;
-                $usersByIdentity[Str::lower($user->name)][$user->id] = $user;
+                $usersByIdentity[$this->personKey($user->email)][$user->id] = $user;
+                $usersByIdentity[$this->personKey($user->name)][$user->id] = $user;
             }
         }
 
@@ -570,59 +824,50 @@ class ProjectTaskCsvImporter
     }
 
     /**
+     * Match the assignee and the person who assigned each task to an active user by email or full name.
+     * Anyone who cannot be matched uniquely is left empty (and reported) instead of rejecting the file.
+     *
      * @param  list<array{line: int, data: array<string, mixed>}>  $rows
      * @param  array<string, list<User>>  $usersByIdentity
-     * @return list<array{line: int, data: array<string, mixed>, assignee: User, assignedBy: User|null}>
+     * @return list<array{line: int, data: array<string, mixed>, assignee: User|null, assignedBy: User|null}>
      */
     private function resolveAssignments(array $rows, array $usersByIdentity): array
     {
         $importRows = [];
-        $errors = [];
+        $unmatched = ['assignee_email' => [], 'assigned_by_email' => []];
 
         foreach ($rows as $row) {
             $data = $row['data'];
-            $rowErrors = [];
-            $assigneeMatches = $usersByIdentity[Str::lower(trim($data['assignee_email']))] ?? [];
-            $assignee = count($assigneeMatches) === 1 ? $assigneeMatches[0] : null;
+            $people = [];
 
-            if ($assignee === null) {
-                $rowErrors[] = count($assigneeMatches) > 1
-                    ? 'Assignee matches multiple active employees. Use an email address to identify the person.'
-                    : 'Assignee must match an active employee by email or full name.';
-            }
+            foreach (['assignee_email', 'assigned_by_email'] as $field) {
+                $people[$field] = null;
 
-            $assignedBy = null;
-            $assignedByEmail = $data['assigned_by_email'] ?? null;
+                if (! filled($data[$field] ?? null)) {
+                    continue;
+                }
 
-            if (filled($assignedByEmail)) {
-                $assignedByMatches = $usersByIdentity[Str::lower(trim($assignedByEmail))] ?? [];
-                $assignedByCandidate = count($assignedByMatches) === 1 ? $assignedByMatches[0] : null;
+                $matches = $usersByIdentity[$this->personKey($data[$field])] ?? [];
 
-                if ($assignedByCandidate === null || ! $assignedByCandidate->isLeader()) {
-                    $rowErrors[] = 'Assigned by must match an active leader by email or full name.';
+                if (count($matches) === 1) {
+                    $people[$field] = $matches[0];
                 } else {
-                    $assignedBy = $assignedByCandidate;
+                    $unmatched[$field][trim((string) $data[$field])] = true;
                 }
-            }
-
-            if ($rowErrors !== []) {
-                foreach ($rowErrors as $message) {
-                    $errors[] = "Row {$row['line']}: {$message}";
-                }
-
-                continue;
             }
 
             $importRows[] = [
                 'line' => $row['line'],
                 'data' => $data,
-                'assignee' => $assignee,
-                'assignedBy' => $assignedBy,
+                'assignee' => $people['assignee_email'],
+                'assignedBy' => $people['assigned_by_email'],
             ];
         }
 
-        if ($errors !== []) {
-            $this->reject($errors);
+        foreach (['assignee_email' => 'team member', 'assigned_by_email' => 'lead'] as $field => $label) {
+            if ($unmatched[$field] !== []) {
+                $this->warnings[] = 'No active user matched the '.$label.' '.implode(', ', array_map(static fn (string $name): string => "\"{$name}\"", array_slice(array_keys($unmatched[$field]), 0, 10))).'; those tasks were left without one.';
+            }
         }
 
         return $importRows;
