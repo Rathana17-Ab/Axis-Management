@@ -80,3 +80,30 @@ it('reads a plain list of names with no header at all', function () {
         'file' => UploadedFile::fake()->createWithContent('tasks.csv', "Fix the login page\nAdd export button\n"),
     ])->assertCreated()->assertJsonPath('imported', 2)->assertJsonPath('data.0.name', 'Fix the login page');
 });
+
+it('imports an issue note column as an open issue note on the task', function () {
+    $leader = User::factory()->leader()->create(['name' => 'Boss Leader']);
+    $this->actingAs($leader);
+    $module = Module::factory()->create();
+
+    $csv = "Task Name,Description,Issue Notes\nBuild dashboard,Show today,Charts break on empty data\nPlain task,,";
+
+    $response = $this->postJson(route('admin.api.tasks.import', $module), [
+        'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
+    ])->assertCreated()->assertJsonPath('imported', 2);
+
+    $response->assertJsonPath('data.0.description', 'Show today')
+        ->assertJsonPath('data.0.issues.0.encountered', 'Charts break on empty data')
+        ->assertJsonPath('data.0.issues.0.status', 'Open')
+        ->assertJsonPath('data.0.issues.0.author', 'Boss Leader')
+        ->assertJsonCount(0, 'data.1.issues');
+});
+
+it('previews the issue note column and imports edited manual rows with it', function () {
+    $this->actingAs(User::factory()->leader()->create());
+    $module = Module::factory()->create();
+
+    $this->postJson(route('admin.api.tasks.import', $module), [
+        'rows' => [['name' => 'Manual task', 'issue_note' => 'Needs API access']],
+    ])->assertCreated()->assertJsonPath('data.0.issues.0.encountered', 'Needs API access');
+});

@@ -5598,7 +5598,7 @@ window.exportActiveTasksCSV = function() {
     const p = projects.find(x => x.id === activeProjectId) || projects[0];
     if (!p) return;
     const rows = [
-        ['Task ID', 'Task Name', 'Description', 'Handler', 'Assigned By', 'Priority', 'Status', 'Progress %', 'Start Date', 'End Date', 'Est Hours', 'Actual Time', 'Dev Notes Count', 'Main Task', 'Product']
+        ['Task ID', 'Task Name', 'Description', 'Handler', 'Assigned By', 'Priority', 'Status', 'Progress %', 'Start Date', 'End Date', 'Est Hours', 'Actual Time', 'Dev Notes Count', 'Issue Notes', 'Main Task', 'Product']
     ];
     // On a main task's task page, export only that main task's tasks.
     pageTasks(p).forEach(t => {
@@ -5616,6 +5616,7 @@ window.exportActiveTasksCSV = function() {
             t.estHours,
             formatHMS(taskLiveSeconds(t)),
             (t.issues || []).length,
+            (t.issues || []).map(i => i.encountered).filter(Boolean).join(' | '),
             mainTasks.find(m => m.id === t.mainTaskId)?.name || '',
             p.name
         ]);
@@ -5635,7 +5636,8 @@ const TASK_IMPORT_HEADERS = [
     'progress',
     'start_date',
     'deadline',
-    'est_hours'
+    'est_hours',
+    'issue_note'
 ];
 
 const TASK_IMPORT_FIELDS = [
@@ -5648,7 +5650,8 @@ const TASK_IMPORT_FIELDS = [
     { key: 'progress', label: 'Progress', type: 'text', width: 'min-w-24', placeholder: '0-100' },
     { key: 'start_date', label: 'Start date', type: 'date', width: 'min-w-36' },
     { key: 'deadline', label: 'Deadline', type: 'date', width: 'min-w-36' },
-    { key: 'est_hours', label: 'Hours', type: 'text', width: 'min-w-24', placeholder: 'Hours' }
+    { key: 'est_hours', label: 'Hours', type: 'text', width: 'min-w-24', placeholder: 'Hours' },
+    { key: 'issue_note', label: 'Issue note', type: 'text', width: 'min-w-56', placeholder: 'Bug, blocker or note' }
 ];
 
 let taskImportRows = [];
@@ -5694,10 +5697,10 @@ function updateTaskImportControls() {
     const submitButton = document.querySelector('#drawer-task-import [data-drawer-submit]');
 
     if (count) {
-        count.textContent = `${taskImportRows.length} of 500 rows · task name and assignee are required`;
+        count.textContent = `${taskImportRows.length} of 5,000 rows · only the task name is required`;
     }
 
-    if (addRowButton) addRowButton.disabled = taskImportRows.length >= 500;
+    if (addRowButton) addRowButton.disabled = taskImportRows.length >= 5000;
     if (submitButton) submitButton.disabled = taskImportRows.length === 0;
 }
 
@@ -5782,7 +5785,7 @@ window.startManualTaskImport = function() {
 };
 
 window.addTaskImportRow = function() {
-    if (taskImportRows.length >= 500) return;
+    if (taskImportRows.length >= 5000) return;
     taskImportRows.push(emptyTaskImportRow());
     taskImportIsManual = true;
     renderTaskImportTable();

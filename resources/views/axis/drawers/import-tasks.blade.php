@@ -62,6 +62,7 @@
                             <th scope="col" class="px-3 py-2 font-semibold">Start date</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Deadline</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Hours</th>
+                            <th scope="col" class="px-3 py-2 font-semibold">Issue note</th>
                             <th scope="col" class="px-3 py-2 font-semibold"><span class="sr-only">Remove</span></th>
                         </tr>
                     </thead>

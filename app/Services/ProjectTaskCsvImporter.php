@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\EmployeeStatus;
+use App\Enums\IssueSeverity;
+use App\Enums\IssueStatus;
 use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
 use App\Models\Module;
@@ -34,6 +36,7 @@ class ProjectTaskCsvImporter
         'start_date',
         'deadline',
         'est_hours',
+        'issue_note',
     ];
 
     private const MAX_ROWS = 5000;
@@ -47,7 +50,11 @@ class ProjectTaskCsvImporter
             'name', 'task name', 'task title', 'title', 'task', 'tasks', 'activity', 'to do', 'todo',
             'subject', 'work item', 'work item name', 'action item', 'summary', 'item', 'story', 'ticket', 'feature', 'deliverable', 'work',
         ],
-        'description' => ['description', 'task description', 'details', 'detail', 'notes', 'note', 'task details', 'remark', 'remarks', 'comment', 'comments'],
+        'description' => ['description', 'task description', 'details', 'detail', 'task details', 'remark', 'remarks'],
+        'issue_note' => [
+            'issue_note', 'issue note', 'issue notes', 'issues', 'issue', 'dev note', 'dev notes', 'developer note', 'developer notes',
+            'note', 'notes', 'comment', 'comments', 'problem', 'problems', 'bug', 'bugs', 'blocker', 'blockers', 'encountered',
+        ],
         'assignee_email' => [
             'assignee_email', 'assignee email', 'assignee', 'assignee name', 'employee', 'employee name',
             'handler', 'handler name', 'owner', 'assigned to', 'assigned to email', 'assigned employee',
@@ -689,6 +696,17 @@ class ProjectTaskCsvImporter
                 }
 
                 $task->save();
+
+                if (filled($data['issue_note'] ?? null)) {
+                    $task->issueNotes()->create([
+                        'category' => config('axis.issue_categories')[0],
+                        'severity' => IssueSeverity::Medium,
+                        'status' => IssueStatus::Open,
+                        'encountered' => $data['issue_note'],
+                        'author_name' => auth()->user()?->name ?? 'Import',
+                    ]);
+                }
+
                 $tasks->push($task);
             }
 
@@ -722,6 +740,7 @@ class ProjectTaskCsvImporter
 
             $data['name'] = mb_substr($name, 0, 255);
             $data['description'] = filled($data['description'] ?? null) ? mb_substr((string) $data['description'], 0, 10000) : null;
+            $data['issue_note'] = filled($data['issue_note'] ?? null) ? mb_substr((string) $data['issue_note'], 0, 10000) : null;
 
             if (filled($data['priority'] ?? null) && TaskPriority::tryFrom((string) $data['priority']) === null) {
                 $this->warnings[] = "Row {$row['line']}: priority \"{$data['priority']}\" was not recognised, so the default was used.";
