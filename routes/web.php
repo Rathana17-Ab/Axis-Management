@@ -21,6 +21,8 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskIssueNoteController;
 use App\Http\Controllers\TeamAccessController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TwoFactorChallengeController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\UserRoleController;
 use App\Http\Controllers\WorkQueueController;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +31,10 @@ Route::get('/login', [AuthenticatedSessionController::class, 'create'])
     ->middleware('guest')->name('login');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware(['guest', 'throttle:login'])->name('login.store');
+Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'create'])
+    ->middleware('guest')->name('two-factor.challenge');
+Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
+    ->middleware(['guest', 'throttle:login'])->name('two-factor.verify');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')->name('logout');
 // Opening /logout directly (history, autocomplete, a restored tab, the Back button) is a GET;
@@ -64,6 +70,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
     Route::patch('/profile/name', [ProfileNameController::class, 'update'])->name('profile.name.update');
     Route::patch('/profile/password', [ProfilePasswordController::class, 'update'])->name('profile.password.update');
+    Route::post('/profile/two-factor', [TwoFactorController::class, 'store'])->name('profile.two-factor.store');
+    Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:login')->name('profile.two-factor.confirm');
+    Route::delete('/profile/two-factor', [TwoFactorController::class, 'destroy'])->name('profile.two-factor.destroy');
     Route::get('/project', [AxisWorkspaceController::class, 'index'])->name('projects.index');
     Route::get('/modules', [AxisWorkspaceController::class, 'index'])->name('modules.index');
     Route::get('/module-details/{module}', [AxisWorkspaceController::class, 'showModuleDetails'])->name('modules.details');

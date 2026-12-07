@@ -175,6 +175,8 @@
                                     <button type="submit" id="profile-password-update" class="btn-primary-glass h-10 px-4 text-xs font-semibold">Update password</button>
                                 </div>
                             </form>
+
+                            @include('axis.partials.two-factor-card')
                         </div>
                     </div>
 

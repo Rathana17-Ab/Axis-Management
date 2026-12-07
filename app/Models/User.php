@@ -35,7 +35,7 @@ class User extends Authenticatable
      *
      * @var list<string>
      */
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     /**
      * Default attribute values (mirrors the column default).
@@ -54,10 +54,20 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'two_factor_secret' => 'encrypted',
+        'two_factor_confirmed_at' => 'datetime',
         'can_login' => 'boolean',
         'position' => EmployeePosition::class,
         'status' => EmployeeStatus::class,
     ];
+
+    /**
+     * Two-factor sign-in is active only after the user confirmed a code from their authenticator app.
+     */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+    }
 
     /**
      * An invited user stays pending, with no password, until they accept the email invitation.

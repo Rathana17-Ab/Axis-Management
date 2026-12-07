@@ -29,11 +29,24 @@ class AuthenticatedSessionController extends Controller
     {
         $credentials = $request->safe()->only(['email', 'password']);
 
-        if (! Auth::attempt([...$credentials, 'can_login' => true], $request->boolean('remember'))) {
+        if (! Auth::validate([...$credentials, 'can_login' => true])) {
             throw ValidationException::withMessages([
                 'email' => 'The provided credentials do not match our records.',
             ]);
         }
+
+        $member = User::query()->where('email', $credentials['email'])->first();
+
+        // Members who turned on two-factor sign-in finish with a code before a session is created.
+        if ($member?->hasTwoFactorEnabled()) {
+            $request->session()->regenerate();
+            $request->session()->put(TwoFactorChallengeController::SESSION_KEY, $member->id);
+            $request->session()->put('two_factor.remember', $request->boolean('remember'));
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        Auth::login($member, $request->boolean('remember'));
 
         $request->session()->regenerate();
 
