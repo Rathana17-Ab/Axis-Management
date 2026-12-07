@@ -3069,6 +3069,7 @@ function renderMainTasksBoard() {
         const accent = ACCENTS[mt.status] || ACCENTS['Processing'];
         const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
         const name = escapeHtml(mt.name);
+        const allDone = tasks.length > 0 && doneCount === tasks.length;
         const person = (label, personName, personId) => `
             <div class="axis-maintask__person">
                 ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8') : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
@@ -3106,6 +3107,7 @@ function renderMainTasksBoard() {
                     <div class="text-sm font-semibold text-slate-100">Progress</div>
                     <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
                 </div>
+                <span class="axis-maintask__star ${allDone ? 'is-complete' : ''}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : 'Shines when every task is finished'}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
             </div>
             <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
         </article>`;
