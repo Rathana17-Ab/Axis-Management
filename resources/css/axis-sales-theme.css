@@ -2126,3 +2126,21 @@ select.axis-maintask__status--select {
 select.axis-maintask__status--select:hover { border-color: color-mix(in srgb, var(--mt-accent) 60%, transparent); }
 select.axis-maintask__status--select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
 select.axis-maintask__status--select option { background: #0f294c; color: #f1f5f9; }
+
+/* Bulk-select bar (Select all / Cancel / Delete selected) floats at the bottom of the window, so it stays
+   reachable however far the list is scrolled. */
+.axis-selection-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 60;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    background: #0f294c;
+    border-color: rgba(56, 189, 248, 0.4);
+    box-shadow: 0 12px 32px rgba(2, 8, 23, 0.45);
+}
+.axis-selection-bar.hidden { display: none; }
+html:not(.dark) .axis-selection-bar { background: #ffffff; border-color: rgba(15, 35, 70, 0.2); box-shadow: 0 12px 32px rgba(15, 35, 70, 0.18); }
+html:not(.dark) .axis-selection-bar [data-rs="count"] { color: #0f172a; }

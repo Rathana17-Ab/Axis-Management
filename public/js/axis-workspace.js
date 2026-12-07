@@ -184,7 +184,7 @@ window.AxisRowSelect = (() => {
         const plural = cfg.nounPlural || `${cfg.noun}s`;
 
         const bar = document.createElement('div');
-        bar.className = 'hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-sky-500/10 px-4 py-2.5';
+        bar.className = 'axis-selection-bar hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-sky-500/10 px-4 py-2.5';
         bar.setAttribute('role', 'status');
         bar.innerHTML = `
             <span data-rs="count" class="text-xs font-semibold text-white"></span>
