@@ -9557,6 +9557,7 @@ window.renderTeamTable = function() {
                         ${m.status === 'inactive' ? 'Inactive' : 'Active'}
                     </span>`}
                 </div>
+                ${m.pendingInvite ? '<div class="mt-1.5 flex justify-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-500/15 text-amber-300 border-amber-400/30" title="Has not set a password yet">Pending Invite</span></div>' : ''}
             </td>
             <td class="py-3.5 px-3 text-center whitespace-nowrap">
                 <div class="flex items-center justify-center gap-1">
@@ -9564,6 +9565,11 @@ window.renderTeamTable = function() {
                     title="View details" aria-label="View details for ${escapeHtml(m.name)}">
                     <i class="fa-solid fa-eye" aria-hidden="true"></i>
                 </button>
+                ${canManageTeam && m.pendingInvite ? `
+                <button type="button" onclick="resendTeamInvitation(${m.id})" class="p-1.5 rounded-lg text-sky-300 hover:text-sky-100 text-xs transition-colors"
+                    title="Resend invite" aria-label="Resend invite to ${escapeHtml(m.name)}">
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                </button>` : ''}
                 ${canManageTeam ? `
                 <button type="button" onclick="openTeamMemberEdit(${m.id})" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors"
                     title="Edit member" aria-label="Edit ${escapeHtml(m.name)}">
@@ -9722,19 +9728,31 @@ window.handleSaveTeamMember = function(e) {
             position_id: Number(document.getElementById('tm-position-input').value) || null,
             status: document.getElementById('tm-status-input').value,
             description: document.getElementById('tm-desc-input').value.trim() || null,
-            email: document.getElementById('tm-email-input').value.trim(),
-            password: document.getElementById('tm-password-input').value,
-            password_confirmation: document.getElementById('tm-password-confirmation-input').value
+            email: document.getElementById('tm-email-input').value.trim()
         });
         teamMembers.push(res.data);
         if (!HANDLERS.includes(res.data.name)) HANDLERS.push(res.data.name);
-        ['tm-name-input', 'tm-pos-input', 'tm-dept-input', 'tm-desc-input', 'tm-email-input', 'tm-password-input', 'tm-password-confirmation-input'].forEach(id => { document.getElementById(id).value = ''; });
+        ['tm-name-input', 'tm-pos-input', 'tm-dept-input', 'tm-desc-input', 'tm-email-input'].forEach(id => { document.getElementById(id).value = ''; });
         closeModal('modal-team-member');
         renderTeamTable();
         renderDashboard();
         updateDynamicHeader(activePageId);
-        showToast(`Added ${res.data.name} to the team`);
+        showToast(res.meta?.inviteSent === false
+            ? `Added ${res.data.name}, but the invitation email could not be sent. Use Resend invite.`
+            : `Invitation email sent to ${res.data.email}`);
     });
+};
+
+/** Send the invitation email again to a member who has not set a password yet. */
+window.resendTeamInvitation = async function(id) {
+    const m = teamMembers.find(x => x.id === id);
+    if (!m) return;
+    try {
+        const res = await AxisAPI.request(AxisAPI.url('team.invitation', m.id), 'POST');
+        showToast(res.data.message);
+    } catch (err) {
+        AxisAPI.fail(err);
+    }
 };
 
 // ---------------------------------------------------------------------

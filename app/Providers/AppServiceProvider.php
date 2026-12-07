@@ -42,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('invitation', fn (Request $request): Limit => Limit::perMinute(10)->by('invitation:'.$request->ip()));
+
+        // One resend per person per minute, so an invite email cannot be used to spam an inbox.
+        RateLimiter::for('invitation-resend', fn (Request $request): Limit => Limit::perMinute(1)->by('invitation-resend:'.($request->route('user')?->id ?? $request->ip())));
+
         RateLimiter::for('password-reset', function (Request $request): array {
             $email = $request->input('email');
             $normalizedEmail = Str::transliterate(Str::lower(is_string($email) ? trim($email) : ''));

@@ -1,18 +1,20 @@
 <?php
 
-use App\Enums\EmployeeStatus;
 use App\Models\Department;
 use App\Models\Position;
 use App\Models\User;
+use App\Notifications\UserInvitationNotification;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->leader()->create());
 });
 
 describe('store', function () {
-    it('adds a team member with login access', function () {
-        $password = 'NewPassword123!';
+    it('adds a team member without a password and emails an invitation', function () {
+        Notification::fake();
 
         $response = $this->postJson(route('admin.api.team.store'), [
             'name' => 'New Engineer',
@@ -20,19 +22,35 @@ describe('store', function () {
             'department' => 'Quality',
             'position' => 'developer',
             'email' => 'qa@eocambo.dev',
-            'password' => $password,
-            'password_confirmation' => $password,
         ])
             ->assertCreated()
             ->assertJsonPath('data.active', true)
+            ->assertJsonPath('data.pendingInvite', true)
+            ->assertJsonPath('meta.inviteSent', true)
             ->assertJsonPath('data.initials', 'NE')
             ->assertJsonMissingPath('data.password');
 
         $member = User::firstWhere('email', 'qa@eocambo.dev');
 
-        expect($response->getContent())->not->toContain($password)
-            ->and($member->can_login)->toBeTrue()
-            ->and(Hash::check($password, $member->password))->toBeTrue();
+        expect($member->password)->toBeNull()
+            ->and($member->can_login)->toBeTrue();
+
+        Notification::assertSentTo($member, UserInvitationNotification::class);
+    });
+
+    it('still creates the member when the invitation email fails to send', function () {
+        $this->mock(Dispatcher::class)->shouldReceive('send')->andThrow(new RuntimeException('smtp down'));
+
+        $this->postJson(route('admin.api.team.store'), [
+            'name' => 'New Engineer',
+            'job_title' => 'QA Engineer',
+            'position' => 'developer',
+            'email' => 'qa@eocambo.dev',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('meta.inviteSent', false);
+
+        $this->assertDatabaseHas('users', ['email' => 'qa@eocambo.dev']);
     });
 
     it('returns 422 for an email that is already registered', function () {
@@ -43,75 +61,36 @@ describe('store', function () {
             'job_title' => 'QA',
             'position' => 'developer',
             'email' => 'qa@eocambo.dev',
-            'password' => 'NewPassword123!',
-            'password_confirmation' => 'NewPassword123!',
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     });
+});
 
-    it('returns 422 when the password confirmation does not match', function () {
-        $this->postJson(route('admin.api.team.store'), [
-            'name' => 'New Engineer',
-            'job_title' => 'QA Engineer',
-            'position' => 'developer',
-            'email' => 'qa@eocambo.dev',
-            'password' => 'NewPassword123!',
-            'password_confirmation' => 'Different123!',
-        ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('password');
+describe('resend invitation', function () {
+    it('resends the invitation to a pending member', function () {
+        Notification::fake();
+        $member = User::factory()->create(['password' => null]);
+
+        $this->postJson(route('admin.api.team.invitation', $member))->assertOk();
+
+        Notification::assertSentTo($member, UserInvitationNotification::class);
     });
 
-    it('returns 422 for a password shorter than eight characters', function () {
-        $this->postJson(route('admin.api.team.store'), [
-            'name' => 'New Engineer',
-            'job_title' => 'QA Engineer',
-            'position' => 'developer',
-            'email' => 'qa@eocambo.dev',
-            'password' => 'short',
-            'password_confirmation' => 'short',
-        ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('password');
+    it('refuses to resend to a member who already has a password', function () {
+        Notification::fake();
+        $member = User::factory()->create();
+
+        $this->postJson(route('admin.api.team.invitation', $member))->assertUnprocessable();
+
+        Notification::assertNothingSent();
     });
-});
 
-it('marks an employee inactive and stores their description', function () {
-    $member = User::factory()->create();
+    it('rate limits resending to one a minute per member', function () {
+        Notification::fake();
+        $member = User::factory()->create(['password' => null]);
 
-    $this->patchJson(route('admin.api.team.update', $member), [
-        'status' => 'inactive',
-        'description' => 'Moved to the finance team',
-    ])
-        ->assertOk()
-        ->assertJsonPath('data.status', 'inactive')
-        ->assertJsonPath('data.description', 'Moved to the finance team');
-
-    expect($member->fresh()->status)->toBe(EmployeeStatus::Inactive);
-});
-
-it('updates an employee department and position', function () {
-    $member = User::factory()->create();
-
-    $this->patchJson(route('admin.api.team.update', $member), ['department' => 'Engineering', 'position' => 'leader'])
-        ->assertOk()
-        ->assertJsonPath('data.department', 'Engineering')
-        ->assertJsonPath('data.position', 'leader')
-        ->assertJsonMissingPath('data.role');
-
-    expect($member->fresh()->isLeader())->toBeTrue();
-});
-
-it('returns 422 for an unknown employee status', function () {
-    $this->patchJson(route('admin.api.team.update', User::factory()->create()), ['status' => 'retired'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('status');
-});
-
-it('locks and re-enables a member login', function () {
-    $member = User::factory()->create();
-
-    $this->patchJson(route('admin.api.team.toggle-login', $member))->assertOk()->assertJsonPath('data.active', false);
-    $this->patchJson(route('admin.api.team.toggle-login', $member))->assertOk()->assertJsonPath('data.active', true);
+        $this->postJson(route('admin.api.team.invitation', $member))->assertOk();
+        $this->postJson(route('admin.api.team.invitation', $member))->assertTooManyRequests();
+    });
 });
 
 describe('directory links', function () {

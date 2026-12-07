@@ -7,7 +7,6 @@ use App\Enums\EmployeeStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class StoreTeamMemberRequest extends FormRequest
 {
@@ -36,7 +35,6 @@ class StoreTeamMemberRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'status' => ['sometimes', Rule::enum(EmployeeStatus::class)],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
         ];
     }
 }

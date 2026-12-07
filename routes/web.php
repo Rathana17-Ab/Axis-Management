@@ -6,6 +6,7 @@ use App\Http\Controllers\CtoReportController;
 use App\Http\Controllers\DailyPlanController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FeatureUpgradeController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MainTaskController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PasswordResetController;
@@ -45,6 +46,11 @@ Route::post('/reset-password/resend', [PasswordResetController::class, 'resendCo
     ->middleware(['guest', 'throttle:password-reset'])->name('password.resend');
 Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])
     ->middleware(['guest', 'throttle:password-reset'])->name('password.update');
+
+Route::get('/invitation/accept/{user}', [InvitationController::class, 'show'])
+    ->middleware(['guest', 'signed', 'throttle:invitation'])->name('invitation.accept');
+Route::post('/invitation/accept/{user}', [InvitationController::class, 'store'])
+    ->middleware(['guest', 'signed', 'throttle:invitation'])->name('invitation.store');
 
 Route::redirect('/', '/admin/dashboard');
 
@@ -121,6 +127,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::middleware('team.leader')->group(function () {
             Route::post('/team-members', [TeamAccessController::class, 'store'])->name('team.store');
             Route::patch('/team-members/{user}', [TeamAccessController::class, 'update'])->name('team.update');
+            Route::post('/team-members/{user}/invitation', [TeamAccessController::class, 'resendInvitation'])
+                ->middleware('throttle:invitation-resend')->name('team.invitation');
             Route::patch('/team-members/{user}/toggle-login', [TeamAccessController::class, 'toggleLogin'])->name('team.toggle-login');
             Route::patch('/team-members/{user}/password', [TeamAccessController::class, 'resetPassword'])->name('team.password');
             Route::delete('/team-members/{user}', [TeamAccessController::class, 'destroy'])->name('team.destroy');

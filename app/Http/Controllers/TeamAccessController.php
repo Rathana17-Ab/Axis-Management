@@ -9,13 +9,15 @@ use App\Http\Resources\TeamMemberResource;
 use App\Models\Department;
 use App\Models\Position;
 use App\Models\User;
+use App\Notifications\UserInvitationNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class TeamAccessController extends Controller
 {
     /**
-     * Add an engineering team member with login access.
+     * Add an engineering team member and email them an invitation to choose their own password.
      */
     public function store(StoreTeamMemberRequest $request): JsonResponse
     {
@@ -24,10 +26,46 @@ class TeamAccessController extends Controller
         $member = User::create([
             ...$validated,
             ...$this->directoryAttributes($validated),
+            'password' => null,
             'can_login' => true,
         ]);
 
-        return TeamMemberResource::make($member)->response()->setStatusCode(201);
+        return TeamMemberResource::make($member)
+            ->additional(['meta' => ['inviteSent' => $this->sendInvitation($member)]])
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Send the invitation email again to a member who has not accepted yet.
+     */
+    public function resendInvitation(User $user): JsonResponse
+    {
+        if (! $user->isPendingInvitation()) {
+            return response()->json(['message' => "{$user->name} has already set a password."], 422);
+        }
+
+        if (! $this->sendInvitation($user)) {
+            return response()->json(['message' => 'The invitation email could not be sent. Check the mail settings and try again.'], 502);
+        }
+
+        return response()->json(['data' => ['message' => "Invitation sent to {$user->email}."]]);
+    }
+
+    /**
+     * Email the invitation; a mail failure is reported but never loses the new member.
+     */
+    private function sendInvitation(User $member): bool
+    {
+        try {
+            $member->notify(new UserInvitationNotification);
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     /**

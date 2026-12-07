@@ -60,6 +60,14 @@ class User extends Authenticatable
     ];
 
     /**
+     * An invited user stays pending, with no password, until they accept the email invitation.
+     */
+    public function isPendingInvitation(): bool
+    {
+        return $this->password === null;
+    }
+
+    /**
      * Keep the directory links and the legacy task-assignment columns in sync.
      */
     protected static function booted(): void

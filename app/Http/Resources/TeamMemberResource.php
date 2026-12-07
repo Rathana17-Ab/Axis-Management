@@ -36,6 +36,7 @@ class TeamMemberResource extends JsonResource
                 fn () => app(UserPresence::class)->forUser($this->resource, $this->resource->getAttribute('presence')),
             ),
             'hasAccount' => filled($this->email),
+            'pendingInvite' => $this->isPendingInvitation(),
             'email' => $this->email,
             'username' => $this->email,
             'initials' => $this->initials,
