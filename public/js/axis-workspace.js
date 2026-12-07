@@ -17,7 +17,13 @@ let positions = AXIS_BOOT.positions || [];
 let axisProjects = AXIS_BOOT.axisProjects || [];
 let mainTasks = AXIS_BOOT.mainTasks || [];
 /** Product picked in the header picker; the Main Task board shows only that product's main tasks. */
-let headerProductId = null;
+const HEADER_PRODUCT_KEY = 'axis.headerProductId';
+/** The header product survives a refresh (per browser tab); a fresh visit falls back to the default product. */
+let headerProductId = (() => { try { return parseInt(sessionStorage.getItem(HEADER_PRODUCT_KEY), 10) || null; } catch (_) { return null; } })();
+function setHeaderProductId(id) {
+    headerProductId = id || null;
+    try { headerProductId ? sessionStorage.setItem(HEADER_PRODUCT_KEY, String(headerProductId)) : sessionStorage.removeItem(HEADER_PRODUCT_KEY); } catch (_) { /* storage unavailable: keep it for this page only */ }
+}
 /** Set while the task page is showing one main task's own tasks (null = the whole product). */
 let activeMainTaskId = null;
 
@@ -3265,7 +3271,7 @@ window.handleUpdateMainTask = function(e) {
         });
         Object.assign(mt, res.data);
         mainTasks.sort((a, b) => a.name.localeCompare(b.name));
-        if (productIds[0]) headerProductId = productIds[0];
+        if (productIds[0]) setHeaderProductId(productIds[0]);
         populateModuleDropdowns();
         renderMainTasksBoard();
         closeModal('drawer-main-task-edit');
@@ -3322,7 +3328,7 @@ window.handleAddMainTask = function(e) {
         });
         mainTasks.push(res.data);
         mainTasks.sort((a, b) => a.name.localeCompare(b.name));
-        if (productIds[0]) headerProductId = productIds[0]; // show the new card: the board follows the picked product
+        if (productIds[0]) setHeaderProductId(productIds[0]); // show the new card: the board follows the picked product
         populateModuleDropdowns();
         renderMainTasksBoard();
         e.target.reset();
@@ -4157,7 +4163,7 @@ window.openMainTasksOfProduct = function(productId) {
 window.jumpToProduct = function(value) {
     const moduleId = parseInt(value, 10) || null;
     if (!moduleId) return;
-    headerProductId = moduleId;
+    setHeaderProductId(moduleId);
     switchPage('dashboard');
     populateModuleDropdowns();
     renderMainTasksBoard();
@@ -5229,7 +5235,7 @@ window.deleteModule = async function(moduleId) {
         await AxisAPI.request(AxisAPI.url('modules.destroy', moduleId), 'DELETE', { delete_tasks: taskCount > 0 });
         projects = projects.filter(x => x.id !== moduleId);
         mainTasks.forEach(mt => { mt.productIds = mt.productIds.filter(id => id !== moduleId); });
-        if (headerProductId === moduleId) headerProductId = null;
+        if (headerProductId === moduleId) setHeaderProductId(null);
         if (activeProjectId === moduleId) activeProjectId = projects[0]?.id ?? null;
         refreshWorkspaceAfterChange();
         showToast(`Deleted ${p.name}`);
