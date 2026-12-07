@@ -34,11 +34,11 @@
             <dd class="axis-detail__value mt-1"><span data-mt-view="priority">—</span></dd>
         </div>
         <div class="dash-card-stat !p-3.5">
-            <dt class="axis-detail__label">Assigned to</dt>
+            <dt class="axis-detail__label">Team</dt>
             <dd class="axis-detail__value mt-1.5 flex items-center gap-2" data-mt-view="assignedTo">—</dd>
         </div>
         <div class="dash-card-stat !p-3.5">
-            <dt class="axis-detail__label">Assigned by</dt>
+            <dt class="axis-detail__label">Lead</dt>
             <dd class="axis-detail__value mt-1.5 flex items-center gap-2" data-mt-view="assignedBy">—</dd>
         </div>
         <div class="dash-card-stat !p-3.5 sm:col-span-2">

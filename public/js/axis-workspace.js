@@ -3012,14 +3012,14 @@ function filterMainTasks(list) {
     return result.sort(sorters[f.sort] || sorters.newest);
 }
 
-/** Keeps the "Assigned to" options in step with the picked product's main tasks and shows the clear-search button. */
+/** Keeps the "Team" options in step with the picked product's main tasks and shows the clear-search button. */
 function syncMainTaskFilterBar(productMainTasks) {
     const select = document.getElementById('mt-flt-assignee');
     if (select) {
         const people = new Map();
         productMainTasks.forEach(mt => { if (mt.assignedToId) people.set(String(mt.assignedToId), mt.assignedTo); });
         if (mainTaskFilters.assignee !== 'all' && !people.has(mainTaskFilters.assignee)) mainTaskFilters.assignee = 'all';
-        select.innerHTML = '<option value="all">Everyone</option>' + [...people].sort((a, b) => a[1].localeCompare(b[1]))
+        select.innerHTML = '<option value="all">All team</option>' + [...people].sort((a, b) => a[1].localeCompare(b[1]))
             .map(([id, name]) => `<option value="${id}">${escapeHtml(name)}</option>`).join('');
         select.value = mainTaskFilters.assignee;
     }
@@ -3070,6 +3070,7 @@ function renderMainTasksBoard() {
         const due = deadlineInfo({ status: mt.status, deadline: mt.deadline });
         const name = escapeHtml(mt.name);
         const allDone = tasks.length > 0 && doneCount === tasks.length;
+        const progressEnabled = !isVideoMainTask(mt);
         const person = (label, personName, personId) => `
             <div class="axis-maintask__person">
                 ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8') : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
@@ -3087,18 +3088,22 @@ function renderMainTasksBoard() {
                     <p class="axis-maintask__product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
                 </div>
                 <div class="axis-maintask__actions" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
-                    <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-row-btn" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
-                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
-                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
+                    <span class="axis-maintask__star ${allDone ? 'is-complete' : ''}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : 'Shines when every task is finished'}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+                    <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-maintask__action" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button>
+                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-maintask__action" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-maintask__action axis-maintask__action--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>` : ''}
                 </div>
             </div>
             <div class="axis-maintask__meta">
-                <span class="axis-maintask__status">${escapeHtml(mt.status)}</span>
-                <span class="inline-flex items-center gap-1.5 text-xs text-slate-300"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>
-                <span class="axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
+                ${canManageProjects
+                    ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
+                    : `<span class="axis-maintask__status">${escapeHtml(mt.status)}</span>`}
+                <span class="axis-maintask__pill"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>
+                <span class="axis-maintask__pill axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
             </div>
+            ${progressEnabled ? `
             <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
-            ${isVideoMainTask(mt) ? '' : `<div class="axis-maintask__progress axis-maintask__progress--ring">
+            <div class="axis-maintask__progress">
                 <div class="axis-maintask__ring" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
                     <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="axis-maintask__ring-track" cx="18" cy="18" r="15.5"/><circle class="axis-maintask__ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
                     <span class="axis-maintask__percent">${pct}%</span>
@@ -3107,9 +3112,11 @@ function renderMainTasksBoard() {
                     <div class="text-sm font-semibold text-slate-100">Progress</div>
                     <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
                 </div>
-                <span class="axis-maintask__star ${allDone ? 'is-complete' : ''}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : 'Shines when every task is finished'}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+            </div>` : `
+            <div class="axis-maintask__notes">
+                ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
             </div>`}
-            <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
+            <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById)}</div>
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
@@ -3179,6 +3186,24 @@ window.openMainTaskCreateFor = function(productId) {
 let viewingMainTaskId = null;
 
 /** Read-only details of a main task: status, progress from its own tasks, people, dates and the task list. */
+/** Leaders change a main task's status straight from its card. */
+window.updateMainTaskStatus = async function(id, status) {
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt || !canManageProjects || mt.status === status) return;
+    const previous = mt.status;
+    mt.status = status;
+    renderMainTasksBoard();
+    try {
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', id), 'PATCH', { status });
+        mt.status = res.data.status;
+        showToast(`${mt.name} is now ${mt.status}`);
+    } catch (err) {
+        mt.status = previous;
+        AxisAPI.fail(err);
+    }
+    renderMainTasksBoard();
+};
+
 window.openMainTaskDetails = function(id) {
     const mt = mainTasks.find(x => x.id === id);
     if (!mt) return;

@@ -2010,3 +2010,119 @@ input[type="file"].axis-input::file-selector-button {
 .axis-maintask__star.is-complete { color: #fbbf24; filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65)); animation: axis-star-shine 2.4s ease-in-out infinite; }
 @keyframes axis-star-shine { 50% { filter: drop-shadow(0 0 11px rgba(251, 191, 36, 0.95)); } }
 @media (prefers-reduced-motion: reduce) { .axis-maintask__star.is-complete { animation: none; } }
+
+/* Main Task card, clean version: 1px border on a dark slate surface, white title, ghost actions,
+   an inset progress panel, and a dashed notes panel in place of progress when tracking is off. */
+.ent-card.axis-maintask {
+    padding: 20px;
+    gap: 14px;
+}
+.ent-card.axis-maintask:focus-visible { outline: none; }
+.ent-card.axis-maintask:focus-visible { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45); }
+.ent-card.axis-maintask .axis-maintask__title { font-size: 16px; }
+.axis-maintask__actions { opacity: 1; gap: 2px; align-items: center; }
+.axis-maintask__action,
+.axis-maintask__star {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1;
+    color: #94a3b8;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.axis-maintask__action:hover { background: rgba(148, 163, 184, 0.16); color: #e2e8f0; }
+.axis-maintask__action:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.axis-maintask__action--danger:hover { background: rgba(239, 68, 68, 0.1); color: #f87171; }
+.axis-maintask__star { margin-left: 0; font-size: 14px; color: rgba(148, 163, 184, 0.45); }
+.axis-maintask__star.is-complete { color: #fbbf24; }
+.axis-maintask__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.axis-maintask__meta { gap: 8px; }
+.axis-maintask__meta .axis-maintask__due { margin-left: auto; font-size: 11px; }
+.axis-maintask__progress--ring,
+.axis-maintask__progress {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    background: rgba(4, 19, 46, 0.34);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+}
+.axis-maintask__ring { position: relative; width: 56px; height: 56px; flex: none; }
+.axis-maintask__notes {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 74px;
+    padding: 12px 14px;
+    background: rgba(4, 19, 46, 0.22);
+    border: 1px dashed rgba(148, 163, 184, 0.28);
+    border-radius: 12px;
+}
+.axis-maintask__notes p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.axis-maintask__notes .axis-maintask__notes--empty { align-self: center; color: #64748b; }
+.ent-card.axis-maintask .axis-maintask__people {
+    margin-top: auto;
+    padding: 14px 0 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    border-bottom: 0;
+    align-items: center;
+}
+.axis-maintask__person { align-items: center; }
+
+html:not(.dark) .axis-maintask__action:hover { background: rgba(15, 35, 70, 0.07); color: #0f172a; }
+html:not(.dark) .axis-maintask__pill { color: #475569; background: rgba(15, 35, 70, 0.05); border-color: rgba(15, 35, 70, 0.14); }
+html:not(.dark) .axis-maintask__notes p { color: #475569; }
+
+/* Main Task card: back to the original AXIS card colours (blue surface, accent title and stripe). */
+.ent-card.axis-maintask:hover,
+.ent-card.axis-maintask:focus-visible { border-color: color-mix(in srgb, var(--mt-accent) 55%, transparent); }
+.ent-card.axis-maintask .axis-maintask__title { color: color-mix(in srgb, var(--mt-accent) 72%, #ffffff); }
+.ent-card.axis-maintask .axis-maintask__product { color: #94a3b8; }
+.axis-maintask__action:hover { background: rgba(148, 163, 184, 0.16); }
+.axis-maintask__progress { background: rgba(4, 19, 46, 0.34); border-color: rgba(148, 163, 184, 0.16); }
+.axis-maintask__notes { background: rgba(4, 19, 46, 0.22); border-color: rgba(148, 163, 184, 0.28); }
+.ent-card.axis-maintask .axis-maintask__people { border-top-color: rgba(148, 163, 184, 0.16); }
+html:not(.dark) .ent-card.axis-maintask .axis-maintask__title { color: color-mix(in srgb, var(--mt-accent) 62%, #0f172a); }
+html:not(.dark) .axis-maintask__progress,
+html:not(.dark) .axis-maintask__notes { background: rgba(15, 35, 70, 0.05); border-color: rgba(15, 35, 70, 0.16); }
+
+/* Status on the Main Task card is a select for leaders; it keeps the pill look. */
+select.axis-maintask__status--select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 24px;
+    cursor: pointer;
+    font-family: inherit;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2394A3B8'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    background-size: 14px;
+}
+select.axis-maintask__status--select:hover { border-color: color-mix(in srgb, var(--mt-accent) 60%, transparent); }
+select.axis-maintask__status--select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+select.axis-maintask__status--select option { background: #0f294c; color: #f1f5f9; }

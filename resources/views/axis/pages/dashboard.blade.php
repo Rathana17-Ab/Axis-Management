@@ -41,8 +41,8 @@
                                 <option value="{{ $taskPriority->value }}">{{ $taskPriority->value }}</option>
                             @endforeach
                         </select>
-                        <select id="mt-flt-assignee" onchange="setMainTaskFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Assigned to">
-                            <option value="all">Everyone</option>
+                        <select id="mt-flt-assignee" onchange="setMainTaskFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Team">
+                            <option value="all">All team</option>
                         </select>
                         <select id="mt-flt-sort" onchange="setMainTaskFilter('sort', this.value)" class="ent-input axis-select-control" aria-label="Sort by">
                             <option value="newest">Newest first</option>
