@@ -8,6 +8,7 @@
         { label: 'At least 8 characters', test: value => value.length >= 8 },
         { label: 'An uppercase and a lowercase letter', test: value => /[a-z]/.test(value) && /[A-Z]/.test(value) },
         { label: 'A number', test: value => /\d/.test(value) },
+        { label: 'A symbol (for example ! @ # $)', test: value => /[^A-Za-z0-9]/.test(value) },
     ];
 
     function attach(input) {

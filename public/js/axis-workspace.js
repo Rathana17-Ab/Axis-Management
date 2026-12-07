@@ -5566,14 +5566,16 @@ window.exportActiveTasksCSV = function() {
     const p = projects.find(x => x.id === activeProjectId) || projects[0];
     if (!p) return;
     const rows = [
-        ['Task ID', 'Task Name', 'Handler', 'Priority', 'Status', 'Progress %', 'Start Date', 'End Date', 'Est Hours', 'Actual Time', 'Dev Notes Count']
+        ['Task ID', 'Task Name', 'Description', 'Handler', 'Assigned By', 'Priority', 'Status', 'Progress %', 'Start Date', 'End Date', 'Est Hours', 'Actual Time', 'Dev Notes Count', 'Main Task', 'Product']
     ];
     // On a main task's task page, export only that main task's tasks.
     pageTasks(p).forEach(t => {
         rows.push([
             'TASK-' + t.id,
             t.name,
+            t.description || '',
             t.handler,
+            t.assignedBy || '',
             t.priority,
             t.status,
             t.progress + '%',
@@ -5581,11 +5583,13 @@ window.exportActiveTasksCSV = function() {
             t.endDate,
             t.estHours,
             formatHMS(taskLiveSeconds(t)),
-            (t.issues || []).length
+            (t.issues || []).length,
+            mainTasks.find(m => m.id === t.mainTaskId)?.name || '',
+            p.name
         ]);
     });
     const scopedName = activeMainTaskId ? mainTasks.find(m => m.id === activeMainTaskId)?.name : null;
-    downloadTaskCsv(rows, `${p.code}_${(scopedName || p.name).replace(/\s+/g, '_')}_Tasks.csv`);
+    downloadTaskCsv(rows, `${p.code}_${(scopedName || p.name).replace(/\s+/g, '_')}_Tasks.csv`, true);
     showToast(`Downloaded ${p.code} tasks`);
 };
 
@@ -5888,9 +5892,38 @@ window.importProjectTasks = function(event) {
  */
 const MODULE_SWITCHER_SEARCH_FROM = 8;
 
+/** Inside a main task the title switches between that product's main tasks; otherwise between products. */
+function renderTaskPageMainTaskSwitcher(list, query) {
+    const q = query.trim().toLowerCase();
+    const product = projects.find(p => p.id === activeProjectId);
+    const matches = mainTasks.filter(mt => mt.productIds.includes(activeProjectId) && (!q || mt.name.toLowerCase().includes(q)));
+    if (matches.length === 0) {
+        list.innerHTML = '<div class="axis-module-menu__empty">No main task matches that.</div>';
+        return;
+    }
+    const dot = { Finished: 'bg-emerald-400', 'Not yet started': 'bg-amber-400' };
+    list.innerHTML = `<div role="group" aria-label="${escapeHtml(product?.name || 'Main tasks')}">
+        <div class="axis-module-menu__group">${escapeHtml(product?.name || 'Main tasks')}</div>
+        ${matches.map(mt => `
+            <button type="button" role="option" aria-selected="${mt.id === activeMainTaskId}" data-module-option="${mt.id}"
+                onclick="chooseTaskPageMainTask(${mt.id})" class="axis-module-menu__item${mt.id === activeMainTaskId ? ' is-current' : ''}">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dot[mt.status] || 'bg-sky-400'}" title="${escapeHtml(mt.status)}" aria-hidden="true"></span>
+                <span class="truncate">${escapeHtml(mt.name)}</span>
+                ${mt.id === activeMainTaskId ? '<i class="fa-solid fa-check text-[11px] text-sky-300 shrink-0" aria-hidden="true"></i>' : ''}
+            </button>`).join('')}
+    </div>`;
+}
+
+window.chooseTaskPageMainTask = function(mainTaskId) {
+    toggleModuleSwitcher(false);
+    document.getElementById('td-switch-btn')?.focus();
+    if (mainTaskId !== activeMainTaskId) openMainTask(mainTaskId);
+};
+
 window.renderModuleSwitcher = function(query = '') {
     const list = document.getElementById('td-switch-list');
     if (!list) return;
+    if (activeMainTaskId) return renderTaskPageMainTaskSwitcher(list, query);
     const q = query.trim().toLowerCase();
     const matches = projects.filter(m => !q || `${m.name} ${m.code} ${m.projectName || ''}`.toLowerCase().includes(q));
     if (matches.length === 0) {
@@ -5927,7 +5960,9 @@ window.toggleModuleSwitcher = function(force) {
     btn.setAttribute('aria-expanded', String(open));
     if (!open) return;
     const search = document.getElementById('td-switch-search');
-    const searchable = projects.length >= MODULE_SWITCHER_SEARCH_FROM;
+    const searchable = (activeMainTaskId ? mainTasks.filter(mt => mt.productIds.includes(activeProjectId)).length : projects.length) >= MODULE_SWITCHER_SEARCH_FROM;
+    search.placeholder = activeMainTaskId ? 'Find a main task…' : 'Find a product…';
+    search.setAttribute('aria-label', search.placeholder);
     search.classList.toggle('hidden', !searchable);
     search.value = '';
     renderModuleSwitcher();
@@ -6168,6 +6203,8 @@ window.renderTaskDetailPage = function() {
     if (backLabel) backLabel.textContent = scopedMainTask ? 'Main Tasks' : 'All products';
     const scopedTasks = pageTasks(p);
     if (titleEl) titleEl.textContent = scopedMainTask ? scopedMainTask.name : p.name;
+    const switchBtn = document.getElementById('td-switch-btn');
+    if (switchBtn) switchBtn.title = scopedMainTask ? 'Switch main task' : 'Switch product';
     const statusBadge = document.getElementById('td-status-badge');
     if (statusBadge) {
         statusBadge.textContent = p.status;

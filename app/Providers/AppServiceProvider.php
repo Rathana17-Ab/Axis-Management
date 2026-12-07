@@ -20,8 +20,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
 
-        // One password rule for every place a password is chosen: 8+ characters, upper and lower case, a number.
-        Password::defaults(fn (): Password => Password::min(8)->mixedCase()->numbers());
+        // One password rule for every place a password is chosen: 8+ characters, upper and lower case, a number and a symbol.
+        Password::defaults(fn (): Password => Password::min(8)->mixedCase()->numbers()->symbols());
 
         // migrate:fresh, migrate:refresh, migrate:reset and db:wipe erase every record, so they are blocked
         // everywhere except the test suite, which runs on a throwaway in-memory database.

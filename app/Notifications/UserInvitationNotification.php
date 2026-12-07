@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mime\Email;
 
 class UserInvitationNotification extends Notification
 {
@@ -35,6 +36,8 @@ class UserInvitationNotification extends Notification
 
         return (new MailMessage)
             ->subject('You have been invited to Axis Management')
+            // The mail header shows cid:axis-logo, so the logo is embedded in the email itself (same as the reset-code email).
+            ->withSymfonyMessage(fn (Email $message) => $message->embedFromPath(public_path('images/brand/axis-symbol-white.png'), 'axis-logo', 'image/png'))
             ->greeting("Hello {$notifiable->name},")
             ->line('You have been invited to join Axis Management. Choose a password to activate your account.')
             ->action('Set up your account', $url)
