@@ -8,7 +8,7 @@
                 <div class="axis-detail__label">Status</div>
                 <div class="mt-2"><span data-mt-view="status" class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold">—</span></div>
             </div>
-            <div class="dash-card-stat !p-3.5">
+            <div class="dash-card-stat !p-3.5" data-mt-progress-block>
                 <div class="axis-detail__label">Progress</div>
                 <div data-mt-view="progress" class="mt-1.5 font-mono text-xl font-semibold text-white">0%</div>
                 <div class="mt-1 text-[11px] text-slate-400"><span data-mt-view="tasksDone">0</span> of <span data-mt-view="tasksTotal">0</span> tasks done</div>
@@ -19,7 +19,7 @@
                 <div class="mt-1 text-[11px] text-slate-400">Deadline <span data-mt-view="deadlineShort">—</span></div>
             </div>
         </div>
-        <div class="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.08]">
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.08]" data-mt-progress-block>
             <div data-mt-view="progressBar" class="h-full rounded-full bg-sky-400" style="width: 0%"></div>
         </div>
     </section>

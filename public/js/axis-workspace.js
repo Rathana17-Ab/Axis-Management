@@ -3098,7 +3098,7 @@ function renderMainTasksBoard() {
                 <span class="axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>
             </div>
             <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
-            <div class="axis-maintask__progress axis-maintask__progress--ring">
+            ${isVideoMainTask(mt) ? '' : `<div class="axis-maintask__progress axis-maintask__progress--ring">
                 <div class="axis-maintask__ring" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
                     <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="axis-maintask__ring-track" cx="18" cy="18" r="15.5"/><circle class="axis-maintask__ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
                     <span class="axis-maintask__percent">${pct}%</span>
@@ -3108,7 +3108,7 @@ function renderMainTasksBoard() {
                     <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
                 </div>
                 <span class="axis-maintask__star ${allDone ? 'is-complete' : ''}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : 'Shines when every task is finished'}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
-            </div>
+            </div>`}
             <div class="axis-maintask__people">${person('Assigned to', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById)}</div>
         </article>`;
     };
@@ -3198,6 +3198,8 @@ window.openMainTaskDetails = function(id) {
     set('status', mt.status);
     const statusEl = d.querySelector('[data-mt-view="status"]');
     if (statusEl) statusEl.className = `inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PROJECT_STATUS_STYLES[mt.status] || PROJECT_STATUS_STYLES['Processing']}`;
+    const hideProgress = isVideoMainTask(mt);
+    d.querySelectorAll('[data-mt-progress-block]').forEach(el => { el.hidden = hideProgress; });
     set('progress', `${pct}%`);
     set('tasksDone', String(done));
     set('tasksTotal', String(tasks.length));
@@ -3219,7 +3221,7 @@ window.openMainTaskDetails = function(id) {
             <span class="w-9 text-right text-[11px] tabular-nums text-slate-400">${Math.round(parseFloat(t.progress) || 0)}%</span>
         </li>`).join('') || '<li class="py-2 text-sm text-slate-500">No tasks yet</li>';
 
-    AxisDrawer.open('drawer-main-task-view', { title: mt.name, description: `${mt.status} · ${pct}% done.` });
+    AxisDrawer.open('drawer-main-task-view', { title: mt.name, description: hideProgress ? `${mt.status}.` : `${mt.status} · ${pct}% done.` });
 };
 
 let editingMainTaskId = null;
@@ -3635,6 +3637,11 @@ function isVideoProduct(m) {
 }
 
 /** The same goes for a video project, such as Video record. */
+/** A main task is a video one when its name or its product says video; it shows no progress either. */
+function isVideoMainTask(mt) {
+    return /video/i.test(mt?.name || '') || (mt?.productIds || []).some(id => isVideoProduct(projects.find(p => p.id === id)));
+}
+
 function isVideoProject(ap) {
     return /video/i.test(ap?.name || '');
 }
