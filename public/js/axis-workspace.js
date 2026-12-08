@@ -3123,12 +3123,16 @@ function renderMainTasksBoard() {
                 </div>
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-slate-100">Progress</div>
-                    <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
+                    <div class="axis-maintask__label">${tasks.length ? 'Based on its tasks' : 'No tasks yet'}</div>
                 </div>
             </div>` : `
             <div class="axis-maintask__notes">
                 ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
             </div>`}
+            <dl class="grid grid-cols-2 gap-3 border-t border-sky-400/10 pt-3" aria-label="Task count">
+                <div><dt class="axis-maintask__label">Tasks</dt><dd class="text-sm font-semibold tabular-nums text-slate-100">${tasks.length}</dd></div>
+                <div><dt class="axis-maintask__label">Done</dt><dd class="text-sm font-semibold tabular-nums ${doneCount ? 'text-emerald-300' : 'text-slate-100'}">${doneCount}<span class="font-normal text-slate-400"> of ${tasks.length}</span></dd></div>
+            </dl>
             <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById)}</div>
         </article>`;
     };
