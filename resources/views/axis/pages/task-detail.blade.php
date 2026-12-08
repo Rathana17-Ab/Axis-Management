@@ -109,6 +109,9 @@
                                 <option value="open" id="cnt-tasks-open">Open issues</option>
                                 <option value="resolved" id="cnt-tasks-resolved">Fixed</option>
                             </select>
+                            <select id="td-flt-maintask" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Main task" hidden>
+                                <option value="all">All main tasks</option>
+                            </select>
                             <select id="td-flt-handler" onchange="renderTasksTableRows(true)" class="ent-input axis-select-control" aria-label="Assignee">
                                 <option value="all">Everyone</option>
                             </select>

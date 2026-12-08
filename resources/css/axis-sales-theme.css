@@ -2250,3 +2250,7 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-profile-pen:hover { background: color-mix(in srgb, var(--sales-primary) 16%, transparent); color: var(--sales-signal); }
 .axis-profile-pen:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
 [data-profile-form][hidden], [data-profile-view][hidden] { display: none !important; }
+
+/* Main Task page: tasks of the product that are outside every main task */
+.axis-loose-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); border-radius: 12px; background: color-mix(in srgb, #f59e0b 9%, transparent); font-size: 12px; color: var(--sales-text); }
+.axis-loose-note[hidden] { display: none; }

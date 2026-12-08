@@ -31,7 +31,7 @@ class ImportProjectTasksRequest extends FormRequest
                 'extensions:csv,txt,tsv,xls,xlsx,ods',
                 'max:10240',
             ],
-            'main_task_id' => ['nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
+            'main_task_id' => [Rule::requiredIf(! $this->routeIs('*.import.preview')), 'nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
             'rows' => ['required_without:file', 'prohibits:file', 'array', 'min:1', 'max:5000'],
             'rows.*' => ['required', 'array'],
         ];
@@ -45,6 +45,8 @@ class ImportProjectTasksRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'main_task_id.required' => 'Choose the main task these tasks belong to.',
+            'main_task_id.exists' => 'Choose a main task of this product.',
             'file.required' => 'Choose a CSV, Excel, or text task list to import.',
             'file.extensions' => 'Upload a .csv, .tsv, .txt, .xls, .xlsx, or .ods task list.',
             'file.max' => 'Task list files may not be larger than 10 MB.',

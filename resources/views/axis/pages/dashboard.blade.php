@@ -63,6 +63,9 @@
                         </div>
                     </div>
 
+                    <!-- Tasks of the picked product that sit outside every main task: a way to find and delete them. Filled by renderMainTasksBoard(). -->
+                    <div id="mt-loose-note" class="axis-loose-note" hidden></div>
+
                     <!-- Project cards, filled by renderDashboardGroups(). Hidden for now: the page is a blank board. -->
                     <!-- Main tasks created so far, filled by renderMainTasksBoard() -->
                     <div id="main-tasks-board" class="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>

@@ -29,7 +29,7 @@ class StoreProjectTaskRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'main_task_id' => ['nullable', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
+            'main_task_id' => ['required', 'integer', Rule::exists('main_tasks', 'id')->where('module_id', $this->route('module')?->id)],
             'description' => ['nullable', 'string', 'max:10000'],
             'priority' => ['sometimes', Rule::enum(TaskPriority::class)],
             'start_date' => ['nullable', 'date'],
@@ -53,6 +53,8 @@ class StoreProjectTaskRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'main_task_id.required' => 'Choose the main task this task belongs to.',
+            'main_task_id.exists' => 'Choose a main task of this product.',
             'emp_id.required' => 'Choose who the task is assigned to.',
             'emp_id.exists' => 'Choose an active employee.',
             'assigned_by_id.exists' => 'Only an active leader can assign tasks.',

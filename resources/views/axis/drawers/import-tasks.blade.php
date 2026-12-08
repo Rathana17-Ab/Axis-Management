@@ -3,6 +3,10 @@
                description="Add up to 5,000 tasks to the product currently open in Task List. Upload a task list to preview it, or enter rows manually."
                submit="importProjectTasks(event)" submit-label="Import tasks" busy-label="Importing…">
     <x-axis.drawer.section title="Add task rows" description="CSV, Excel, and Google Sheets exports are supported. Common task-list headers and values are normalized automatically.">
+        <x-axis.drawer.field label="Main task" for="task-import-main-task" name="main_task_id" required span="full" hint="Every imported task is added to this main task of the product.">
+            <select id="task-import-main-task" class="axis-input" required></select>
+        </x-axis.drawer.field>
+
         <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
             <p class="text-xs leading-relaxed text-slate-400">
                 Match people by email or full name. A name or email that does not match one active person is left blank instead of blocking the import.

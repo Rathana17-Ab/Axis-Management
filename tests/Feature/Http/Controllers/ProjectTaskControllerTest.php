@@ -3,6 +3,7 @@
 use App\Enums\IssueStatus;
 use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
+use App\Models\MainTask;
 use App\Models\Module;
 use App\Models\ProjectTask;
 use App\Models\Role;
@@ -20,10 +21,11 @@ beforeEach(function () {
 describe('store', function () {
     it('creates a task at the end of the module list', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['name' => 'Ti Tong']);
         ProjectTask::factory()->for($module)->create(['sort_order' => 4]);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Audit Log Export',
             'description' => '*Export audit log',
             'emp_id' => $employee->id,
@@ -41,13 +43,14 @@ describe('store', function () {
 
     it('creates a task at 0% as not yet started unless a status is chosen', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Fresh', 'emp_id' => $employee->id])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Fresh', 'emp_id' => $employee->id])
             ->assertCreated()
             ->assertJsonPath('data.status', 'Not yet started');
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Chosen', 'emp_id' => $employee->id, 'status' => 'Finished'])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Chosen', 'emp_id' => $employee->id, 'status' => 'Finished'])
             ->assertCreated()
             ->assertJsonPath('data.status', 'Finished')
             ->assertJsonPath('data.progress', 100);
@@ -55,9 +58,10 @@ describe('store', function () {
 
     it('marks a task created at 100% progress as completed', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['name' => 'Ti Tong']);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Done already',
             'emp_id' => $employee->id,
             'progress' => 100,
@@ -66,9 +70,10 @@ describe('store', function () {
 
     it('logs the initial issue against the new task', function (?string $resolution, string $expectedStatus) {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['name' => 'Ti Tong']);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Login',
             'emp_id' => $employee->id,
             'initial_issue' => ['encountered' => 'Safari auto-submits the form', 'resolution' => $resolution],
@@ -83,9 +88,10 @@ describe('store', function () {
 
     it('returns 422 when the name and assignee are missing', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['name' => 'Ti Tong']);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'emp_id']);
     });
@@ -93,9 +99,10 @@ describe('store', function () {
     it('lets a non-leader add a task', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Allowed', 'emp_id' => $employee->id])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Allowed', 'emp_id' => $employee->id])
             ->assertCreated();
 
         expect($module->tasks()->count())->toBe(1);
@@ -105,6 +112,7 @@ describe('store', function () {
 describe('import', function () {
     it('imports valid CSV rows into the selected module in file order', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create([
             'name' => 'CSV Developer',
             'email' => 'csv-developer@example.com',
@@ -120,7 +128,7 @@ describe('import', function () {
             'Defaulted task,,csv-developer@example.com,,,,,,,',
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertCreated()
@@ -151,6 +159,7 @@ describe('import', function () {
 
     it('normalizes common task-list headers and values and resolves assignees by full name', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create([
             'name' => 'CSV Developer',
             'email' => 'csv-developer@example.com',
@@ -161,7 +170,7 @@ describe('import', function () {
             'Imported task,CSV Developer,Critical,Done,70%,12/04/2026,12/15/2026,3 hours,ignored',
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertCreated()
@@ -182,6 +191,7 @@ describe('import', function () {
 
     it('previews normalized XLSX task rows without creating tasks', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $spreadsheet = new Spreadsheet;
         $spreadsheet->getActiveSheet()->fromArray([
             ['Task Title', 'Priority', 'State', 'Progress', 'Due Date'],
@@ -214,6 +224,7 @@ describe('import', function () {
     it('lets non-leaders preview task lists', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
 
         $this->post(route('admin.api.tasks.import.preview', $module), [
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', "Task Name\nImported task"),
@@ -223,9 +234,10 @@ describe('import', function () {
 
     it('imports edited task rows entered manually', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['email' => 'manual-developer@example.com']);
 
-        $this->postJson(route('admin.api.tasks.import', $module), [
+        $this->postJson(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'rows' => [[
                 'name' => 'Manually entered task',
                 'assignee_email' => $employee->email,
@@ -243,6 +255,7 @@ describe('import', function () {
 
     it('imports every row and leaves an inactive or unknown assignee empty with a warning', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         User::factory()->create(['email' => 'active@example.com']);
         User::factory()->inactive()->create(['email' => 'inactive@example.com']);
         $csv = implode("\n", [
@@ -251,7 +264,7 @@ describe('import', function () {
             'Unmatched row,inactive@example.com',
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertCreated()
@@ -264,13 +277,14 @@ describe('import', function () {
 
     it('leaves an unreadable CSV date empty and still imports the task', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['email' => 'developer@example.com']);
         $csv = implode("\n", [
             'name,assignee_email,start_date',
             "Imported task,{$employee->email},2026-13-40",
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertCreated()
@@ -281,13 +295,14 @@ describe('import', function () {
     it('lets a non-leader import task CSV files', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['email' => 'developer@example.com']);
         $csv = implode("\n", [
             'name,assignee_email',
             "Imported task,{$employee->email}",
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertCreated();
@@ -300,13 +315,14 @@ describe('import', function () {
         $leader->roles()->attach(Role::factory()->create());
         $this->actingAs($leader);
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['email' => 'developer@example.com']);
         $csv = implode("\n", [
             'name,assignee_email',
             "Imported task,{$employee->email}",
         ]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', $csv),
         ], ['Accept' => 'application/json'])
             ->assertForbidden();
@@ -317,8 +333,9 @@ describe('import', function () {
     it('requires authentication to import task CSV files', function () {
         Auth::logout();
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
 
-        $this->postJson(route('admin.api.tasks.import', $module), [
+        $this->postJson(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.csv', "name,assignee_email\nTask,person@example.com"),
         ])->assertUnauthorized();
 
@@ -327,8 +344,9 @@ describe('import', function () {
 
     it('returns 422 when the uploaded file is not a spreadsheet or text list', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
 
-        $this->post(route('admin.api.tasks.import', $module), [
+        $this->post(route('admin.api.tasks.import', $module), ['main_task_id' => $mainTask->id,
             'file' => UploadedFile::fake()->createWithContent('tasks.pdf', "name,assignee_email\nTask,person@example.com"),
         ], ['Accept' => 'application/json'])
             ->assertUnprocessable()
@@ -341,10 +359,11 @@ describe('import', function () {
 describe('assignment', function () {
     it('records the leader who assigned the task', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $developer = User::factory()->create(['name' => 'Phal Kristar']);
         $leader = User::factory()->leader()->create(['name' => 'Maco Buntheoun']);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Sales pipeline report',
             'emp_id' => $developer->id,
             'assigned_by_id' => $leader->id,
@@ -362,9 +381,10 @@ describe('assignment', function () {
 
     it('lets a leader assign a task to themselves', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $leader = User::factory()->leader()->create(['name' => 'Lead One']);
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Own task',
             'emp_id' => $leader->id,
             'assigned_by_id' => $leader->id,
@@ -378,10 +398,11 @@ describe('assignment', function () {
 
     it('returns 422 when assigning to an inactive employee or by an inactive leader', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $formerDeveloper = User::factory()->inactive()->create();
         $formerLeader = User::factory()->leader()->inactive()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Sales pipeline report',
             'emp_id' => $formerDeveloper->id,
             'assigned_by_id' => $formerLeader->id,
@@ -397,10 +418,11 @@ describe('assignment', function () {
 
     it('returns 422 when the assigner is not a leader', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $developer = User::factory()->create();
         $anotherDeveloper = User::factory()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), [
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id,
             'name' => 'Not allowed',
             'emp_id' => $developer->id,
             'assigned_by_id' => $anotherDeveloper->id,
@@ -411,8 +433,9 @@ describe('assignment', function () {
 
     it('returns 422 for an assignee who does not exist', function () {
         $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Ghost', 'emp_id' => 999])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Ghost', 'emp_id' => 999])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['emp_id' => 'Choose an active employee.']);
     });
@@ -804,3 +827,43 @@ it('cycles issue statuses in prototype order', function (IssueStatus $from, Issu
     'investigating → resolved' => [IssueStatus::Investigating, IssueStatus::Resolved],
     'resolved → open' => [IssueStatus::Resolved, IssueStatus::Open],
 ]);
+
+describe('main task requirement', function () {
+    it('refuses a new task without a main task', function () {
+        $module = Module::factory()->create();
+        $employee = User::factory()->create();
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Loose', 'emp_id' => $employee->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('main_task_id');
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+
+    it('refuses a main task that belongs to another product', function () {
+        $module = Module::factory()->create();
+        $foreign = MainTask::factory()->create(['module_id' => Module::factory()->create()->id]);
+        $employee = User::factory()->create();
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.tasks.store', $module), ['name' => 'Wrong', 'emp_id' => $employee->id, 'main_task_id' => $foreign->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('main_task_id');
+    });
+
+    it('refuses an import without a main task but still previews a file without one', function () {
+        $module = Module::factory()->create();
+        $this->actingAs(User::factory()->leader()->create());
+
+        $this->postJson(route('admin.api.tasks.import', $module), ['rows' => [['Task Name' => 'Loose']]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('main_task_id');
+
+        $this->post(route('admin.api.tasks.import.preview', $module), [
+            'file' => UploadedFile::fake()->createWithContent('tasks.csv', "Task Name\nPreview only\n"),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        expect($module->tasks()->count())->toBe(0);
+    });
+});

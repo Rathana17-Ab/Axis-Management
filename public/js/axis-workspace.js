@@ -1334,6 +1334,12 @@ window.openProjectTaskList = function(projectId) {
     switchPage('task-detail');
 };
 
+/** From the Main Task page: open the product's whole task list already filtered to the tasks outside every main task. */
+window.openLooseTasks = function(productId) {
+    pendingTaskMainFilter = 'none';
+    openProjectTaskList(productId);
+};
+
 window.openModuleDetails = function(moduleId) {
     const found = projects.find(p => p.id === moduleId);
     if (found) {
@@ -2713,6 +2719,7 @@ window.duplicateTask = function(taskId) {
         if (el) el.value = value ?? '';
     };
     setValue('new-task-module', String(p.id));
+    syncNewTaskMainTaskSelect(t.mainTaskId);
     setValue('new-task-name', `${t.name} (copy)`);
     setValue('new-task-desc', t.description || '');
     setValue('new-task-priority', t.priority || 'High');
@@ -3108,6 +3115,15 @@ function renderMainTasksBoard() {
         subtitle.textContent = pickedName
             ? `${pickedName} · ${filteredMainTasks.length === productMainTasks.length ? plural(filteredMainTasks.length, 'main task') : `${filteredMainTasks.length} of ${plural(productMainTasks.length, 'main task')}`}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
             : 'Main tasks group the work of a product. Pick a product to see its main tasks.';
+    }
+    const looseNote = document.getElementById('mt-loose-note');
+    if (looseNote) {
+        const looseCount = (projects.find(p => p.id === pickedId)?.tasks || []).filter(t => !t.mainTaskId).length;
+        looseNote.hidden = looseCount === 0;
+        looseNote.innerHTML = looseCount
+            ? `<span><strong>${plural(looseCount, 'task')}</strong> of this product ${looseCount === 1 ? 'is' : 'are'} not in any main task.</span>
+               <button type="button" onclick="openLooseTasks(${pickedId})" class="btn-glass h-8 px-3 text-xs font-semibold">Review${canEditTaskList ? ' and delete' : ''}</button>`
+            : '';
     }
     const orphans = mainTasks.filter(mt => !mt.productIds.some(id => projects.some(p => p.id === id)));
     const gridClass = 'grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3';
@@ -5684,6 +5700,8 @@ window.resetTaskDetailFilters = function() {
     const sortSel = document.getElementById('td-flt-sort');
     const srch = document.getElementById('task-inline-search');
 
+    const mSel = document.getElementById('td-flt-maintask');
+    if (mSel) mSel.value = 'all';
     if (hSel) hSel.value = 'all';
     if (sSel) sSel.value = 'all';
     if (pSel) pSel.value = 'all';
@@ -5696,6 +5714,7 @@ window.resetTaskDetailFilters = function() {
 
 window.clearSingleTaskFilter = function(key) {
     if (key === 'issue') taskIssueFilter = 'all';
+    if (key === 'maintask') document.getElementById('td-flt-maintask').value = 'all';
     if (key === 'handler') document.getElementById('td-flt-handler').value = 'all';
     if (key === 'status') document.getElementById('td-flt-status').value = 'all';
     if (key === 'priority') document.getElementById('td-flt-priority').value = 'all';
@@ -5831,6 +5850,7 @@ window.openTaskImportDrawer = function() {
     if (errorList) errorList.replaceChildren();
     taskImportRows = [];
     taskImportIsManual = false;
+    fillMainTaskSelect(document.getElementById('task-import-main-task'), activeProjectId, activeMainTaskId);
     document.getElementById('task-import-table-panel')?.classList.add('hidden');
     document.getElementById('task-import-manual-toggle')?.classList.remove('hidden');
     updateTaskImportControls();
@@ -6034,13 +6054,19 @@ window.importProjectTasks = function(event) {
         document.getElementById('task-import-errors')?.classList.add('hidden');
         errorList?.replaceChildren();
 
+        const mainTaskId = Number(document.getElementById('task-import-main-task')?.value) || null;
+        if (!mainTaskId) {
+            showTaskImportErrors({ main_task_id: ['Choose the main task these tasks belong to. Create one for the product first if there is none.'] });
+            return;
+        }
+
         const moduleId = await AxisAPI.idOf(project);
 
         let response;
         try {
             response = await AxisAPI.request(AxisAPI.url('tasks.import', moduleId), 'POST', {
                 rows: taskImportRows.map(row => ({ ...row })),
-                main_task_id: activeMainTaskId || null
+                main_task_id: mainTaskId
             });
         } catch (error) {
             if (error?.status === 422 && error.body?.errors) {
@@ -6437,6 +6463,8 @@ window.renderTaskDetailPage = function() {
             progressCount.setAttribute('aria-label', progressCount.title);
         }
     }
+
+    syncTaskMainTaskFilter(p);
 
     // Populate Handler Filter Dropdown & Quick-Add Handler Select
     const hSelect = document.getElementById('td-flt-handler');
@@ -7063,6 +7091,8 @@ window.deleteTaskIssueNote = async function(taskId, issueId) {
 };
 
 function syncTaskFilterChipsUI(filteredCount, totalCount) {
+    const mSelect = document.getElementById('td-flt-maintask');
+    const mVal = mSelect && !mSelect.hidden ? mSelect.value : 'all';
     const hVal = document.getElementById('td-flt-handler')?.value || 'all';
     const sVal = document.getElementById('td-flt-status')?.value || 'all';
     const pVal = document.getElementById('td-flt-priority')?.value || 'all';
@@ -7075,6 +7105,9 @@ function syncTaskFilterChipsUI(filteredCount, totalCount) {
     const chips = [];
     if (taskIssueFilter !== 'all') {
         chips.push({ key: 'issue', label: `Show: ${{ running: 'Timer running', open: 'Open issues', resolved: 'Fixed' }[taskIssueFilter] || taskIssueFilter}` });
+    }
+    if (mVal !== 'all') {
+        chips.push({ key: 'maintask', label: `Main task: ${mSelect.selectedOptions[0]?.textContent.replace(/ \(\d+\)$/, '') || mVal}` });
     }
     if (hVal !== 'all') {
         chips.push({ key: 'handler', label: `Assignee: ${hVal}` });
@@ -7143,6 +7176,7 @@ function renderTasksTableRows(flashCard = false) {
     if (elOpen) elOpen.textContent = `Open issues (${openCount})`;
     if (elRes) elRes.textContent = `Fixed (${resCount})`;
 
+    const mVal = document.getElementById('td-flt-maintask')?.value || 'all';
     const hVal = document.getElementById('td-flt-handler')?.value || 'all';
     const sVal = document.getElementById('td-flt-status')?.value || 'all';
     const pVal = document.getElementById('td-flt-priority')?.value || 'all';
@@ -7155,6 +7189,7 @@ function renderTasksTableRows(flashCard = false) {
             taskIssueFilter === 'open' ? t.issues.some(i => i.status !== 'Resolved') :
             taskIssueFilter === 'resolved' ? (t.issues.length > 0 && t.issues.every(i => i.status === 'Resolved')) :
             true;
+        const matchM = mVal === 'all' || (mVal === 'none' ? !t.mainTaskId : String(t.mainTaskId) === mVal);
         const matchH = hVal === 'all' || t.handler === hVal;
         const matchS = sVal === 'all' || t.status === sVal;
         const matchP = pVal === 'all' || t.priority === pVal;
@@ -7162,7 +7197,7 @@ function renderTasksTableRows(flashCard = false) {
             t.name.toLowerCase().includes(inlineQuery) ||
             t.description.toLowerCase().includes(inlineQuery) ||
             t.handler.toLowerCase().includes(inlineQuery);
-        return matchIssue && matchH && matchS && matchP && matchSearch;
+        return matchIssue && matchM && matchH && matchS && matchP && matchSearch;
     });
 
     // Apply Sort Order
@@ -7213,7 +7248,7 @@ function renderTasksTableRows(flashCard = false) {
     const pagedTasks = AxisPager.page('tasks', filteredTasks, {
         anchor: cardsWrap || tbody.closest('table')?.parentElement,
         rerender: renderTasksTableRows,
-        signature: JSON.stringify([activeProjectId, activeMainTaskId, taskIssueFilter, hVal, sVal, pVal, sortVal, inlineQuery]),
+        signature: JSON.stringify([activeProjectId, activeMainTaskId, taskIssueFilter, mVal, hVal, sVal, pVal, sortVal, inlineQuery]),
     });
 
     // Render Bento Card Grid View if active
@@ -8218,6 +8253,43 @@ window.deleteTaskRow = async function(taskId) {
         }));
 };
 
+/** Set by "Review" on the Main Task page so the task page opens already showing the tasks outside every main task. */
+let pendingTaskMainFilter = null;
+
+/** The task page's Main task filter: only offered on the whole-product list, with a "No main task" choice. */
+function syncTaskMainTaskFilter(product) {
+    const select = document.getElementById('td-flt-maintask');
+    if (!select) return;
+    const options = mainTasks.filter(mt => mt.productIds.includes(product.id));
+    const looseCount = (product.tasks || []).filter(t => !t.mainTaskId).length;
+    const previous = pendingTaskMainFilter ?? select.value;
+    pendingTaskMainFilter = null;
+    select.innerHTML = '<option value="all">All main tasks</option>'
+        + (looseCount ? `<option value="none">No main task (${looseCount})</option>` : '')
+        + options.map(mt => `<option value="${mt.id}">${escapeHtml(mt.name)}</option>`).join('');
+    select.value = [...select.options].some(o => o.value === previous) ? previous : 'all';
+    select.hidden = Boolean(activeMainTaskId) || (!options.length && !looseCount);
+    if (select.hidden) select.value = 'all';
+}
+
+/** Fill a "Main task" select with the main tasks of one product. A task can't be added until one exists. */
+function fillMainTaskSelect(select, productId, preferredId = null) {
+    if (!select) return;
+    const options = mainTasks.filter(mt => mt.productIds.includes(productId));
+    select.innerHTML = options.length
+        ? options.map(mt => `<option value="${mt.id}">${escapeHtml(mt.name)}</option>`).join('')
+        : '<option value="" disabled selected>No main task yet. Create one for this product first.</option>';
+    if (options.some(mt => mt.id === Number(preferredId))) select.value = String(preferredId);
+}
+
+/** New task drawer: the main task choices follow the chosen product; inside a main task's list it starts on that one. */
+window.syncNewTaskMainTaskSelect = function(preferredId = null) {
+    const select = document.getElementById('new-task-main-task');
+    const productId = Number(document.getElementById('new-task-module')?.value) || activeProjectId;
+    const scoped = activePageId === 'task-detail' && productId === activeProjectId ? activeMainTaskId : null;
+    fillMainTaskSelect(select, productId, preferredId ?? (Number(select?.value) || scoped));
+};
+
 /** New task drawer: list every module (new ones included) and preselect the one being viewed. */
 function syncNewTaskModuleSelect() {
     const select = document.getElementById('new-task-module');
@@ -8226,6 +8298,7 @@ function syncNewTaskModuleSelect() {
         `<option value="${m.id}">${escapeHtml(m.code)} — ${escapeHtml(m.name)}${m.projectName ? ` (${escapeHtml(m.projectName)})` : ''}</option>`
     ).join('');
     if (projects.some(m => m.id === activeProjectId)) select.value = String(activeProjectId);
+    syncNewTaskMainTaskSelect();
 }
 
 // =====================================================================
@@ -8339,6 +8412,12 @@ window.handleCreateTask = function(e) {
         return;
     }
 
+    const mainTaskId = Number(document.getElementById('new-task-main-task')?.value) || null;
+    if (!mainTaskId) {
+        AxisDrawer.showErrors('modal-create-task', { main_task_id: ['Choose the main task this task belongs to. Create one for the product first if there is none.'] });
+        return;
+    }
+
     const prog = normalizeProgress(document.getElementById('new-task-progress').value) ?? 0;
     const initEnc = (document.getElementById('new-task-issue-enc')?.value || '').trim();
     const initFix = (document.getElementById('new-task-issue-fix')?.value || '').trim();
@@ -8353,7 +8432,7 @@ window.handleCreateTask = function(e) {
             deadline: document.getElementById('new-task-end').value || null,
             emp_id: Number(document.getElementById('new-task-handler').value) || null,
             assigned_by_id: Number(document.getElementById('new-task-assigned-by')?.value) || null,
-            main_task_id: activePageId === 'task-detail' && p.id === activeProjectId ? activeMainTaskId : null,
+            main_task_id: mainTaskId,
             status: prog === 100 ? 'Finished' : document.getElementById('new-task-status').value,
             progress: prog,
             est_hours: parseFloat(document.getElementById('new-task-est').value) || 8,

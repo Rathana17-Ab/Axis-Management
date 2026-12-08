@@ -4,11 +4,14 @@
                submit="handleCreateTask(event)" submit-label="Create task">
     <x-axis.drawer.section title="Task">
         <x-axis.drawer.field label="Product" for="new-task-module" name="module" required span="full" hint="The task is added to this product's task list.">
-            <select id="new-task-module" class="axis-input" required>
+            <select id="new-task-module" class="axis-input" required onchange="syncNewTaskMainTaskSelect()">
                 @foreach ($projects->sortBy('code') as $moduleOption)
                     <option value="{{ $moduleOption->id }}">{{ $moduleOption->code }} — {{ $moduleOption->name }}{{ $moduleOption->project ? ' ('.$moduleOption->project->name.')' : '' }}</option>
                 @endforeach
             </select>
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Main task" for="new-task-main-task" name="main_task_id" required span="full" hint="Every task belongs to a main task of the product.">
+            <select id="new-task-main-task" class="axis-input" required></select>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Task name" for="new-task-name" name="name" required span="full">
             <input type="text" id="new-task-name" placeholder="e.g. Forgot password page" class="axis-input" required maxlength="255">
