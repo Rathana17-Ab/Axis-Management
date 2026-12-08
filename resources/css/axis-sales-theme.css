@@ -2305,3 +2305,69 @@ html:not(.dark) .axis-overall__value { color: #0f2346; }
     .axis-overall { display: grid; grid-template-columns: 1fr 1fr; row-gap: 0.75rem; }
     .axis-overall__item, .axis-overall__item:first-child { padding: 0 0.25rem; border-left: 0; }
 }
+
+/* Team list opened from a card's Team (AxisTeamPopover): everyone on the team, one per line. */
+.axis-team-trigger { cursor: pointer; background: transparent; border: 0; padding: 0; color: inherit; font: inherit; border-radius: 10px; }
+.axis-team-trigger:hover { filter: brightness(1.15); }
+.axis-team-trigger:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.axis-team-pop {
+    position: fixed;
+    z-index: 100000;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 11rem;
+    max-width: min(20rem, calc(100vw - 20px));
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--sales-border);
+    border-radius: 14px;
+    background: var(--axis-menu-bg);
+    color: var(--sales-text);
+    box-shadow: var(--sales-shadow);
+    scrollbar-width: thin;
+}
+.axis-team-pop__title { padding: 2px 6px 6px; font-size: 11px; color: #94a3b8; }
+.axis-team-pop ul { margin: 0; padding: 0; list-style: none; }
+.axis-team-pop li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 6px; border-radius: 8px; font-size: 13px; }
+.axis-team-pop li:hover { background: rgba(148, 163, 184, 0.12); }
+
+/* Main task card, second pass: a flat progress line and one aligned list of people (replaces the boxed ring and avatar grid). */
+.axis-maintask__progress-flat { display: grid; gap: 7px; }
+.axis-maintask__progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; color: #94a3b8; }
+.axis-maintask__progress-top strong { font-size: 13px; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.axis-maintask__track { height: 6px; overflow: hidden; border-radius: 999px; background: rgba(148, 163, 184, 0.2); }
+.axis-maintask__track > span { display: block; height: 100%; border-radius: inherit; background: var(--mt-accent); transition: width 0.3s ease; }
+
+.axis-maintask__facts {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 9px 12px;
+    margin: auto 0 0;
+    padding-top: 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    font-size: 13px;
+}
+.axis-maintask__facts dt { margin: 0; font-size: 12px; color: #94a3b8; }
+.axis-maintask__facts dd { display: flex; min-width: 0; margin: 0; color: #e2e8f0; font-weight: 500; }
+.axis-maintask__facts dd > .truncate { min-width: 0; }
+.axis-maintask__who { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.axis-maintask__none { color: #64748b; font-weight: 400; }
+.axis-maintask__team { display: flex; min-width: 0; max-width: 100%; align-items: center; gap: 6px; text-align: left; color: inherit; }
+.axis-maintask__more { flex: none; border-radius: 999px; background: rgba(56, 189, 248, 0.14); padding: 0 7px; font-size: 11px; font-weight: 600; line-height: 18px; color: #7dd3fc; }
+html:not(.dark) .axis-maintask__facts dd { color: #1e293b; }
+html:not(.dark) .axis-maintask__progress-top strong { color: #0f172a; }
+.axis-maintask__who > span:first-child:not(.truncate) { font-size: 9px; }
+
+/* Main task card, third pass: built like the product card (stat tiles, ring, footer actions). */
+.axis-maintask__tile-btn { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.axis-maintask__tile-btn:hover { border-color: rgba(56, 189, 248, 0.45); }
+.axis-maintask__tile-btn:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.axis-maintask__tile-priority { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.axis-maintask__tile-priority select {
+    background: transparent; border: 0; padding: 0 14px 0 0; margin: 0; color: inherit; font: inherit; cursor: pointer; outline: none; color-scheme: dark;
+}
+.axis-maintask__tile-priority select option { background: #0f294c; color: #f1f5f9; }
+.axis-maintask__tile-priority:focus-within { outline: 2px solid #38bdf8; outline-offset: 2px; border-radius: 4px; }
+.axis-row-actions .axis-maintask__star { margin: 0 6px 0 0; font-size: 14px; }
+.dash-module-card .axis-maintask__desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; }

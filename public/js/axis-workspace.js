@@ -3153,79 +3153,78 @@ function renderMainTasksBoard() {
         const name = escapeHtml(mt.name);
         const allDone = tasks.length > 0 && doneCount === tasks.length;
         const progressEnabled = !isVideoMainTask(mt);
-        const person = (label, personName, personId, tone = null) => `
-            <div class="axis-maintask__person">
-                ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8', tone) : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
-                <div class="min-w-0">
-                    <div class="axis-maintask__label">${label}</div>
-                    <div class="truncate text-sm font-medium ${personName ? (tone ? tone.split(' ').pop() : 'text-slate-100') : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
-                </div>
-            </div>`;
+        const personValue = (personName, personId, tone = null) => personName
+            ? `<span class="axis-maintask__who">${personAvatarHtml(personName, personId, 'w-5 h-5', tone)}<span class="truncate">${escapeHtml(personName)}</span></span>`
+            : '<span class="axis-maintask__none">Not set</span>';
+        const fact = (label, valueHtml) => `<dt>${label}</dt><dd>${valueHtml}</dd>`;
         const productLead = mods.map(m => m.manager).find(Boolean) || null;
         const productTeam = [...new Set(mods.flatMap(m => (m.team || []).filter(member => member && member !== m.manager)))];
-        const teamText = productTeam.length ? `${productTeam.slice(0, 2).join(', ')}${productTeam.length > 2 ? ` +${productTeam.length - 2}` : ''}` : 'Not set';
-        const teamCell = `
-            <div class="axis-maintask__person" title="${escapeHtml(productTeam.join(', '))}">
-                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[11px] text-slate-300" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>
+        const teamValue = productTeam.length
+            ? `<button type="button" class="axis-team-trigger axis-maintask__team" data-team="${escapeHtml(JSON.stringify(productTeam))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${productTeam.length})"><span class="truncate">${escapeHtml(productTeam.slice(0, 2).join(', '))}</span>${productTeam.length > 2 ? `<span class="axis-maintask__more">+${productTeam.length - 2}</span>` : ''}</button>`
+            : '<span class="axis-maintask__none">Not set</span>';
+        const factsHtml = [
+            fact('Assigned by', personValue(mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))),
+            fact('Assignee', personValue(mt.assignedTo, mt.assignedToId)),
+            fact('Lead', personValue(productLead, null, avatarToneFor(productLead))),
+            fact('Team', teamValue),
+            fact('Priorities by', `<span class="truncate">${PRIO_BY_NAMES}</span>`),
+        ].join('');
+        const statusKey = mt.status === 'Finished' ? 'finished' : mt.status === 'Not yet started' ? 'not-started' : 'processing';
+        const ringTone = { finished: 'text-emerald-400', 'not-started': 'text-amber-400', processing: 'text-sky-400' }[statusKey];
+        const ringCircumference = 2 * Math.PI * 20;
+        const ringOffset = ringCircumference * (1 - Math.min(100, Math.max(0, pct)) / 100);
+        const statusStyle = PROJECT_STATUS_STYLES[mt.status] || PROJECT_STATUS_STYLES['Processing'];
+        const flag = `<i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>`;
+        const dateTile = (label, value, note = '') => {
+            const body = `<div class="text-[10px] text-slate-400">${label}</div>
+                <div class="mt-0.5 font-semibold text-white truncate">${value}</div>${note}`;
+            return canEditTaskList
+                ? `<button type="button" class="dash-card-stat axis-maintask__tile-btn" onclick="event.stopPropagation(); openMainTaskSchedulePicker(${mt.id}, this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" title="Change start date and deadline" aria-label="Change ${label.toLowerCase()} of ${name}">${body}</button>`
+                : `<div class="dash-card-stat">${body}</div>`;
+        };
+        const priorityValue = canEditTaskList
+            ? `<label class="axis-maintask__tile-priority" onclick="event.stopPropagation()" title="Change priority">${flag}<select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High', 'Medium', 'Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`
+            : `<span class="inline-flex items-center gap-1.5">${flag}${escapeHtml(mt.priority)}</span>`;
+        const open = `openMainTask(${mt.id})`;
+        return `<article class="axis-list-card dash-module-card dash-module-card--${statusKey} flex min-w-0 flex-col" style="--mt-accent:${accent}" role="button" tabindex="0"
+                 onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}" aria-label="Open ${name}">
+            <div class="flex items-start justify-between gap-3 min-w-0">
                 <div class="min-w-0">
-                    <div class="axis-maintask__label">Team</div>
-                    <div class="truncate text-sm font-medium ${productTeam.length ? 'text-slate-100' : 'text-slate-500'}">${escapeHtml(teamText)}</div>
+                    <span class="block truncate text-[11px] text-slate-400">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span>
+                    <h3 class="mt-1 text-[15px] font-semibold leading-snug text-white truncate" title="${name}">${name}</h3>
+                    <div class="mt-1.5">${canEditTaskList
+                        ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
+                        : `<span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}">${escapeHtml(mt.status)}</span>`}</div>
                 </div>
-            </div>`;
-        return `<article class="ent-card axis-maintask" style="--mt-accent:${accent}" tabindex="0" role="link" aria-label="Open ${name}"
-            onclick="openMainTask(${mt.id})" onkeydown="if (event.key === 'Enter' && event.target === this) openMainTask(${mt.id})">
-            <div class="axis-maintask__head">
-                <span class="axis-maintask__icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
-                <div class="min-w-0 flex-1">
-                    <h2 class="axis-maintask__title" title="${name}">${name}</h2>
-                    <p class="axis-maintask__product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
-                    <p class="axis-maintask__product"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">${PRIO_BY_NOTE}</span></p>
+                ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
+                    <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
+                    <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="${ringCircumference}" stroke-dashoffset="${ringOffset}" stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
+                    <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
+                </svg>` : ''}
+            </div>
+            <p class="axis-maintask__desc mt-3 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
+            <div class="mt-4 mb-4 grid grid-cols-2 gap-2 text-xs">
+                <div class="dash-card-stat">
+                    <div class="text-[10px] text-slate-400">Tasks done</div>
+                    <div class="mt-0.5 font-semibold text-white"><span class="text-sm">${doneCount}</span><span class="text-slate-400"> / ${tasks.length}</span></div>
                 </div>
-                <div class="axis-maintask__actions" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
+                <div class="dash-card-stat">
+                    <div class="text-[10px] text-slate-400">Priority</div>
+                    <div class="mt-0.5 font-semibold text-white">${priorityValue}</div>
+                </div>
+                ${dateTile('Start date', mt.startDate ? escapeHtml(shortDate(mt.startDate)) : 'Not set')}
+                ${dateTile('Deadline', mt.deadline ? escapeHtml(shortDate(mt.deadline)) : 'Not set', mt.deadline ? `<div class="truncate text-[10px] ${due.cls}">${escapeHtml(due.text)}</div>` : '')}
+            </div>
+            <dl class="axis-maintask__facts">${factsHtml}</dl>
+            <div class="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                <div class="axis-row-actions" role="group" aria-label="Actions for ${name}" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                     <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
-                    <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-maintask__action" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></button>
-                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-maintask__action" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
-                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-maintask__action axis-maintask__action--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>` : ''}
+                    <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-row-btn" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
+                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
+                    <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
                 </div>
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300" aria-hidden="true">Open tasks <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
             </div>
-            <div class="axis-maintask__meta">
-                ${canEditTaskList
-                    ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
-                    : `<span class="axis-maintask__status">${escapeHtml(mt.status)}</span>`}
-                                ${canEditTaskList
-                    ? `<label class="axis-maintask__pill axis-maintask__pill--edit" onclick="event.stopPropagation()" title="Change priority"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i><select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High','Medium','Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v} priority</option>`).join('')}</select></label>`
-                    : `<span class="axis-maintask__pill"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>`}
-            </div>
-            <div class="axis-maintask__dates">
-                ${canEditTaskList
-                    ? `<button type="button" class="axis-maintask__date-edit" onclick="event.stopPropagation(); openMainTaskSchedulePicker(${mt.id}, this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" title="Change start date and deadline" aria-label="Change dates of ${name}">
-                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                        <span class="axis-maintask__date-value" title="Start date">${mt.startDate ? shortDate(mt.startDate) : 'No start'}</span>
-                        <i class="fa-solid fa-arrow-right axis-maintask__date-arrow" aria-hidden="true"></i>
-                        <span class="axis-maintask__date-value ${due.cls}" title="Deadline">${mt.deadline ? shortDate(mt.deadline) : 'No deadline'}</span>
-                    </button>`
-                    : `<i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                       <span class="axis-maintask__date-value" title="Start date">${mt.startDate ? shortDate(mt.startDate) : 'No start'}</span>
-                       <i class="fa-solid fa-arrow-right axis-maintask__date-arrow" aria-hidden="true"></i>
-                       <span class="axis-maintask__date-value ${due.cls}" title="Deadline">${mt.deadline ? shortDate(mt.deadline) : 'No deadline'}</span>`}
-                ${mt.deadline ? `<span class="axis-maintask__date-note ${due.cls}">${escapeHtml(due.text)}</span>` : ''}
-            </div>
-            ${progressEnabled ? `
-            <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
-            <div class="axis-maintask__progress">
-                <div class="axis-maintask__ring" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
-                    <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="axis-maintask__ring-track" cx="18" cy="18" r="15.5"/><circle class="axis-maintask__ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
-                    <span class="axis-maintask__percent">${pct}%</span>
-                </div>
-                <div class="min-w-0">
-                    <div class="text-sm font-semibold text-slate-100">Progress</div>
-                    <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
-                </div>
-            </div>` : `
-            <div class="axis-maintask__notes">
-                ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
-            </div>`}
-            <div class="axis-maintask__people">${person('Lead', productLead, null, avatarToneFor(productLead))}${teamCell}${person('Assignee', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
@@ -5296,8 +5295,8 @@ function moduleEditDeleteButtonsHtml(p) {
  * The product card shown on the Products page's Cards view (the card Project used to list):
  * progress ring, stats, priority chips, lead, who assigned the tasks, and the action buttons.
  */
-/** Fixed note shown on the product and main task cards: who sets the priorities. */
-const PRIO_BY_NOTE = 'Prio by Madam, CTO, Team';
+/** Fixed names shown as "Priorities by" on the product and main task cards. */
+const PRIO_BY_NAMES = 'Madam, CTO, Team';
 
 function productCardHtml(m) {
     const openIssueCount = prod => (prod.tasks || []).reduce(
@@ -5379,17 +5378,19 @@ function productCardHtml(m) {
             </div>
 
             <dl class="mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-white/[0.06] pt-4 text-xs">
-                <dt class="text-slate-400">Prio by</dt>
-                <dd class="truncate text-slate-200">${PRIO_BY_NOTE.replace('Prio by ', '')}</dd>
+                <dt class="text-slate-400">Priorities by</dt>
+                <dd class="truncate text-slate-200">${PRIO_BY_NAMES}</dd>
                 <dt class="text-slate-400">Lead</dt>
                 <dd class="flex min-w-0 items-center gap-2">
                     <span class="w-6 h-6 rounded-full ${leadTone} text-[10px] font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(m.manager))}</span>
                     <span class="${leadTextTone} font-medium truncate" title="${escapeHtml(m.manager || '')}">${escapeHtml(m.manager || 'Not set')}</span>
                 </dd>
                 <dt class="self-start pt-0.5 text-slate-400">Team</dt>
-                <dd class="flex min-w-0 flex-wrap gap-1.5">${teamNames.length
-                    ? teamNames.slice(0, 3).map(member => `<span class="max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-slate-200" title="${escapeHtml(member)}">${escapeHtml(member)}</span>`).join('')
-                        + (teamNames.length > 3 ? `<span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-300" title="${escapeHtml(teamNames.slice(3).join(', '))}">+${teamNames.length - 3} more</span>` : '')
+                <dd class="min-w-0">${teamNames.length
+                    ? `<button type="button" class="axis-team-trigger flex min-w-0 max-w-full flex-wrap gap-1.5 text-left" data-team="${escapeHtml(JSON.stringify(teamNames))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${teamNames.length})">`
+                        + teamNames.slice(0, 3).map(member => `<span class="max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-slate-200">${escapeHtml(member)}</span>`).join('')
+                        + (teamNames.length > 3 ? `<span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-300">+${teamNames.length - 3} more</span>` : '')
+                        + '</button>'
                     : '<span class="text-slate-500">Not set</span>'}</dd>
                 <dt class="self-start pt-0.5 text-slate-400">Assigned by</dt>
                 <dd class="flex min-w-0 flex-wrap gap-1.5">${productAssignersHtml(tasks)}</dd>
@@ -8732,6 +8733,59 @@ window.renderReportsPage = function() {
     renderReportsIssueFeed();
 };
 
+/**
+ * Small list of everyone on a team, opened by clicking or tapping a card's Team (the full list is in its data-team).
+ * One list at a time; it closes on an outside tap, Escape, scrolling or resizing.
+ */
+const AxisTeamPopover = (() => {
+    let pop = null;
+    let trigger = null;
+
+    function close() {
+        if (!pop) return;
+        pop.remove();
+        pop = null;
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        trigger = null;
+    }
+
+    function open(button) {
+        close();
+        let names = [];
+        try { names = JSON.parse(button.dataset.team || '[]'); } catch (error) { names = []; }
+        if (!names.length) return;
+        trigger = button;
+        pop = document.createElement('div');
+        pop.className = 'axis-team-pop';
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', 'Team members');
+        pop.innerHTML = `<div class="axis-team-pop__title">Team · ${names.length}</div>
+            <ul>${names.map(name => `<li>${personAvatarHtml(name, null, 'w-6 h-6')}<span class="truncate">${escapeHtml(name)}</span></li>`).join('')}</ul>`;
+        document.body.appendChild(pop);
+        button.setAttribute('aria-expanded', 'true');
+
+        const rect = button.getBoundingClientRect();
+        const margin = 10;
+        const below = window.innerHeight - rect.bottom - margin;
+        const openUp = below < Math.min(pop.offsetHeight, 200) && rect.top > below;
+        pop.style.maxHeight = Math.max(120, openUp ? rect.top - margin - 6 : below - 6) + 'px';
+        const top = openUp ? rect.top - 6 - pop.offsetHeight : rect.bottom + 6;
+        pop.style.top = Math.max(margin, top) + 'px';
+        pop.style.left = Math.max(margin, Math.min(rect.left, window.innerWidth - pop.offsetWidth - margin)) + 'px';
+    }
+
+    document.addEventListener('pointerdown', event => {
+        if (pop && !pop.contains(event.target) && !(trigger && trigger.contains(event.target))) close();
+    }, true);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && pop) close(); });
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', event => { if (pop && !pop.contains(event.target)) close(); }, true);
+
+    return { toggle: button => (trigger === button ? close() : open(button)) };
+})();
+
+window.toggleTeamPopover = button => AxisTeamPopover.toggle(button);
+
 /** Open or close the "Latest issues & fixes" list under the reports. Closed until asked for. */
 window.toggleReportsIssues = function() {
     const body = document.getElementById('reports-issues-body');
@@ -8783,8 +8837,8 @@ function renderReportsIssueFeed() {
                 <span class="block truncate text-xs text-slate-400">${escapeHtml(item.moduleName)}</span>
             </span>
             <span class="min-w-0 space-y-0.5 text-xs">
-                <span class="flex gap-2"><span class="w-8 shrink-0 text-slate-500">Issue</span><span class="truncate text-slate-200" title="${escapeHtml(item.encountered)}">${escapeHtml(item.encountered)}</span></span>
-                <span class="flex gap-2"><span class="w-8 shrink-0 text-slate-500">Fix</span><span class="truncate ${item.resolution ? 'text-slate-300' : 'text-slate-500'}" title="${escapeHtml(item.resolution || '')}">${escapeHtml(item.resolution || 'Not fixed yet')}</span></span>
+                <span class="flex items-center gap-2" title="Issue"><i class="fa-solid fa-circle-exclamation w-3 shrink-0 text-[10px] text-amber-300/80" aria-hidden="true"></i><span class="sr-only">Issue: </span><span class="truncate text-slate-200" title="${escapeHtml(item.encountered)}">${escapeHtml(item.encountered)}</span></span>
+                <span class="flex items-center gap-2" title="Fix"><i class="fa-solid fa-wrench w-3 shrink-0 text-[10px] ${item.resolution ? 'text-emerald-300/80' : 'text-slate-600'}" aria-hidden="true"></i><span class="sr-only">Fix: </span><span class="truncate ${item.resolution ? 'text-slate-300' : 'text-slate-500'}" title="${escapeHtml(item.resolution || '')}">${escapeHtml(item.resolution || 'Not fixed yet')}</span></span>
             </span>
             <span class="flex items-center gap-2 text-xs md:flex-col md:items-end md:gap-0.5">
                 <span class="inline-flex items-center gap-1.5 font-medium ${fixed ? 'text-emerald-300' : 'text-amber-300'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${fixed ? 'Fixed' : 'Open'}</span>

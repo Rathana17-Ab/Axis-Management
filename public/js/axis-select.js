@@ -167,6 +167,23 @@
         if (isOpen()) close(false);
     }, true);
 
+    // A tap with a finger or pen opens the browser's own list from the touch itself, which a mousedown
+    // handler cannot cancel. Cancelling the tap at touchend (when it was not a scroll) stops it, and the
+    // themed menu opens instead.
+    let touchMoved = false;
+    document.addEventListener('touchstart', () => { touchMoved = false; }, { capture: true, passive: true });
+    document.addEventListener('touchmove', () => { touchMoved = true; }, { capture: true, passive: true });
+    document.addEventListener('touchend', event => {
+        const target = event.target;
+        if (touchMoved || !event.cancelable) return;
+        if (menu && target instanceof Node && menu.contains(target)) return;
+        if (!isEligible(target)) return;
+        event.preventDefault();
+        const wasOpen = isOpen() && owner === target;
+        target.focus({ preventScroll: true });
+        if (wasOpen) close(false); else open(target);
+    }, { capture: true, passive: false });
+
     document.addEventListener('click', event => {
         if (!menu || !(event.target instanceof Node) || !menu.contains(event.target)) return;
         const item = event.target.closest('.axis-select-menu__item');
@@ -222,7 +239,8 @@
 
         const target = event.target;
         if (!isEligible(target)) return;
-        if (event.key === 'Enter' || event.key === ' ' || (event.key === 'ArrowDown' && event.altKey)) {
+        // F4 and Alt+Up also open the browser's own list, so they are taken over too.
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'F4' || ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && event.altKey)) {
             event.preventDefault();
             open(target);
         }
