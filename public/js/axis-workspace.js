@@ -3154,27 +3154,26 @@ function renderMainTasksBoard() {
         const allDone = tasks.length > 0 && doneCount === tasks.length;
         const progressEnabled = !isVideoMainTask(mt);
         const personValue = (personName, personId, tone = null) => personName
-            ? `<span class="axis-maintask__who">${personAvatarHtml(personName, personId, 'w-5 h-5', tone)}<span class="truncate ${tone ? (tone.split(' ').find(cls => cls.startsWith('text-')) || '') : ''}">${escapeHtml(personName)}</span></span>`
+            ? `<span class="axis-maintask__who">${personAvatarHtml(personName, personId, 'w-6 h-6', tone)}<span class="truncate ${tone ? (tone.split(' ').find(cls => cls.startsWith('text-')) || '') : ''}">${escapeHtml(personName)}</span></span>`
             : '<span class="axis-maintask__none">Not set</span>';
         const fact = (label, valueHtml) => `<dt>${label}</dt><dd>${valueHtml}</dd>`;
         const productLead = mods.map(m => m.manager).find(Boolean) || null;
         const productTeam = [...new Set(mods.flatMap(m => (m.team || []).filter(member => member && member !== m.manager)))];
         const teamValue = productTeam.length
-            ? `<button type="button" class="axis-team-trigger axis-maintask__team" data-team="${escapeHtml(JSON.stringify(productTeam))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${productTeam.length})"><span class="truncate">${escapeHtml(productTeam.slice(0, 2).join(', '))}</span>${productTeam.length > 2 ? `<span class="axis-maintask__more">+${productTeam.length - 2}</span>` : ''}</button>`
+            ? `<button type="button" class="axis-team-trigger axis-maintask__team" data-team="${escapeHtml(JSON.stringify(productTeam))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${productTeam.length})"><span class="axis-maintask__stack">${productTeam.slice(0, 4).map(member => personAvatarHtml(member, null, 'w-6 h-6')).join('')}${productTeam.length > 4 ? `<span class="axis-maintask__more">+${productTeam.length - 4}</span>` : ''}</span><span class="truncate text-slate-300">${plural(productTeam.length, 'member')}</span></button>`
             : '<span class="axis-maintask__none">Not set</span>';
         const factsHtml = [
             fact('Assigned by', personValue(mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))),
             fact('Assignee', personValue(mt.assignedTo, mt.assignedToId)),
             fact('Lead', personValue(productLead, null, leaderToneFor(teamMembers.find(member => member.position === 'leader' && member.name === productLead)?.id) || avatarToneFor(productLead))),
             fact('Team', teamValue),
-            fact('Priorities by', `<span class="truncate">${PRIO_BY_NAMES}</span>`),
         ].join('');
         const statusKey = mt.status === 'Finished' ? 'finished' : mt.status === 'Not yet started' ? 'not-started' : 'processing';
         const ringTone = { finished: 'text-emerald-400', 'not-started': 'text-amber-400', processing: 'text-sky-400' }[statusKey];
         const ringCircumference = 2 * Math.PI * 20;
         const ringOffset = ringCircumference * (1 - Math.min(100, Math.max(0, pct)) / 100);
         const statusStyle = PROJECT_STATUS_STYLES[mt.status] || PROJECT_STATUS_STYLES['Processing'];
-        const flag = `<i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>`;
+        const priorityTone = PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium;
         const dateTile = (label, value, note = '') => {
             const body = `<div class="text-[10px] text-slate-400">${label}</div>
                 <div class="mt-0.5 font-semibold text-white truncate">${value}</div>${note}`;
@@ -3182,17 +3181,20 @@ function renderMainTasksBoard() {
                 ? `<button type="button" class="dash-card-stat axis-maintask__tile-btn" onclick="event.stopPropagation(); openMainTaskSchedulePicker(${mt.id}, this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" title="Change start date and deadline" aria-label="Change ${label.toLowerCase()} of ${name}">${body}</button>`
                 : `<div class="dash-card-stat">${body}</div>`;
         };
-        const priorityValue = canEditTaskList
-            ? `<label class="axis-maintask__tile-priority" onclick="event.stopPropagation()" title="Change priority">${flag}<select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High', 'Medium', 'Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`
-            : `<span class="inline-flex items-center gap-1.5">${flag}${escapeHtml(mt.priority)}</span>`;
+        const priorityBody = `<div class="text-[10px] text-slate-400">Priority</div>
+            <div class="mt-0.5 font-semibold ${priorityTone}">${escapeHtml(mt.priority)}</div>`;
+        const priorityTile = canEditTaskList
+            ? `<div class="dash-card-stat axis-maintask__tile-select" onclick="event.stopPropagation()" title="Change priority">${priorityBody}<select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High', 'Medium', 'Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`
+            : `<div class="dash-card-stat">${priorityBody}</div>`;
         const open = `openMainTask(${mt.id})`;
         return `<article class="axis-list-card dash-module-card dash-module-card--${statusKey} flex min-w-0 flex-col" style="--mt-accent:${accent}" role="button" tabindex="0"
                  onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}" aria-label="Open ${name}">
             <div class="flex items-start justify-between gap-3 min-w-0">
                 <div class="min-w-0">
-                    <span class="block truncate text-[11px] text-slate-400">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span>
-                    <h3 class="mt-1 text-[15px] font-semibold leading-snug text-white truncate" title="${name}">${name}</h3>
-                    <div class="mt-1.5">${canEditTaskList
+                    <h3 class="text-[15px] font-semibold leading-snug text-white truncate" title="${name}">${name}</h3>
+                    <p class="axis-card-sub mt-1" title="Product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
+                    <p class="axis-card-sub"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">Priorities by ${PRIO_BY_NAMES}</span></p>
+                    <div class="mt-3">${canEditTaskList
                         ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
                         : `<span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}">${escapeHtml(mt.status)}</span>`}</div>
                 </div>
@@ -3202,16 +3204,13 @@ function renderMainTasksBoard() {
                     <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
                 </svg>` : ''}
             </div>
-            <p class="axis-maintask__desc mt-3 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
+            <p class="axis-maintask__desc mt-4 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
             <div class="mt-4 mb-4 grid grid-cols-2 gap-2 text-xs">
                 <div class="dash-card-stat">
                     <div class="text-[10px] text-slate-400">Tasks done</div>
                     <div class="mt-0.5 font-semibold text-white"><span class="text-sm">${doneCount}</span><span class="text-slate-400"> / ${tasks.length}</span></div>
                 </div>
-                <div class="dash-card-stat">
-                    <div class="text-[10px] text-slate-400">Priority</div>
-                    <div class="mt-0.5 font-semibold text-white">${priorityValue}</div>
-                </div>
+                ${priorityTile}
                 ${dateTile('Start date', mt.startDate ? escapeHtml(shortDate(mt.startDate)) : 'Not set')}
                 ${dateTile('Deadline', mt.deadline ? escapeHtml(shortDate(mt.deadline)) : 'Not set', mt.deadline ? `<div class="truncate text-[10px] ${due.cls}">${escapeHtml(due.text)}</div>` : '')}
             </div>
@@ -5335,12 +5334,10 @@ function productCardHtml(m) {
                  aria-label="Open the task list for ${name}">
             <div class="flex items-start justify-between gap-3 min-w-0">
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2 min-w-0">
-                        ${m.code ? `<span class="dash-card-code shrink-0">${escapeHtml(m.code)}</span>` : ''}
-                        ${m.projectName ? `<span class="text-[11px] text-slate-400 truncate">${escapeHtml(m.projectName)}</span>` : ''}
-                    </div>
-                    <h3 class="mt-1.5 text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
-                    <span class="inline-flex mt-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
+                    <h3 class="text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
+                    ${m.projectName || m.code ? `<p class="axis-card-sub mt-1" title="Project"><i class="fa-solid fa-folder-tree" aria-hidden="true"></i><span class="truncate">${escapeHtml(m.projectName || '')}</span>${m.code ? `<span class="dash-card-code shrink-0">${escapeHtml(m.code)}</span>` : ''}</p>` : ''}
+                    <p class="axis-card-sub"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">Priorities by ${PRIO_BY_NAMES}</span></p>
+                    <span class="inline-flex mt-3 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
                 </div>
                 ${isVideoProduct(m) ? '' : `<svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
                     <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
@@ -5377,9 +5374,7 @@ function productCardHtml(m) {
                 ${priorityChip('Low', priorityCounts.Low, 'bg-sky-500/15 text-sky-200')}
             </div>
 
-            <dl class="mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-white/[0.06] pt-4 text-xs">
-                <dt class="text-slate-400">Priorities by</dt>
-                <dd class="truncate text-slate-200">${PRIO_BY_NAMES}</dd>
+            <dl class="mt-4 grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 border-t border-white/[0.06] pt-4 text-sm">
                 <dt class="text-slate-400">Lead</dt>
                 <dd class="flex min-w-0 items-center gap-2">
                     <span class="w-6 h-6 rounded-full ${leadTone} text-[10px] font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(m.manager))}</span>
