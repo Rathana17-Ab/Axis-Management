@@ -9,7 +9,7 @@ beforeEach(function () {
     $this->actingAs(User::query()->orderBy('id')->firstOrFail());
 });
 
-it('verifies Dashboard page loads with only the module, project, task and team lists', function () {
+it('verifies the Dashboard page loads the Main Task board', function () {
     $response = $this->get(route('admin.dashboard'))
         ->assertOk()
         ->assertViewIs('axis.workspace')
@@ -26,24 +26,23 @@ it('verifies Dashboard page loads with only the module, project, task and team l
 
     // Verify page shell elements and data
     $response->assertDontSee('id="dash-kpi-strip"', false)
-        ->assertSee('id="dash-modules-cards"', false)
-        ->assertSee('id="dash-modules-order"', false)
-        ->assertSee('id="dash-project-cards"', false)
-        ->assertSee('id="dash-project-order"', false)
-        ->assertSee('id="dash-task-cards"', false)
-        ->assertSee('id="dash-task-order"', false)
-        ->assertSee('Team workload')
-        ->assertSee('id="dash-team-body"', false)
-        ->assertDontSee('id="dash-modules-card"', false)
-        ->assertDontSee('Needs attention')
+        ->assertSee('id="main-task-filter-bar"', false)
+        ->assertSee('id="main-tasks-board"', false)
+        ->assertSee('id="mt-flt-search"', false)
+        ->assertSee('id="mt-flt-status"', false)
+        ->assertSee('id="mt-flt-priority"', false)
+        ->assertSee('id="mt-flt-assignee"', false)
+        ->assertSee('id="mt-flt-sort"', false)
+        ->assertDontSee('id="dash-modules-cards"', false)
+        ->assertDontSee('id="dash-project-cards"', false)
+        ->assertDontSee('id="dash-task-cards"', false)
+        ->assertDontSee('id="dash-team-body"', false)
         ->assertDontSee('id="dash-attention"', false)
         ->assertSee('Axis Core System')
         ->assertSee('PROJ-1888');
 
     $html = $response->getContent();
-    expect(strpos($html, 'dash-modules-toolbar'))->toBeLessThan(strpos($html, 'dash-project-toolbar'))
-        ->and(strpos($html, 'dash-project-toolbar'))->toBeLessThan(strpos($html, 'dash-task-toolbar'))
-        ->and(strpos($html, 'dash-task-toolbar'))->toBeLessThan(strpos($html, 'dash-team-title'));
+    expect(strpos($html, 'main-task-filter-bar'))->toBeLessThan(strpos($html, 'main-tasks-board'));
 });
 
 it('verifies Modules page loads with the module list and no customer column', function () {

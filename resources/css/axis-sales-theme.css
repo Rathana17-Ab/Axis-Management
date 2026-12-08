@@ -2244,3 +2244,9 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-dp-group[open] .axis-dp-group__chevron { transform: rotate(90deg); }
 .axis-dp-group__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--sales-text); }
 .axis-dp-group__count { flex: none; font-size: 11px; color: var(--sales-muted); }
+
+/* Profile: small pen button beside a field that can be edited in place */
+.axis-profile-pen { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--sales-muted); font-size: 11px; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.axis-profile-pen:hover { background: color-mix(in srgb, var(--sales-primary) 16%, transparent); color: var(--sales-signal); }
+.axis-profile-pen:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+[data-profile-form][hidden], [data-profile-view][hidden] { display: none !important; }

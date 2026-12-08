@@ -126,19 +126,21 @@ it('lets Sales Person open the sales and team pages but forbids administration p
 
     $this->actingAs($sales)->get(route('admin.team.index'))
         ->assertOk()
-        ->assertSee('id="nav-team"', false)
-        ->assertSee('id="page-team"', false);
+        ->assertSee('id="page-team"', false)
+        ->assertSee("switchPage('team')", false);
 
     $this->actingAs($sales)->get(route('admin.roles.index'))->assertForbidden();
 });
 
-it('keeps administration, work queues, record sharing and P18 out of the sidebar', function () {
+it('keeps administration, work queues, record sharing and P18 out of the main navigation', function () {
     $admin = workspaceMemberWithRole(WorkspaceRole::SalesAdmin);
 
     $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('id="nav-team"', false)
+        ->assertSee('id="nav-setup"', false)
+        ->assertSee('id="nav-daily-plan"', false)
+        ->assertDontSee('id="nav-team"', false)
         ->assertDontSee('id="nav-roles"', false)
         ->assertDontSee('id="nav-work-queues"', false)
         ->assertDontSee('id="nav-sharing"', false)

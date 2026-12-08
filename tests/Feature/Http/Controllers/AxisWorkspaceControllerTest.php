@@ -80,13 +80,16 @@ it('shows the selected-date task schedule on Daily Plan', function () {
         ->assertSee('id="daily-plan-tasks-tbody"', false);
 });
 
-it('offers estimated time and an optional issue log in the Add new plan drawer', function () {
+it('offers assignee, assigned by, product and a Telegram preview in the Add new plan drawer', function () {
     $this->actingAs(User::factory()->leader()->create())
         ->get(route('admin.daily-plan.index'))
         ->assertOk()
-        ->assertSee('id="dp-new-est"', false)
-        ->assertSee('id="dp-new-issue-enc"', false)
-        ->assertSee('id="dp-new-issue-fix"', false)
+        ->assertSee('id="modal-daily-plan-add"', false)
+        ->assertSee('id="dp-new-title"', false)
+        ->assertSee('id="dp-new-user"', false)
+        ->assertSee('id="dp-new-assigned-by"', false)
+        ->assertSee('id="dp-new-product"', false)
+        ->assertSee('id="dp-new-tg"', false)
         ->assertDontSee('Or add existing tasks');
 });
 
@@ -176,7 +179,7 @@ it('hides team management controls from a non-leader', function () {
         ->assertDontSee("openModal('modal-team-member')", false)
         ->assertDontSee("openModal('modal-department-create')", false)
         ->assertDontSee("openModal('modal-position-create')", false)
-        ->assertDontSee('<th class="py-3 px-3 text-center">Actions</th>', false);
+        ->assertSee('id="team-tbody"', false);
 });
 
 it('exposes module management to a leader', function () {
@@ -384,7 +387,7 @@ it('offers every active team member as an assignee and only leaders as assigners
         ->toMatch('/<option value="'.$leader->id.'"[^>]*selected/');
 });
 
-it('renders only the module, project, task and team lists on the dashboard', function () {
+it('renders the Main Task board with its filters on the dashboard', function () {
     $this->actingAs(User::factory()->create());
     Module::factory()->create(['name' => 'Zeta Module', 'sort_order' => 2]);
     Module::factory()->create(['name' => 'Alpha Module', 'sort_order' => 1]);
@@ -394,51 +397,26 @@ it('renders only the module, project, task and team lists on the dashboard', fun
 
     $response->assertOk()
         ->assertDontSee('id="dash-kpi-strip"', false)
-        ->assertSee('id="dash-modules-toolbar" class="ent-card flex w-full flex-wrap items-center gap-2 px-3 py-2.5"', false)
-        ->assertSee('id="dash-modules-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5"', false)
-        ->assertSee('<h2 id="dash-modules-title" class="text-sm font-bold text-white">Modules</h2>', false)
-        ->assertSee('id="dash-modules-order"', false)
-        ->assertSee('id="dash-module-search"', false)
-        ->assertSee('id="dash-module-project-filter"', false)
-        ->assertSee('id="dash-module-status-filter"', false)
-        ->assertSee('id="dash-modules-count"', false)
-        ->assertSee('id="dash-modules-sort-label"', false)
-        ->assertSee('Order number')
-        ->assertSee('Click a card to open the module details page.')
-        ->assertSee('id="dash-project-toolbar"', false)
-        ->assertSee('id="dash-project-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5"', false)
-        ->assertSee('<h2 id="dash-project-title" class="text-sm font-bold text-white">Project list</h2>', false)
-        ->assertSee('id="dash-project-order"', false)
-        ->assertSee('id="dash-project-search"', false)
-        ->assertSee('id="dash-project-status-filter"', false)
-        ->assertSee('id="dash-project-count"', false)
-        ->assertSee('id="dash-project-sort-label"', false)
-        ->assertSee('Click a card to open the Projects page.')
-        ->assertSee('id="dash-task-toolbar"', false)
-        ->assertSee('<h2 id="dash-task-title" class="text-sm font-bold text-white">Task list</h2>', false)
-        ->assertSee('id="dash-task-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5"', false)
-        ->assertSee('id="dash-task-order"', false)
-        ->assertSee('id="dash-task-search"', false)
-        ->assertSee('id="dash-task-module-filter"', false)
-        ->assertSee('id="dash-task-status-filter"', false)
-        ->assertSee('id="dash-task-priority-filter"', false)
-        ->assertSee('id="dash-task-count"', false)
-        ->assertSee('id="dash-task-sort-label"', false)
-        ->assertSee('Click a card to open the Tasks page.')
-        ->assertSee('id="dash-team-body"', false)
-        ->assertSee('Team workload')
+        ->assertSee('<h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>', false)
+        ->assertSee('id="main-task-filter-bar"', false)
+        ->assertSee('id="mt-flt-search"', false)
+        ->assertSee('id="mt-flt-status"', false)
+        ->assertSee('id="mt-flt-priority"', false)
+        ->assertSee('id="mt-flt-assignee"', false)
+        ->assertSee('id="mt-flt-sort"', false)
+        ->assertSee('id="main-tasks-board" class="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3"', false)
+        ->assertSee('id="dash-groups"', false)
+        ->assertDontSee('id="dash-modules-toolbar"', false)
+        ->assertDontSee('id="dash-project-toolbar"', false)
+        ->assertDontSee('id="dash-task-toolbar"', false)
+        ->assertDontSee('id="dash-team-body"', false)
         ->assertDontSee('SoundFX', false)
         ->assertDontSee('id="audio-control-wrapper"', false)
         ->assertDontSee('id="modal-sound-lab"', false)
         ->assertDontSee('Sound effects', false)
-        ->assertSee('aria-label="Scroll projects right"', false)
-        ->assertSee('aria-label="Scroll tasks right"', false)
-        ->assertDontSee('aria-label="Scroll modules right"', false)
         ->assertDontSee('id="dash-modules-card"', false);
 
-    expect(strpos($html, 'dash-modules-toolbar'))->toBeLessThan(strpos($html, 'dash-project-toolbar'))
-        ->and(strpos($html, 'dash-project-toolbar'))->toBeLessThan(strpos($html, 'dash-task-toolbar'))
-        ->and(strpos($html, 'dash-task-toolbar'))->toBeLessThan(strpos($html, 'dash-team-title'));
+    expect(strpos($html, 'main-task-filter-bar'))->toBeLessThan(strpos($html, 'main-tasks-board'));
 
     $bootstrap = $response->viewData('bootstrap');
     expect(collect($bootstrap['projects'])->pluck('sortOrder')->sort()->values()->all())->toBe([1, 2])
@@ -516,10 +494,8 @@ it('renders the top header bar with page title, live save status and reload', fu
         ->assertSee('aria-controls="header-profile-menu"', false)
         ->assertSee('id="header-profile-menu"', false)
         ->assertSee('id="header-profile-sign-out"', false)
-        ->assertSee('id="sidebar-profile-btn"', false)
-        ->assertSee('aria-controls="sidebar-profile-menu"', false)
-        ->assertSee('id="sidebar-profile-menu"', false)
-        ->assertSee('id="sidebar-profile-sign-out"', false)
+        ->assertDontSee('id="sidebar-profile-btn"', false)
+        ->assertDontSee('id="sidebar-profile-menu"', false)
         ->assertDontSee('<form method="POST" action="'.route('logout').'" class="shrink-0">', false)
         ->assertDontSee('<form method="POST" action="'.route('logout').'" class="w-full">', false)
         ->assertDontSee('Switch user');
@@ -571,7 +547,7 @@ it('shows profile details, photo upload, password change, and a separate sign-ou
         ->assertDontSee('value="password"', false);
 });
 
-it('shows the uploaded photo in the header and sidebar account menus', function () {
+it('shows the uploaded photo in the header account menu', function () {
     $member = User::factory()->create(['avatar_path' => 'avatars/account-menu.png']);
     $avatarUrl = $member->avatarUrl;
 
@@ -579,21 +555,19 @@ it('shows the uploaded photo in the header and sidebar account menus', function 
         ->get(route('admin.profile'))
         ->assertOk()
         ->assertSee('<img id="top-avatar" src="'.$avatarUrl.'"', false)
-        ->assertSee('<img id="sb-avatar" src="'.$avatarUrl.'"', false)
         ->assertDontSee('<span id="top-avatar"', false)
-        ->assertDontSee('<span id="sb-avatar"', false);
+        ->assertDontSee('id="sb-avatar"', false);
 });
 
-it('keeps initials in the account menus when no photo is uploaded', function () {
+it('keeps initials in the account menu when no photo is uploaded', function () {
     $member = User::factory()->create(['avatar_path' => null]);
 
     $this->actingAs($member)
         ->get(route('admin.profile'))
         ->assertOk()
         ->assertSee('<span id="top-avatar"', false)
-        ->assertSee('<span id="sb-avatar"', false)
         ->assertDontSee('<img id="top-avatar"', false)
-        ->assertDontSee('<img id="sb-avatar"', false)
+        ->assertDontSee('id="sb-avatar"', false)
         ->assertDontSee('id="modal-profile-photo"', false)
         ->assertDontSee("openModal('modal-profile-photo')", false);
 });

@@ -46,5 +46,5 @@ it('shows the project KPI cards on the projects page', function () {
     $this->get(route('admin.projects.index'))
         ->assertOk()
         ->assertSee('id="axis-project-kpi-strip"', false)
-        ->assertSeeInOrder(['Projects', 'Modules', 'Average progress', 'Next deadline']);
+        ->assertSeeInOrder(['Projects', 'Products', 'Average progress', 'Next deadline']);
 });

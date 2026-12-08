@@ -456,6 +456,17 @@ function emailDisplayHtml(member) {
 }
 
 /** Show or hide the full email on the button the signed-in user clicked. */
+/** Profile: swap a field between its text and its inline edit form (job title, description). */
+window.toggleProfileField = function(key) {
+    const field = document.querySelector(`[data-profile-field="${key}"]`);
+    if (!field) return;
+    const form = field.querySelector('[data-profile-form]');
+    const opening = form.hidden;
+    form.hidden = !opening;
+    field.querySelectorAll('[data-profile-view]').forEach(el => { el.hidden = opening; });
+    if (opening) form.querySelector('input, textarea')?.focus();
+};
+
 window.toggleOwnEmail = function(button) {
     const shown = button.getAttribute('aria-pressed') === 'true';
     button.textContent = shown ? button.dataset.masked : button.dataset.full;

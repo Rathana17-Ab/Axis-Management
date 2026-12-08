@@ -80,14 +80,20 @@ it('renders every workspace drawer on the shared component', function () {
     Module::factory()->create();
 
     $response = $this->get(route('admin.projects.index'))->assertOk();
+    $html = $response->getContent();
 
-    foreach ([
-        'drawer-project-create', 'modal-add-project', 'drawer-project-view', 'drawer-project-edit', 'modal-create-task', 'drawer-task-edit',
-        'dev-issue-drawer', 'modal-report', 'modal-report-view', 'modal-team-member', 'drawer-team-member-edit', 'drawer-team-member-password',
-        'drawer-department-edit', 'drawer-position-edit', 'axis-confirm-drawer', 'drawer-axis-project-edit',
-    ] as $drawerId) {
+    $drawerIds = [
+        'drawer-project-create', 'modal-add-project', 'drawer-axis-project-edit', 'drawer-project-view', 'drawer-project-edit',
+        'drawer-main-task-create', 'drawer-main-task-edit', 'drawer-main-task-view',
+        'modal-create-task', 'drawer-task-edit', 'drawer-task-import',
+        'dev-issue-drawer', 'modal-report', 'modal-report-view',
+        'modal-daily-plan-add', 'modal-daily-plan-add-task', 'modal-daily-plan-other-tasks',
+        'modal-team-member', 'drawer-team-member-view', 'drawer-team-member-edit', 'drawer-team-member-password',
+        'drawer-department-edit', 'drawer-position-edit', 'axis-confirm-drawer', 'drawer-profile-edit',
+    ];
+
+    foreach ($drawerIds as $drawerId) {
         $response->assertSee('<div id="'.$drawerId.'"', false);
+        expect($html)->toMatch('/<div id="'.preg_quote($drawerId, '/').'"\s+data-axis-drawer/');
     }
-
-    expect(substr_count($response->getContent(), 'data-axis-drawer'))->toBe(16);
 });

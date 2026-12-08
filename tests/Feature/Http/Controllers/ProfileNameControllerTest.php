@@ -63,3 +63,17 @@ test('leaving the optional details out keeps them unchanged, and blank clears th
     $this->actingAs($user)->patch(route('admin.profile.name.update'), ['name' => 'Same Person', 'description' => '']);
     expect($user->refresh()->description)->toBeNull();
 });
+
+test('saving only the job title and description leaves the name alone', function () {
+    $user = User::factory()->create(['name' => 'Keep Name', 'avatar_initials' => 'KN']);
+
+    $this->actingAs($user)
+        ->patch(route('admin.profile.name.update'), ['job_title' => 'Lead Developer', 'description' => 'Hello'])
+        ->assertRedirect(route('admin.profile'))
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh())
+        ->name->toBe('Keep Name')
+        ->avatar_initials->toBe('KN')
+        ->job_title->toBe('Lead Developer');
+});

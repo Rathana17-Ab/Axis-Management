@@ -15,7 +15,7 @@ class ProfileNameController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ]);
@@ -23,7 +23,12 @@ class ProfileNameController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $changes = ['name' => trim($validated['name'])];
+        $changes = [];
+
+        // Stored initials would go on showing the old name, so let them follow the new one.
+        if (array_key_exists('name', $validated)) {
+            $changes = ['name' => trim($validated['name']), 'avatar_initials' => null];
+        }
 
         foreach (['job_title', 'description'] as $field) {
             if (array_key_exists($field, $validated)) {
@@ -31,8 +36,7 @@ class ProfileNameController extends Controller
             }
         }
 
-        // Stored initials would go on showing the old name, so let them follow the new one.
-        $user->update($changes + ['avatar_initials' => null]);
+        $user->update($changes);
 
         return redirect()->route('admin.profile')->with('status', 'Profile updated.');
     }
