@@ -169,9 +169,12 @@ class AxisWorkspaceController extends Controller
         $currentUser?->loadMissing('roles.permissions');
         $isSignedIn = Auth::check();
         $canManageTeam = $currentUser?->isLeader() ?? false;
-        $canManageTasks = $canManageTeam;
         $canEditTaskList = $isSignedIn && (! ($currentUser?->hasWorkspaceRole() ?? false) || $currentUser->hasWorkspacePermission(WorkspacePermission::RecordsManageAll));
+        // The Daily Plan is built by anyone who can edit the task list.
+        $canManageTasks = $canEditTaskList;
         $canManageModules = $canManageTeam;
+        // Anyone who can edit the task list may add main tasks and tasks; editing and deleting main tasks stays with leaders.
+        $canAddMainTasks = $canEditTaskList;
         $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
         $restrictRecords = $hasWorkspaceRole
@@ -293,6 +296,7 @@ class AxisWorkspaceController extends Controller
             'canEditTaskList' => $canEditTaskList,
             'canManageModules' => $canManageModules,
             'canManageProjects' => $canManageProjects,
+            'canAddMainTasks' => $canAddMainTasks,
             'canAccessAdministration' => $canAccessAdministration,
             'canViewWorkQueues' => $canViewWorkQueues,
             'canViewSharing' => $canViewSharing,
@@ -312,6 +316,7 @@ class AxisWorkspaceController extends Controller
                 'canEditTaskList' => $canEditTaskList,
                 'canManageModules' => $canManageModules,
                 'canManageProjects' => $canManageProjects,
+                'canAddMainTasks' => $canAddMainTasks,
                 'roleKeys' => $isSignedIn ? ($currentUser?->roles->pluck('slug')->all() ?? []) : [],
                 'permissionLabels' => collect(WorkspacePermission::cases())
                     ->mapWithKeys(fn (WorkspacePermission $permission): array => [$permission->value => $permission->label()])

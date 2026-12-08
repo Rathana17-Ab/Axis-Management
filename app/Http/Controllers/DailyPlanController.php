@@ -43,11 +43,10 @@ class DailyPlanController extends Controller
     }
 
     /**
-     * Save the day's assignments (replacing the earlier ones) and post or update the plan in Telegram. Leaders only.
+     * Save the day's assignments (replacing the earlier ones) and post or update the plan in Telegram.
      */
     public function update(SaveDailyPlanRequest $request, string $date): DailyPlanResource
     {
-        $this->authorizeTeamLeader('Only team leaders can save the daily plan.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $planDate = $this->planDate($date);
@@ -86,11 +85,11 @@ class DailyPlanController extends Controller
     }
 
     /**
-     * Send the saved plan to Telegram again, e.g. after a failed delivery. Leaders only.
+     * Send the saved plan to Telegram again, e.g. after a failed delivery.
      */
     public function send(Request $request, string $date): DailyPlanResource
     {
-        $this->authorizeTeamLeader('Only team leaders can send the daily plan.');
+        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
 

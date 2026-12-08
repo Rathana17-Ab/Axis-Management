@@ -72,11 +72,14 @@ describe('store', function () {
             ->assertJsonValidationErrors(['name']);
     });
 
-    it('is leader only', function () {
+    it('lets a non-leader add a main task', function () {
         $this->actingAs(User::factory()->create());
+        $product = Module::factory()->create();
 
-        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [Module::factory()->create()->id]])
-            ->assertForbidden();
+        $this->postJson(route('admin.api.main-tasks.store'), ['name' => 'Mobile app', 'product_ids' => [$product->id]])
+            ->assertCreated();
+
+        expect(MainTask::where('module_id', $product->id)->count())->toBe(1);
     });
 });
 

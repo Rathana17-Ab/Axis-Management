@@ -62,6 +62,7 @@ const canManageTasks = AXIS_BOOT.canManageTasks === true;
 const canEditTaskList = AXIS_BOOT.canEditTaskList === true;
 const canManageModules = AXIS_BOOT.canManageModules === true;
 const canManageProjects = AXIS_BOOT.canManageProjects === true;
+const canAddMainTasks = AXIS_BOOT.canAddMainTasks === true;
 
 // Only active employees can be given work; `keepIds` keeps a currently assigned (now inactive) person selectable.
 const employees = (keepIds = []) => teamMembers
@@ -667,7 +668,7 @@ window.updateDynamicHeader = function(pageId) {
         const creatablePages = ['reports'];
         if (canManageProjects) creatablePages.push('projects');
         if (canManageModules) creatablePages.push('modules');
-        if (canManageProjects) creatablePages.push('dashboard');
+        if (canAddMainTasks) creatablePages.push('dashboard');
         if (canEditTaskList) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
         createBtn.classList.toggle('hidden', !creatablePages.includes(activePageId));
@@ -742,7 +743,7 @@ const AxisSearch = (() => {
         if (canManageProjects) {
             quickActions.push(['new-project', 'New project', 'Create a project that groups products', () => openModal('drawer-project-create')]);
         }
-        if (canManageProjects) {
+        if (canAddMainTasks) {
             quickActions.push(['new-main-task', 'New main task', 'Create a main task under a product', () => openMainTaskCreateFor(boardProductId())]);
         }
         if (canManageModules) {
@@ -1064,7 +1065,7 @@ window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
     if (activePageId === 'task-detail' && !canEditTaskList) return;
     if (activePageId === 'modules' && !canManageModules) return;
-    if (activePageId === 'dashboard' && !canManageProjects) return;
+    if (activePageId === 'dashboard' && !canAddMainTasks) return;
     if (activePageId === 'projects' && !canManageProjects) return;
 
     // Opens the create drawer for the current page straight away (no button text swap: it is an icon button)
@@ -3134,9 +3135,9 @@ function renderMainTasksBoard() {
             <span class="axis-hero-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
             <div>
                 <h2 class="text-base font-bold text-white">No main task for ${productName} yet</h2>
-                <p class="text-xs text-slate-400 mt-1 max-w-md">A main task groups the work for a product. ${canManageProjects ? 'Create one to start adding tasks, or pick another product above.' : 'Pick another product above, or ask a team leader to create one.'}</p>
+                <p class="text-xs text-slate-400 mt-1 max-w-md">A main task groups the work for a product. ${canAddMainTasks ? 'Create one to start adding tasks, or pick another product above.' : 'Pick another product above, or ask a team leader to create one.'}</p>
             </div>
-            ${canManageProjects ? `<button type="button" onclick="openMainTaskCreateFor(${pickedId ?? 'null'})" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i><span>Add new Main Task</span></button>` : ''}
+            ${canAddMainTasks ? `<button type="button" onclick="openMainTaskCreateFor(${pickedId ?? 'null'})" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i><span>Add new Main Task</span></button>` : ''}
         </div>`;
     };
     const ACCENTS = { 'Processing': '#38bdf8', 'Finished': '#34d399', 'Not yet started': '#fbbf24' };
@@ -3166,6 +3167,7 @@ function renderMainTasksBoard() {
                 <div class="min-w-0 flex-1">
                     <h2 class="axis-maintask__title" title="${name}">${name}</h2>
                     <p class="axis-maintask__product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
+                    <p class="axis-maintask__product"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">${PRIO_BY_NOTE}</span></p>
                 </div>
                 <div class="axis-maintask__actions" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                     <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
@@ -3457,7 +3459,7 @@ window.deleteMainTask = async function(id) {
 
 /** Create a main task from the Main Task page: a name and the products that belong to it. */
 window.handleAddMainTask = function(e) {
-    if (!canManageProjects) return;
+    if (!canAddMainTasks) return;
     e.preventDefault();
     const name = document.getElementById('add-main-task-name').value.trim();
     const chosenProduct = document.getElementById('add-main-task-product').value;
@@ -4807,6 +4809,25 @@ function moduleMatchesModuleFilters(p) {
             .join(' ').toLowerCase().includes(srchVal));
 }
 
+/** The one-line overall above the product list: totals for the products the current filters leave in view. */
+function renderProductsOverall(mods) {
+    const box = document.getElementById('products-overall');
+    if (!box) return;
+    const stats = mods.map(moduleStats);
+    const tasksTotal = stats.reduce((sum, s) => sum + s.tasksTotal, 0);
+    const tasksDone = stats.reduce((sum, s) => sum + s.tasksDone, 0);
+    const openIssues = stats.reduce((sum, s) => sum + s.openIssues, 0);
+    const allTasks = mods.flatMap(p => p.tasks || []);
+    const progress = allTasks.length ? Math.round(allTasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / allTasks.length) : 0;
+    const item = (label, value, tone = 'text-white') => `<div class="flex items-baseline gap-2"><dt class="text-xs text-slate-400">${label}</dt><dd class="text-sm font-semibold ${tone}">${value}</dd></div>`;
+    box.innerHTML = [
+        item('Products', mods.length),
+        item('Tasks done', `${tasksDone}/${tasksTotal}`),
+        item('Progress', `${progress}%`),
+        item('Open issues', openIssues, openIssues ? 'text-amber-300' : 'text-white'),
+    ].join('');
+}
+
 window.renderProjectsTable = function(shouldScroll = false) {
     const tbody = document.getElementById('projects-tbody');
     if (!tbody) return;
@@ -4815,6 +4836,7 @@ window.renderProjectsTable = function(shouldScroll = false) {
 
     const projVal = document.getElementById('flt-project')?.value || 'all';
     const filtered = projects.filter(moduleMatchesModuleFilters);
+    renderProductsOverall(filtered);
 
     syncActiveFilterUI(filtered.length);
     renderContextBar();
@@ -5262,6 +5284,9 @@ function moduleEditDeleteButtonsHtml(p) {
  * The product card shown on the Products page's Cards view (the card Project used to list):
  * progress ring, stats, priority chips, lead, who assigned the tasks, and the action buttons.
  */
+/** Fixed note shown on the product and main task cards: who sets the priorities. */
+const PRIO_BY_NOTE = 'Prio by Madam, CTO, Team';
+
 function productCardHtml(m) {
     const openIssueCount = prod => (prod.tasks || []).reduce(
         (sum, t) => sum + (t.issues || []).filter(i => i.status !== 'Resolved').length, 0);
@@ -5304,6 +5329,7 @@ function productCardHtml(m) {
                     </div>
                     <h3 class="mt-1.5 text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
                     <span class="inline-flex mt-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
+                    <p class="mt-1.5 text-[11px] text-slate-400 truncate">${PRIO_BY_NOTE}</p>
                 </div>
                 ${isVideoProduct(m) ? '' : `<svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
                     <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>

@@ -50,6 +50,9 @@
                         </div>
                     </div>
 
+                    <!-- Overall for the products in the list below, filled by renderProductsOverall() -->
+                    <dl id="products-overall" class="flex flex-wrap items-baseline gap-x-8 gap-y-2 px-1" aria-label="Overall for products"></dl>
+
                     <!-- AXIS SALES ATTENTION BANNER (`No visible segment requires attention` style) -->
                     <div id="axis-attention-banner" class="ent-card px-4 py-3 flex items-center justify-between gap-3" role="status" aria-live="polite">
                         <div class="flex items-center gap-3">

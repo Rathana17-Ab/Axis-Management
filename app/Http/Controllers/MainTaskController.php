@@ -25,7 +25,6 @@ class MainTaskController extends Controller
      */
     public function store(StoreMainTaskRequest $request): JsonResponse
     {
-        $this->authorizeTeamLeader('Only team leaders can add main tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();

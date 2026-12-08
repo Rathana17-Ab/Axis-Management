@@ -12,7 +12,7 @@
                             <select id="mt-flt-maintask" onchange="setMainTaskFilter('mainTask', this.value)" class="ent-input axis-select-control" aria-label="Filter by main task" hidden>
                                 <option value="all">All main tasks</option>
                             </select>
-                            @if ($canManageProjects)
+                            @if ($canAddMainTasks)
                                 <button type="button" onclick="openMainTaskCreateFor(boardProductId())" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
                                     <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>
                                     <span>Add new Main Task</span>

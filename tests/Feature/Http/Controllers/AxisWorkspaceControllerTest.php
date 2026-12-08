@@ -123,7 +123,7 @@ it('splits the Daily Plan into a Plans list and a Tasks list with a switch', fun
         ->assertSee('Assigned by');
 });
 
-it('gives only leaders the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
+it('gives leaders and non-leaders the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
     config(['services.telegram.bot_token' => 'token', 'services.telegram.daily_plan_chat_id' => '-100123']);
     $member = $isLeader ? User::factory()->leader()->create() : User::factory()->create();
 
@@ -131,9 +131,7 @@ it('gives only leaders the Daily Plan editor and tells the page whether Telegram
         ->assertOk()
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['telegramConfigured'] === true);
 
-    $isLeader
-        ? $response->assertSee('id="daily-plan-save"', false)->assertSee('id="daily-plan-add-btn"', false)
-        : $response->assertDontSee('id="daily-plan-save"', false)->assertDontSee('id="daily-plan-add-btn"', false);
+    $response->assertSee('id="daily-plan-save"', false)->assertSee('id="daily-plan-add-btn"', false);
 })->with(['leader' => true, 'member' => false]);
 
 it('shows setup create actions only to leaders', function () {
@@ -245,7 +243,7 @@ it('hides module edit controls from a non-leader on the details page', function 
 
     $this->get(route('admin.modules.details', $module))
         ->assertOk()
-        ->assertViewHas('canManageTasks', false)
+        ->assertViewHas('canManageTasks', true)
         ->assertViewHas('canManageModules', false)
         ->assertSee('openAddTaskFor(activeProjectId)', false)
         ->assertDontSee('openProjectEdit(activeProjectId)', false);
@@ -337,14 +335,14 @@ it('shows task management controls to a leader', function () {
         ->assertSee("openModal('modal-create-task')", false);
 });
 
-it('gives a non-leader the task list controls but keeps team and Daily Plan management leader-only', function () {
+it('gives a non-leader the task list and Daily Plan controls but keeps team management leader-only', function () {
     $this->actingAs(User::factory()->create());
     $module = Module::factory()->create();
 
     $this->get(route('admin.projects.tasks', $module))
         ->assertOk()
         ->assertViewHas('canEditTaskList', true)
-        ->assertViewHas('canManageTasks', false)
+        ->assertViewHas('canManageTasks', true)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canEditTaskList'] === true && $bootstrap['canManageTeam'] === false)
         ->assertSee("openModal('modal-create-task')", false)
         ->assertSee('Click any field to change it.', false);
@@ -655,10 +653,10 @@ it('lets the new task drawer pick any module, labelled with its project', functi
         ->assertSeeInOrder(['PROJ-1888 — Axis Sales (EOT Axis)', 'PROJ-1889 — Axis Hotel Commerce (EOT Axis)']);
 });
 
-it('shows the Add new Main Task button to leaders only', function () {
+it('shows the Add new Main Task button to leaders and non-leaders alike', function () {
     $this->actingAs(User::factory()->leader()->create());
     $this->get(route('admin.dashboard'))->assertOk()->assertSee('Add new Main Task');
 
     $this->actingAs(User::factory()->create());
-    $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('Add new Main Task');
+    $this->get(route('admin.dashboard'))->assertOk()->assertSee('Add new Main Task');
 });

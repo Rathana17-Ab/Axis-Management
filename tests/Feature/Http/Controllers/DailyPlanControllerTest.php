@@ -298,15 +298,14 @@ describe('update', function () {
         Queue::assertNothingPushed();
     });
 
-    it('forbids members who are not leaders', function () {
+    it('lets a member who is not a leader save a plan', function () {
         $task = ProjectTask::factory()->create();
 
         $this->actingAs(User::factory()->create())
-            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['items' => [['task_id' => $task->id]]])
-            ->assertForbidden();
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['save_only' => true, 'items' => [['task_id' => $task->id]]])
+            ->assertOk();
 
-        expect(DailyPlan::query()->count())->toBe(0);
-        Queue::assertNothingPushed();
+        expect(DailyPlanItem::query()->count())->toBe(1);
     });
 
     it('rejects an invalid list of assignments', function (Closure $items, string $errorKey) {
@@ -382,14 +381,12 @@ describe('send', function () {
             ->assertNotFound();
     });
 
-    it('forbids members who are not leaders', function () {
+    it('lets a member who is not a leader send the plan', function () {
         DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
 
         $this->actingAs(User::factory()->create())
             ->postJson(route('admin.api.daily-plans.send', '2026-12-02'))
-            ->assertForbidden();
-
-        Queue::assertNothingPushed();
+            ->assertOk();
     });
 });
 
