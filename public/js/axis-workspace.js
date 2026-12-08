@@ -3160,7 +3160,7 @@ function renderMainTasksBoard() {
         const productLead = mods.map(m => m.manager).find(Boolean) || null;
         const productTeam = [...new Set(mods.flatMap(m => (m.team || []).filter(member => member && member !== m.manager)))];
         const teamValue = productTeam.length
-            ? `<button type="button" class="axis-team-trigger axis-maintask__team" data-team="${escapeHtml(JSON.stringify(productTeam))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${productTeam.length})"><span class="axis-maintask__stack">${productTeam.slice(0, 4).map(member => personAvatarHtml(member, null, 'w-6 h-6')).join('')}${productTeam.length > 4 ? `<span class="axis-maintask__more">+${productTeam.length - 4}</span>` : ''}</span><span class="truncate text-slate-300">${plural(productTeam.length, 'member')}</span></button>`
+            ? `<button type="button" class="axis-team-trigger axis-maintask__team" data-team="${escapeHtml(JSON.stringify(productTeam))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${productTeam.length})"><i class="fa-solid fa-user-group axis-maintask__team-icon" aria-hidden="true"></i><span class="truncate">${plural(productTeam.length, 'member')}</span></button>`
             : '<span class="axis-maintask__none">Not set</span>';
         const factsHtml = [
             fact('Assigned by', personValue(mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))),
