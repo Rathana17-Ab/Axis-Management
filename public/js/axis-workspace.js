@@ -6397,6 +6397,14 @@ window.renderTaskDetailPage = function() {
         if (progressText) progressText.textContent = `${pct}%`;
         const progressBar = document.getElementById('td-progress-bar');
         if (progressBar) progressBar.style.width = `${pct}%`;
+        // Tasks in this list / tasks finished, e.g. 100/20
+        const progressCount = document.getElementById('td-progress-count');
+        if (progressCount) {
+            const doneTotal = scopedTasks.filter(t => t.status === 'Finished').length;
+            progressCount.textContent = `${scopedTasks.length}/${doneTotal}`;
+            progressCount.title = `${plural(scopedTasks.length, 'task')}, ${doneTotal} done`;
+            progressCount.setAttribute('aria-label', progressCount.title);
+        }
     }
 
     // Populate Handler Filter Dropdown & Quick-Add Handler Select

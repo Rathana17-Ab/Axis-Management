@@ -2229,3 +2229,7 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-pager__size { flex-direction: row; flex-wrap: nowrap; white-space: nowrap; }
 .axis-pager__size > span { flex: none; white-space: nowrap; }
 .axis-pager__size select { flex: none; width: auto; }
+
+/* Progress tile: task count / done count at the top right */
+#td-progress-tile > dt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.axis-hero-meta__count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sales-text); }

@@ -85,7 +85,7 @@
                                 <dd><span id="td-dl-pill">—</span> <span id="td-dl-left" class="text-xs font-medium"></span></dd>
                             </div>
                             <div id="td-progress-tile">
-                                <dt><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Progress</dt>
+                                <dt><span><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Progress</span><span id="td-progress-count" class="axis-hero-meta__count" title="Tasks / done"></span></dt>
                                 <dd><span id="td-progress-text">—</span></dd>
                                 <div class="axis-hero-meta__bar" aria-hidden="true"><span id="td-progress-bar" style="width:0%"></span></div>
                             </div>
