@@ -8492,9 +8492,6 @@ window.renderReportsPage = function() {
     renderReportsIssueFeed();
 };
 
-let reportsIssueFeedExpanded = false;
-const REPORTS_ISSUE_FEED_LIMIT = 5;
-
 /** "Latest issues & fixes" on the Reports page: one compact row per issue, open ones first. */
 function renderReportsIssueFeed() {
     const feedBox = document.getElementById('reports-dev-issues-feed');
@@ -8516,11 +8513,12 @@ function renderReportsIssueFeed() {
     if (summaryEl) summaryEl.textContent = allIssues.length ? `${openCount} open · ${allIssues.length - openCount} fixed` : '';
 
     if (!allIssues.length) {
+        AxisPager.hide('report-issues');
         feedBox.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">No issues have been logged yet.</p>';
         return;
     }
 
-    const shown = reportsIssueFeedExpanded ? allIssues : allIssues.slice(0, REPORTS_ISSUE_FEED_LIMIT);
+    const shown = AxisPager.page('report-issues', allIssues, { anchor: feedBox, rerender: renderReportsIssueFeed });
     const rows = shown.map(item => {
         const fixed = isFixed(item);
         return `
@@ -8541,16 +8539,8 @@ function renderReportsIssueFeed() {
         </button>`;
     }).join('');
 
-    const toggle = allIssues.length > REPORTS_ISSUE_FEED_LIMIT
-        ? `<div class="pt-2 text-center"><button type="button" onclick="toggleReportsIssueFeed()" class="text-xs font-medium text-sky-300 hover:text-sky-200">${reportsIssueFeedExpanded ? 'Show fewer' : `View all ${allIssues.length}`}</button></div>`
-        : '';
-    feedBox.innerHTML = rows + toggle;
+    feedBox.innerHTML = rows;
 }
-
-window.toggleReportsIssueFeed = function() {
-    reportsIssueFeedExpanded = !reportsIssueFeedExpanded;
-    renderReportsIssueFeed();
-};
 
 function formatShortDate(dateStr) {
     if (!dateStr) return '';
