@@ -3154,7 +3154,7 @@ function renderMainTasksBoard() {
         const allDone = tasks.length > 0 && doneCount === tasks.length;
         const progressEnabled = !isVideoMainTask(mt);
         const personValue = (personName, personId, tone = null) => personName
-            ? `<span class="axis-maintask__who">${personAvatarHtml(personName, personId, 'w-5 h-5', tone)}<span class="truncate">${escapeHtml(personName)}</span></span>`
+            ? `<span class="axis-maintask__who">${personAvatarHtml(personName, personId, 'w-5 h-5', tone)}<span class="truncate ${tone ? (tone.split(' ').find(cls => cls.startsWith('text-')) || '') : ''}">${escapeHtml(personName)}</span></span>`
             : '<span class="axis-maintask__none">Not set</span>';
         const fact = (label, valueHtml) => `<dt>${label}</dt><dd>${valueHtml}</dd>`;
         const productLead = mods.map(m => m.manager).find(Boolean) || null;
@@ -3165,7 +3165,7 @@ function renderMainTasksBoard() {
         const factsHtml = [
             fact('Assigned by', personValue(mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))),
             fact('Assignee', personValue(mt.assignedTo, mt.assignedToId)),
-            fact('Lead', personValue(productLead, null, avatarToneFor(productLead))),
+            fact('Lead', personValue(productLead, null, leaderToneFor(teamMembers.find(member => member.position === 'leader' && member.name === productLead)?.id) || avatarToneFor(productLead))),
             fact('Team', teamValue),
             fact('Priorities by', `<span class="truncate">${PRIO_BY_NAMES}</span>`),
         ].join('');
