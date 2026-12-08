@@ -60,7 +60,13 @@ class MainTaskController extends Controller
             $mainTask->update(Arr::only($validated, self::FIELDS));
 
             if (array_key_exists('product_ids', $validated)) {
-                $mainTask->update(['module_id' => $validated['product_ids'][0] ?? null]);
+                $moduleId = $validated['product_ids'][0] ?? null;
+                $mainTask->update(['module_id' => $moduleId]);
+
+                // Its tasks stay with it: they belong to the product of their main task.
+                if ($moduleId !== null) {
+                    $mainTask->tasks()->update(['module_id' => $moduleId]);
+                }
             }
         });
 

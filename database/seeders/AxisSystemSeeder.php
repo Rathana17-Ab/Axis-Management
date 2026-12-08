@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\EmployeePosition;
 use App\Enums\WorkStatus;
 use App\Models\CtoReport;
+use App\Models\MainTask;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -102,8 +103,12 @@ class AxisSystemSeeder extends Seeder
                 'overdue_label' => $projectData['overdue'],
             ]);
 
+            // Every task belongs to a main task, so each seeded product gets one to hold its tasks.
+            $mainTask = MainTask::create(['name' => $projectData['name'], 'module_id' => $module->id]);
+
             foreach ($projectData['tasks'] as $position => $taskData) {
                 $task = $module->tasks()->create([
+                    'main_task_id' => $mainTask->id,
                     'name' => $taskData['name'],
                     'description' => $taskData['description'],
                     'priority' => $taskData['priority'],

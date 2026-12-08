@@ -10,11 +10,24 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class ProjectTask extends Model
 {
     /** @use HasFactory<ProjectTaskFactory> */
     use HasFactory;
+
+    /**
+     * A task always belongs to a main task; every create path (form, import, seeder) must say which one.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $task): void {
+            if ($task->main_task_id === null) {
+                throw new InvalidArgumentException('A task must belong to a main task.');
+            }
+        });
+    }
 
     /**
      * The attributes that are mass assignable.

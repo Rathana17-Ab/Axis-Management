@@ -172,7 +172,7 @@ window.AxisRowSelect = (() => {
 
     function attach(cfg) {
         const tbody = document.getElementById(cfg.tbodyId);
-        const table = tbody?.closest('table');
+        const table = tbody?.closest('table') || tbody;
         if (!tbody || !table || tbody.dataset.rowSelect) return;
         tbody.dataset.rowSelect = '1';
 
@@ -199,7 +199,7 @@ window.AxisRowSelect = (() => {
         const wrapper = table.closest('.overflow-x-auto') || table;
         wrapper.parentElement.insertBefore(bar, wrapper);
 
-        const rows = () => [...tbody.querySelectorAll('tr[data-select-id]')];
+        const rows = () => [...tbody.querySelectorAll('[data-select-id]')];
         const allIds = () => rows().map(row => row.dataset.selectId);
 
         function refresh() {
@@ -256,7 +256,7 @@ window.AxisRowSelect = (() => {
             fired = false;
             if (e.button !== undefined && e.button !== 0) return;
             if (e.target.closest('button, a, input, select, textarea, label')) return;
-            const row = e.target.closest('tr[data-select-id]');
+            const row = e.target.closest('[data-select-id]');
             if (!row) return;
             startX = e.clientX;
             startY = e.clientY;
@@ -283,7 +283,7 @@ window.AxisRowSelect = (() => {
             e.preventDefault();
             e.stopPropagation();
             if (fired) { fired = false; return; }
-            const row = e.target.closest('tr[data-select-id]');
+            const row = e.target.closest('[data-select-id]');
             if (!row) return;
             const id = row.dataset.selectId;
             if (selected.has(id)) selected.delete(id); else selected.add(id);
@@ -8721,8 +8721,10 @@ function renderReportsIssueFeed() {
     const rows = shown.map(item => {
         const fixed = isFixed(item);
         return `
-        <button type="button" onclick="openDevIssueDrawer(${item.taskId}, ${item.projectId})"
-            class="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-2 py-3 text-left transition-colors hover:bg-white/[0.04] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] md:items-start">
+        <div role="button" tabindex="0" data-select-id="${escapeHtml(String(item.id))}"
+            onclick="openDevIssueDrawer(${item.taskId}, ${item.projectId})"
+            onkeydown="if (event.key === 'Enter' && event.target === this) openDevIssueDrawer(${item.taskId}, ${item.projectId})"
+            class="grid w-full cursor-pointer grid-cols-1 gap-x-4 gap-y-1 px-2 py-3 text-left transition-colors hover:bg-white/[0.04] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] md:items-start">
             <span class="min-w-0">
                 <span class="block truncate text-xs font-semibold text-white">${escapeHtml(item.taskName)}</span>
                 <span class="block truncate text-xs text-slate-400">${escapeHtml(item.moduleName)}</span>
@@ -8735,7 +8737,7 @@ function renderReportsIssueFeed() {
                 <span class="inline-flex items-center gap-1.5 font-medium ${fixed ? 'text-emerald-300' : 'text-amber-300'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${fixed ? 'Fixed' : 'Open'}</span>
                 <span class="whitespace-nowrap text-slate-500">${escapeHtml(item.author)} · ${escapeHtml(item.timestamp)}</span>
             </span>
-        </button>`;
+        </div>`;
     }).join('');
 
     feedBox.innerHTML = rows;
@@ -10952,6 +10954,36 @@ function initRowSelections() {
             if (activePageId === 'module-details') renderModuleDetailsPage();
             updateDynamicHeader(activePageId);
             return done;
+        },
+    });
+
+    AxisRowSelect.attach({
+        tbodyId: 'reports-dev-issues-feed',
+        noun: 'issue',
+        breadcrumb: 'Reports',
+        confirm: ids => ({
+            title: `Delete ${plural(ids.length, 'issue')}?`,
+            message: 'The selected issues and their fixes will be removed. This cannot be undone.',
+            confirmLabel: `Delete ${ids.length}`,
+        }),
+        deleteMany: async ids => {
+            const found = ids.map(id => {
+                for (const p of projects) {
+                    for (const t of (p.tasks || [])) {
+                        const issue = (t.issues || []).find(i => String(i.id) === id);
+                        if (issue) return { id, t, issue };
+                    }
+                }
+                return null;
+            }).filter(Boolean);
+            const results = await Promise.allSettled(found.map(async ({ issue }) => {
+                await AxisAPI.request(AxisAPI.url('issues.destroy', await AxisAPI.idOf(issue)), 'DELETE');
+            }));
+            const done = found.filter((_, index) => results[index].status === 'fulfilled');
+            done.forEach(({ t, issue }) => { t.issues = t.issues.filter(x => x !== issue); });
+            renderReportsIssueFeed();
+            renderTasksTableRows();
+            return done.map(item => item.id);
         },
     });
 

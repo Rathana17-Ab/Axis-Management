@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
+use App\Models\MainTask;
 use App\Models\Module;
 use App\Models\ProjectTask;
 use App\Models\User;
@@ -23,6 +24,7 @@ class ProjectTaskFactory extends Factory
     {
         return [
             'module_id' => Module::factory(),
+            'main_task_id' => fn (array $attributes): int => MainTask::factory()->create(['module_id' => $attributes['module_id']])->id,
             'emp_id' => User::factory(),
             'assigned_by_id' => null,
             'name' => fake()->words(3, true),

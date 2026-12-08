@@ -96,6 +96,23 @@ describe('update', function () {
         expect($mainTask->fresh()->module_id)->toBe($new->id);
     });
 
+    it('moves the tasks of a main task along with it to the new product', function () {
+        $this->actingAs(User::factory()->leader()->create());
+        $old = Module::factory()->create();
+        $new = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $old->id]);
+        $task = ProjectTask::factory()->create(['module_id' => $old->id, 'main_task_id' => $mainTask->id]);
+
+        $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['product_ids' => [$new->id]])->assertOk();
+
+        expect($task->fresh()->module_id)->toBe($new->id);
+    });
+
+    it('refuses to create a task without a main task', function () {
+        expect(fn () => ProjectTask::factory()->create(['main_task_id' => null]))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
     it('allows renaming to a name another main task already has', function () {
         $this->actingAs(User::factory()->leader()->create());
         $mainTask = MainTask::factory()->create(['name' => 'Mobile app']);

@@ -1790,6 +1790,32 @@ table.axis-selecting tr[data-select-id][data-selected] > :first-child::before {
     border-color: #0ea5e9;
 }
 
+/* The same selection on a list of divs (Reports > Latest issues & fixes): a tick circle sits in the row's left padding. */
+div.axis-selecting { user-select: none; -webkit-user-select: none; }
+div.axis-selecting > [data-select-id] { position: relative; padding-left: 2.25rem; cursor: pointer; }
+div.axis-selecting > [data-select-id]::before {
+    content: "";
+    position: absolute;
+    left: 0.7rem;
+    top: 1.05rem;
+    width: 1rem;
+    height: 1rem;
+    box-sizing: border-box;
+    border: 1.5px solid rgba(125, 211, 252, 0.55);
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 0.85rem;
+    text-align: center;
+}
+div.axis-selecting > [data-select-id][data-selected] { background-color: rgba(56, 189, 248, 0.12); }
+div.axis-selecting > [data-select-id][data-selected]::before {
+    content: "\2713";
+    background: #0ea5e9;
+    border-color: #0ea5e9;
+}
+
 /* Task list header: product icon tile and boxed facts (the plain text row looked flat) */
 .axis-hero-icon {
     flex: 0 0 auto;
