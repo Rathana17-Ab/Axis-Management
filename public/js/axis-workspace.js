@@ -9660,7 +9660,8 @@ window.renderTeamTable = function() {
     const tbody = document.getElementById('team-tbody');
     if (!tbody) return;
 
-    tbody.innerHTML = teamMembers.map((m, i) => `
+    const visibleMembers = teamTableExpanded ? teamMembers : teamMembers.slice(0, TEAM_PREVIEW_LIMIT);
+    tbody.innerHTML = visibleMembers.map((m, i) => `
         <tr ${canManageTeam && currentUser?.id !== m.id ? `data-select-id="${m.id}"` : ''}>
             <td class="py-3.5 px-3 text-center font-mono text-slate-400">${i + 1}</td>
             <td class="py-3.5 px-3">
@@ -9722,8 +9723,20 @@ window.renderTeamTable = function() {
                 </div>
             </td>
         </tr>
-    `).join('');
+    `).join('') + (teamMembers.length > TEAM_PREVIEW_LIMIT ? `
+        <tr>
+            <td colspan="8" class="py-3 px-3 text-center">
+                <button type="button" onclick="toggleTeamTable()" class="text-xs font-medium text-sky-300 hover:text-sky-200">${teamTableExpanded ? 'Show fewer' : `View all ${teamMembers.length} members`}</button>
+            </td>
+        </tr>` : '');
 
+};
+
+let teamTableExpanded = false;
+
+window.toggleTeamTable = function() {
+    teamTableExpanded = !teamTableExpanded;
+    renderTeamTable();
 };
 
 let viewingTeamMemberId = null;
