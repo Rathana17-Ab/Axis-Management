@@ -3164,7 +3164,7 @@ function renderMainTasksBoard() {
             <div class="axis-maintask__notes">
                 ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
             </div>`}
-            <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
+            <div class="axis-maintask__people">${person('Assignee', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
