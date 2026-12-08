@@ -14,7 +14,7 @@ test('a member can change their own name and nothing else', function () {
     $this->actingAs($user)
         ->patch(route('admin.profile.name.update'), ['name' => '  New Name  ', 'email' => 'hacker@example.com'])
         ->assertRedirect(route('admin.profile'))
-        ->assertSessionHas('status', 'Name updated.');
+        ->assertSessionHas('status', 'Profile updated.');
 
     expect($user->refresh())
         ->name->toBe('New Name')
@@ -33,4 +33,33 @@ test('requires a name', function () {
         ->assertSessionHasErrors('name');
 
     expect($user->refresh()->name)->toBe('Old Name');
+});
+
+test('a member can edit their job title and description but not admin-managed fields', function () {
+    $user = User::factory()->create(['job_title' => 'Developer', 'description' => null, 'can_login' => true]);
+
+    $this->actingAs($user)
+        ->patch(route('admin.profile.name.update'), [
+            'name' => $user->name,
+            'job_title' => '  Senior Developer ',
+            'description' => 'Backend work.',
+            'position' => 'leader',
+            'can_login' => false,
+        ])
+        ->assertRedirect(route('admin.profile'));
+
+    expect($user->refresh())
+        ->job_title->toBe('Senior Developer')
+        ->description->toBe('Backend work.')
+        ->can_login->toBeTrue();
+});
+
+test('leaving the optional details out keeps them unchanged, and blank clears them', function () {
+    $user = User::factory()->create(['job_title' => 'Developer', 'description' => 'Keep me']);
+
+    $this->actingAs($user)->patch(route('admin.profile.name.update'), ['name' => 'Same Person']);
+    expect($user->refresh())->job_title->toBe('Developer')->description->toBe('Keep me');
+
+    $this->actingAs($user)->patch(route('admin.profile.name.update'), ['name' => 'Same Person', 'description' => '']);
+    expect($user->refresh()->description)->toBeNull();
 });
