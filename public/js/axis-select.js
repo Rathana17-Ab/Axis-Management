@@ -19,6 +19,7 @@
     let activeIndex = -1;
     let typed = '';
     let typedTimer = null;
+    let watchTimer = null;
 
     function isEligible(el) {
         return el instanceof HTMLSelectElement
@@ -33,6 +34,7 @@
     }
 
     function close(refocus) {
+        clearInterval(watchTimer);
         if (!menu) return;
         const select = owner;
         menu.remove();
@@ -134,6 +136,12 @@
         }
 
         document.body.appendChild(menu);
+        // The page re-renders rows and cards on timers and after saves. If it replaces or hides the field
+        // this list belongs to, close the list instead of leaving it floating over a field that is gone.
+        clearInterval(watchTimer);
+        watchTimer = setInterval(() => {
+            if (!owner || !owner.isConnected || owner.getClientRects().length === 0) close(false);
+        }, 250);
         select.classList.add('is-open');
         select.setAttribute('aria-expanded', 'true');
         position(select);

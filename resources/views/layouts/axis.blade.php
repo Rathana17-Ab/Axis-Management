@@ -35,6 +35,7 @@
     <script src="{{ asset('js/axis-paste-normalizer.js') }}?v={{ filemtime(public_path('js/axis-paste-normalizer.js')) }}"></script>
     <script src="{{ asset('js/axis-ui-engine.js') }}?v={{ filemtime(public_path('js/axis-ui-engine.js')) }}"></script>
     <script src="{{ asset('js/axis-select.js') }}?v={{ filemtime(public_path('js/axis-select.js')) }}"></script>
+    <script src="{{ asset('js/axis-pager.js') }}?v={{ filemtime(public_path('js/axis-pager.js')) }}"></script>
     <script src="{{ asset('js/axis-drawer.js') }}?v={{ filemtime(public_path('js/axis-drawer.js')) }}"></script>
     <script src="{{ asset('js/axis-password-rules.js') }}?v={{ filemtime(public_path('js/axis-password-rules.js')) }}"></script>
     @stack('scripts')

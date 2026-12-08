@@ -1187,9 +1187,11 @@ window.switchPage = function(pageId, history = true) {
         btn.classList.remove('nav-active');
     });
     const reportType = document.getElementById('rep-type-filter')?.value;
+    // Pages that have no menu item of their own keep their parent item lit: a main task's task list belongs to Main Task.
+    const NAV_PARENT = { team: 'setup', 'task-detail': 'dashboard' };
     const activeNavId = pageId === 'reports' && ['Daily', 'Weekly'].includes(reportType)
         ? `nav-${reportType.toLowerCase()}-report`
-        : pageId === 'team' ? 'nav-setup' : 'nav-' + pageId;
+        : 'nav-' + (NAV_PARENT[pageId] || pageId);
     const activeNav = document.getElementById(activeNavId);
     if (activeNav) {
         activeNav.classList.add('nav-active');
@@ -2034,12 +2036,20 @@ function renderDailyPlanTable() {
     if (telegramStatus) telegramStatus.innerHTML = dailyPlanTelegramStatusHtml();
 
     const date = escapeHtml(shortDate(dailyPlanState.date));
+    const pagerKey = `daily-${view}`;
+    AxisPager.hide(`daily-${isPlans ? 'tasks' : 'plans'}`);
+    const pagedRows = AxisPager.page(pagerKey, shown, {
+        anchor: document.querySelector(`.overflow-x-auto[data-dp-view="${view}"]`),
+        rerender: renderDailyPlanTable,
+        signature: JSON.stringify([dailyPlanState.date, view, dailyPlanFilters]),
+        enabled: !dailyPlanState.loading,
+    });
     body.innerHTML = dailyPlanState.loading
         ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">Loading…</td></tr>`
         : rows.length && !shown.length
             ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">No ${noun}s match the filters. <button type="button" onclick="clearDailyPlanFilters()" class="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Clear filters</button></td></tr>`
         : shown.length
-            ? shown.map(isPlans ? dailyPlanPlanRowHtml : dailyPlanTaskRowHtml).join('')
+            ? pagedRows.map(isPlans ? dailyPlanPlanRowHtml : dailyPlanTaskRowHtml).join('')
             : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canManageTasks
                 ? `No ${noun}s for ${date}. Use ${isPlans ? 'Add new plan' : 'Add task'} to add one.`
                 : `No ${noun}s for ${date}.`}</td></tr>`;
@@ -3044,14 +3054,15 @@ function renderMainTasksBoard() {
     const pickedId = boardProductId();
     const productMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
     syncMainTaskFilterBar(productMainTasks);
-    const shownMainTasks = filterMainTasks(productMainTasks);
+    const filteredMainTasks = filterMainTasks(productMainTasks);
+    const shownMainTasks = AxisPager.page('main-tasks', filteredMainTasks, { anchor: box, rerender: renderMainTasksBoard, signature: JSON.stringify([mainTaskFilters, pickedId]) });
     const filterBar = document.getElementById('main-task-filter-bar');
     if (filterBar) filterBar.hidden = productMainTasks.length === 0;
     const subtitle = document.getElementById('dash-subtitle');
     if (subtitle) {
         const pickedName = projects.find(p => p.id === pickedId)?.name;
         subtitle.textContent = pickedName
-            ? `${pickedName} · ${shownMainTasks.length === productMainTasks.length ? plural(shownMainTasks.length, 'main task') : `${shownMainTasks.length} of ${plural(productMainTasks.length, 'main task')}`}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
+            ? `${pickedName} · ${filteredMainTasks.length === productMainTasks.length ? plural(filteredMainTasks.length, 'main task') : `${filteredMainTasks.length} of ${plural(productMainTasks.length, 'main task')}`}. Each one has its own tasks, owner and deadline. Open a card to work on its tasks.`
             : 'Main tasks group the work of a product. Pick a product to see its main tasks.';
     }
     const orphans = mainTasks.filter(mt => !mt.productIds.some(id => projects.some(p => p.id === id)));
@@ -3080,12 +3091,12 @@ function renderMainTasksBoard() {
         const name = escapeHtml(mt.name);
         const allDone = tasks.length > 0 && doneCount === tasks.length;
         const progressEnabled = !isVideoMainTask(mt);
-        const person = (label, personName, personId) => `
+        const person = (label, personName, personId, tone = null) => `
             <div class="axis-maintask__person">
-                ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8') : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
+                ${personName ? personAvatarHtml(personName, personId, 'w-8 h-8', tone) : '<span class="w-8 h-8 rounded-full border border-dashed border-slate-500/50 shrink-0" aria-hidden="true"></span>'}
                 <div class="min-w-0">
                     <div class="axis-maintask__label">${label}</div>
-                    <div class="truncate text-sm font-medium ${personName ? 'text-slate-100' : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
+                    <div class="truncate text-sm font-medium ${personName ? (tone ? tone.split(' ').pop() : 'text-slate-100') : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
                 </div>
             </div>`;
         return `<article class="ent-card axis-maintask" style="--mt-accent:${accent}" tabindex="0" role="link" aria-label="Open ${name}"
@@ -3133,14 +3144,14 @@ function renderMainTasksBoard() {
                 <div><dt class="axis-maintask__label">Tasks</dt><dd class="text-sm font-semibold tabular-nums text-slate-100">${tasks.length}</dd></div>
                 <div><dt class="axis-maintask__label">Done</dt><dd class="text-sm font-semibold tabular-nums ${doneCount ? 'text-emerald-300' : 'text-slate-100'}">${doneCount}<span class="font-normal text-slate-400"> of ${tasks.length}</span></dd></div>
             </dl>
-            <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById)}</div>
+            <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
         <h2 class="text-base font-bold text-white">No main task matches these filters</h2>
         <button type="button" onclick="resetMainTaskFilters()" class="btn-glass px-3.5 py-2 text-xs font-semibold">Reset filters</button>
     </div>`;
-    const mainBoardHtml = shownMainTasks.length
+    const mainBoardHtml = filteredMainTasks.length
         ? `<div class="${gridClass}">${shownMainTasks.map(cardHtml).join('')}</div>`
         : (productMainTasks.length ? noMatchHtml : emptyStateHtml());
     const orphanHtml = orphans.length
@@ -3956,14 +3967,23 @@ window.renderAxisProjectsTable = function() {
 
     const emptyText = axisProjects.length ? 'No projects match these filters' : 'No projects yet. Create one to start adding products.';
     if (!rows.length) {
+        AxisPager.hide('projects');
         tbody.innerHTML = `<tr><td colspan="9" class="py-12 text-center text-slate-400">${emptyText}</td></tr>`;
         document.getElementById('ap-view-cards').innerHTML = `<p class="col-span-full py-10 text-center text-sm text-slate-400">${emptyText}</p>`;
         document.getElementById('ap-view-board').innerHTML = boardHtml([], () => null, () => '', 'None');
         return;
     }
 
+    // The status board groups every project by column, so only the table and the cards are paged.
+    const pageRows = AxisPager.page('projects', rows, {
+        anchor: document.getElementById('ap-view-board'),
+        rerender: window.renderAxisProjectsTable,
+        signature: JSON.stringify([q, statusFilter, axisProjectSort, view]),
+        enabled: view !== 'board',
+    });
+
     if (view === 'cards') {
-        document.getElementById('ap-view-cards').innerHTML = rows.map(r => renderAxisProjectCard(r)).join('');
+        document.getElementById('ap-view-cards').innerHTML = pageRows.map(r => renderAxisProjectCard(r)).join('');
         return;
     }
     if (view === 'board') {
@@ -3971,7 +3991,7 @@ window.renderAxisProjectsTable = function() {
         return;
     }
 
-    tbody.innerHTML = rows.map(({ ap, st }) => {
+    tbody.innerHTML = pageRows.map(({ ap, st }) => {
         const pct = Math.round(st.progress);
         const barColor = pct >= 90 ? 'bg-emerald-400' : pct >= 60 ? 'bg-sky-400' : pct >= 40 ? 'bg-violet-400' : 'bg-amber-400';
         const due = deadlineInfo(ap);
@@ -4685,6 +4705,7 @@ window.renderProjectsTable = function(shouldScroll = false) {
             ? `<tr><td colspan="9" class="py-12 text-center text-slate-400">No products yet. Create a project, then add a product to it.</td></tr>`
             : `<tr><td colspan="9" class="py-12 text-center text-slate-400">No products match these filters</td></tr>`;
         document.getElementById('projects-showing-text').textContent = `Showing 0 of ${projects.length} products`;
+        AxisPager.hide('products');
         return;
     }
 
@@ -4706,12 +4727,19 @@ window.renderProjectsTable = function(shouldScroll = false) {
     });
     syncSortHeaders('data-mod-sort', moduleSort);
     syncSortSelect('flt-sort', moduleSort);
+    // The status board groups every product by column, so only the table and the cards are paged.
+    const pageProducts = AxisPager.page('products', sorted, {
+        anchor: document.getElementById('mod-view-board'),
+        rerender: () => window.renderProjectsTable(),
+        signature: JSON.stringify([['flt-project', 'flt-product', 'flt-status', 'flt-search'].map(id => document.getElementById(id)?.value || ''), moduleSort, moduleView]),
+        enabled: moduleView !== 'board',
+    });
     if (moduleView === 'cards') {
-        document.getElementById('mod-view-cards').innerHTML = sorted.map(p => productCardHtml(p)).join('');
+        document.getElementById('mod-view-cards').innerHTML = pageProducts.map(p => productCardHtml(p)).join('');
     } else if (moduleView === 'board') {
         document.getElementById('mod-view-board').innerHTML = boardHtml(sorted, p => p.status, p => renderModuleCard(p, true, projVal === 'all'), 'No products');
     } else {
-        tbody.innerHTML = sorted.map(p => renderProjectRow(p, projVal === 'all')).join('');
+        tbody.innerHTML = pageProducts.map(p => renderProjectRow(p, projVal === 'all')).join('');
     }
 
     document.getElementById('projects-showing-text').textContent = `Showing ${filtered.length} of ${projects.length} products`;
@@ -4746,12 +4774,12 @@ function initialsOf(name) {
  * Round avatar for a person: their profile photo when the team record has one, otherwise coloured initials.
  * `id` (user id) is preferred over `name` for the lookup.
  */
-function personAvatarHtml(name, id, sizeClass = 'w-8 h-8') {
+function personAvatarHtml(name, id, sizeClass = 'w-8 h-8', tone = null) {
     const member = (teamMembers || []).find(m => (id && String(m.id) === String(id)) || (!id && name && m.name === name));
     if (member?.avatarUrl) {
         return `<img src="${escapeHtml(member.avatarUrl)}" alt="" aria-hidden="true" loading="lazy" class="${sizeClass} rounded-full object-cover shrink-0 border border-sky-400/25 bg-sky-500/10">`;
     }
-    return `<span class="${sizeClass} rounded-full ${avatarToneFor(name)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(name))}</span>`;
+    return `<span class="${sizeClass} rounded-full ${tone || avatarToneFor(name)} text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(name))}</span>`;
 }
 
 /** Stable colour per person so the same name always gets the same avatar tone. */
@@ -7046,6 +7074,7 @@ function renderTasksTableRows(flashCard = false) {
     }
 
     if (filteredTasks.length === 0) {
+        AxisPager.hide('tasks');
         // A module with no tasks at all needs "add one" for leaders, not "clear your filters"
         const emptyHtml = pTasks.length === 0 ? `
             <div class="py-12 text-center space-y-2">
@@ -7065,9 +7094,15 @@ function renderTasksTableRows(flashCard = false) {
         return;
     }
 
+    const pagedTasks = AxisPager.page('tasks', filteredTasks, {
+        anchor: cardsWrap || tbody.closest('table')?.parentElement,
+        rerender: renderTasksTableRows,
+        signature: JSON.stringify([activeProjectId, activeMainTaskId, taskIssueFilter, hVal, sVal, pVal, sortVal, inlineQuery]),
+    });
+
     // Render Bento Card Grid View if active
     if (cardsWrap) {
-        cardsWrap.innerHTML = filteredTasks.map((t, idx) => {
+        cardsWrap.innerHTML = pagedTasks.map((t, idx) => {
             const hms = formatHMS(taskLiveSeconds(t));
             const prog = Math.min(100, Math.max(0, parseFloat(t.progress) || 0));
             const timerDisabled = taskTimerStartDisabled(t);
@@ -7113,7 +7148,7 @@ function renderTasksTableRows(flashCard = false) {
     }
 
     // Render Compact 8-Column High-Density Table View (Zero Awkward Horizontal Squeezing)
-    tbody.innerHTML = filteredTasks.map(t => renderTaskRow(t)).join('');
+    tbody.innerHTML = pagedTasks.map(t => renderTaskRow(t)).join('');
 }
 
 
