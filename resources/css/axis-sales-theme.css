@@ -2226,3 +2226,6 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 }
 .axis-page-actions > select { width: 220px; max-width: 100%; padding-left: 14px; font-weight: 600; }
 .axis-page-actions > button { padding-left: 16px; padding-right: 16px; justify-content: center; white-space: nowrap; }
+.axis-pager__size { flex-direction: row; flex-wrap: nowrap; white-space: nowrap; }
+.axis-pager__size > span { flex: none; white-space: nowrap; }
+.axis-pager__size select { flex: none; width: auto; }

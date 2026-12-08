@@ -3731,19 +3731,21 @@ function progressBarHtml(pct, title = `${pct}% complete`) {
     </div>`;
 }
 
-/** Video products are produced, not tracked task-by-task, so they show no progress. */
-function isVideoProduct(m) {
-    return /video/i.test(m?.name || '');
+/**
+ * Video products, main tasks and projects used to hide their progress. Progress is tracked for them like
+ * everything else again, so these checks always answer no. The callers are kept so the old behaviour can
+ * be switched back on in one place.
+ */
+function isVideoProduct() {
+    return false;
 }
 
-/** The same goes for a video project, such as Video record. */
-/** A main task is a video one when its name or its product says video; it shows no progress either. */
-function isVideoMainTask(mt) {
-    return /video/i.test(mt?.name || '') || (mt?.productIds || []).some(id => isVideoProduct(projects.find(p => p.id === id)));
+function isVideoMainTask() {
+    return false;
 }
 
-function isVideoProject(ap) {
-    return /video/i.test(ap?.name || '');
+function isVideoProject() {
+    return false;
 }
 
 /** Hover text for a module's bar: where the number comes from and how to move it. */
