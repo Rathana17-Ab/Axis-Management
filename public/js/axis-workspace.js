@@ -1409,13 +1409,26 @@ function setupRowActionsHtml(name, buttonsHtml) {
     return `<div class="axis-row-actions" role="group" aria-label="Actions for ${escapeHtml(name)}">${buttonsHtml}</div>`;
 }
 
+const setupExpanded = { projects: false, products: false };
+
+window.toggleSetupList = function(list) {
+    setupExpanded[list] = !setupExpanded[list];
+    renderSetupPage();
+};
+
+/** The row under a Set Up list that opens or closes the rest of it. */
+function setupViewAllRow(list, total, noun) {
+    if (total <= TEAM_PREVIEW_LIMIT) return '';
+    return `<tr><td colspan="4" class="py-3 px-3 text-center"><button type="button" onclick="toggleSetupList('${list}')" class="text-xs font-medium text-sky-300 hover:text-sky-200">${setupExpanded[list] ? 'Show fewer' : `View all ${total} ${noun}`}</button></td></tr>`;
+}
+
 function renderSetupPage() {
     const projectBody = document.getElementById('setup-projects-tbody');
     const productBody = document.getElementById('setup-products-tbody');
     if (!projectBody || !productBody) return;
 
     projectBody.innerHTML = axisProjects.length
-        ? axisProjects.map(project => `
+        ? (setupExpanded.projects ? axisProjects : axisProjects.slice(0, TEAM_PREVIEW_LIMIT)).map(project => `
             <tr class="transition-colors hover:bg-white/[0.03]">
                 <td class="py-3 px-3">
                     <button type="button" onclick="openModulesOfProject(${project.id})" class="text-sm font-semibold text-sky-300 hover:text-sky-200 text-left">${escapeHtml(project.name)}</button>
@@ -1425,11 +1438,11 @@ function renderSetupPage() {
                 <td class="py-3 px-3 text-right whitespace-nowrap">
                     ${setupRowActionsHtml(project.name, axisProjectManageButtonsHtml(project, Number(project.moduleCount) || modulesOfProject(project.id).length))}
                 </td>
-            </tr>`).join('')
+            </tr>`).join('') + setupViewAllRow('projects', axisProjects.length, 'projects')
         : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No projects yet.</td></tr>';
 
     productBody.innerHTML = projects.length
-        ? projects.map(product => `
+        ? (setupExpanded.products ? projects : projects.slice(0, TEAM_PREVIEW_LIMIT)).map(product => `
             <tr class="transition-colors hover:bg-white/[0.03]">
                 <td class="py-3 px-3">
                     <button type="button" onclick="openProjectTaskList(${product.id})" class="text-sm font-semibold text-sky-300 hover:text-sky-200 text-left">${escapeHtml(product.name)}</button>
@@ -1439,7 +1452,7 @@ function renderSetupPage() {
                 <td class="py-3 px-3 text-right whitespace-nowrap">
                     ${setupRowActionsHtml(product.name, moduleManageButtonsHtml(product))}
                 </td>
-            </tr>`).join('')
+            </tr>`).join('') + setupViewAllRow('products', projects.length, 'products')
         : '<tr><td colspan="4" class="py-6 px-3 text-center text-sm text-slate-400">No products yet.</td></tr>';
 }
 
@@ -3121,9 +3134,20 @@ function renderMainTasksBoard() {
                                 ${canEditTaskList
                     ? `<label class="axis-maintask__pill axis-maintask__pill--edit" onclick="event.stopPropagation()" title="Change priority"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i><select onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'priority', this.value)" aria-label="Priority of ${name}">${['High','Medium','Low'].map(v => `<option value="${v}" ${mt.priority === v ? 'selected' : ''}>${v} priority</option>`).join('')}</select></label>`
                     : `<span class="axis-maintask__pill"><i class="fa-solid fa-flag text-[10px] ${PRIORITY_FLAGS[mt.priority] || PRIORITY_FLAGS.Medium}" aria-hidden="true"></i>${escapeHtml(mt.priority)} priority</span>`}
-                                ${canEditTaskList
-                    ? `<label class="axis-maintask__pill axis-maintask__pill--edit axis-maintask__due ${due.cls}" onclick="event.stopPropagation()" title="Change deadline${mt.deadline ? ` (${due.text})` : ''}"><i class="fa-regular fa-calendar" aria-hidden="true"></i><input type="date" value="${mt.deadline || ''}" ${mt.startDate ? `min="${mt.startDate}"` : ''} onkeydown="event.stopPropagation()" onchange="updateMainTaskField(${mt.id}, 'deadline', this.value || null)" aria-label="Deadline of ${name}"></label>`
-                    : `<span class="axis-maintask__pill axis-maintask__due ${due.cls}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${mt.deadline ? `${shortDate(mt.deadline)} · ${due.text}` : 'No deadline'}</span>`}
+            </div>
+            <div class="axis-maintask__dates">
+                ${canEditTaskList
+                    ? `<button type="button" class="axis-maintask__date-edit" onclick="event.stopPropagation(); openMainTaskSchedulePicker(${mt.id}, this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" title="Change start date and deadline" aria-label="Change dates of ${name}">
+                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                        <span class="axis-maintask__date-value" title="Start date">${mt.startDate ? shortDate(mt.startDate) : 'No start'}</span>
+                        <i class="fa-solid fa-arrow-right axis-maintask__date-arrow" aria-hidden="true"></i>
+                        <span class="axis-maintask__date-value ${due.cls}" title="Deadline">${mt.deadline ? shortDate(mt.deadline) : 'No deadline'}</span>
+                    </button>`
+                    : `<i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                       <span class="axis-maintask__date-value" title="Start date">${mt.startDate ? shortDate(mt.startDate) : 'No start'}</span>
+                       <i class="fa-solid fa-arrow-right axis-maintask__date-arrow" aria-hidden="true"></i>
+                       <span class="axis-maintask__date-value ${due.cls}" title="Deadline">${mt.deadline ? shortDate(mt.deadline) : 'No deadline'}</span>`}
+                ${mt.deadline ? `<span class="axis-maintask__date-note ${due.cls}">${escapeHtml(due.text)}</span>` : ''}
             </div>
             ${progressEnabled ? `
             <p class="axis-maintask__desc ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
@@ -3134,16 +3158,12 @@ function renderMainTasksBoard() {
                 </div>
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-slate-100">Progress</div>
-                    <div class="axis-maintask__label">${tasks.length ? 'Based on its tasks' : 'No tasks yet'}</div>
+                    <div class="axis-maintask__label">${tasks.length ? `${doneCount} of ${plural(tasks.length, 'task')} done` : 'No tasks yet'}</div>
                 </div>
             </div>` : `
             <div class="axis-maintask__notes">
                 ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
             </div>`}
-            <dl class="grid grid-cols-2 gap-3 border-t border-sky-400/10 pt-3" aria-label="Task count">
-                <div><dt class="axis-maintask__label">Tasks</dt><dd class="text-sm font-semibold tabular-nums text-slate-100">${tasks.length}</dd></div>
-                <div><dt class="axis-maintask__label">Done</dt><dd class="text-sm font-semibold tabular-nums ${doneCount ? 'text-emerald-300' : 'text-slate-100'}">${doneCount}<span class="font-normal text-slate-400"> of ${tasks.length}</span></dd></div>
-            </dl>
             <div class="axis-maintask__people">${person('Team', mt.assignedTo, mt.assignedToId)}${person('Lead', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
         </article>`;
     };
@@ -3212,6 +3232,35 @@ window.updateMainTaskField = async function(id, field, value) {
     }
     renderMainTasksBoard();
 };
+
+/** One calendar changes both dates of a main task: the start date and the deadline are saved together. */
+window.openMainTaskSchedulePicker = function(id, anchor) {
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt || !canEditTaskList) return;
+    AxisDatePicker.open(anchor, {
+        start: mt.startDate || null,
+        end: mt.deadline || null,
+        onApply: ({ start, end }) => updateMainTaskSchedule(id, start, end),
+    });
+};
+
+async function updateMainTaskSchedule(id, startDate, deadline) {
+    const mt = mainTasks.find(x => x.id === id);
+    if (!mt || !canEditTaskList) return;
+    if ((mt.startDate || null) === (startDate || null) && (mt.deadline || null) === (deadline || null)) return;
+    const previous = { startDate: mt.startDate, deadline: mt.deadline };
+    Object.assign(mt, { startDate: startDate || null, deadline: deadline || null });
+    renderMainTasksBoard();
+    try {
+        const res = await AxisAPI.request(AxisAPI.url('main-tasks.update', id), 'PATCH', { start_date: startDate || null, deadline: deadline || null });
+        Object.assign(mt, res.data);
+        showToast(`Dates of ${mt.name} updated`);
+    } catch (err) {
+        Object.assign(mt, previous);
+        AxisAPI.fail(err);
+    }
+    renderMainTasksBoard();
+}
 
 window.updateMainTaskStatus = async function(id, status) {
     const mt = mainTasks.find(x => x.id === id);

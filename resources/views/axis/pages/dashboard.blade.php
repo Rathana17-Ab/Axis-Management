@@ -8,8 +8,8 @@
                             <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
                             <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl">Main tasks group the work of a product. Each one has its own tasks, owner and deadline.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 max-w-full">
-                            <select id="mt-flt-maintask" onchange="setMainTaskFilter('mainTask', this.value)" class="ent-input axis-select-control max-w-[220px]" aria-label="Filter by main task" hidden>
+                        <div class="axis-page-actions flex flex-wrap items-center gap-2 max-w-full">
+                            <select id="mt-flt-maintask" onchange="setMainTaskFilter('mainTask', this.value)" class="ent-input axis-select-control" aria-label="Filter by main task" hidden>
                                 <option value="all">All main tasks</option>
                             </select>
                             @if ($canManageProjects)

@@ -2197,3 +2197,32 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-pager__gap { padding: 0 2px; }
 .axis-pager .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 #main-tasks-board + .axis-pager { border-top: 0; padding-inline: 0; }
+
+/* Main task card: one tidy line for start date → deadline, tighter spacing between sections */
+.axis-maintask { gap: 12px; }
+.axis-maintask__dates { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--sales-muted); }
+.axis-maintask__dates > i.fa-calendar { font-size: 12px; opacity: 0.75; }
+.axis-maintask__date-arrow { font-size: 9px; opacity: 0.55; }
+.axis-maintask__date-value { font-size: 12.5px; font-weight: 600; color: var(--sales-text); }
+.axis-maintask__date-note { margin-left: auto; font-size: 11px; font-weight: 500; }
+.axis-maintask__date-edit { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; margin: -3px -8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 0.15s ease; }
+.axis-maintask__date-edit:hover { background: color-mix(in srgb, var(--sales-primary) 12%, transparent); }
+.axis-maintask__date-edit:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.axis-maintask__date-edit > i.fa-calendar { font-size: 12px; opacity: 0.75; }
+.axis-maintask__desc { min-height: 0; margin: 0; }
+.axis-maintask__people { padding: 12px 0 0; border-top: 1px solid var(--sales-divider); border-bottom: 0; }
+
+/* Page header actions (Main Task): the filter and the buttons share one height, radius and text size */
+.axis-page-actions > select,
+.axis-page-actions > button {
+    box-sizing: border-box;
+    height: 40px;
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1;
+}
+.axis-page-actions > select { width: 220px; max-width: 100%; padding-left: 14px; font-weight: 600; }
+.axis-page-actions > button { padding-left: 16px; padding-right: 16px; justify-content: center; white-space: nowrap; }
