@@ -3735,7 +3735,7 @@ function statusMismatchHtml(text) {
     </span>`;
 }
 
-function avatarStackHtml(names, max = 4) {
+function avatarStackHtml(names, max = TEAM_PREVIEW_LIMIT) {
     if (!names.length) return '<span class="text-xs text-slate-500 whitespace-nowrap">No one yet</span>';
     const shown = names.slice(0, max);
     return `<div class="flex items-center" title="${escapeHtml(names.join(', '))}">
@@ -3745,6 +3745,31 @@ function avatarStackHtml(names, max = 4) {
 }
 
 const shortDate = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
+/** A team shows this many people up front; the rest sit behind "View all". */
+const TEAM_PREVIEW_LIMIT = 5;
+let productTeamExpanded = false;
+
+/** Names of a product's team: the first few, then a "View all" toggle for the rest. */
+function renderProductTeamNames() {
+    const el = document.getElementById('md-team-names');
+    if (!el) return;
+    const team = projects.find(x => x.id === activeProjectId)?.team || [];
+    if (!team.length) {
+        el.textContent = 'No one yet';
+        return;
+    }
+    const shown = productTeamExpanded ? team : team.slice(0, TEAM_PREVIEW_LIMIT);
+    const toggle = team.length > TEAM_PREVIEW_LIMIT
+        ? ` <button type="button" onclick="toggleProductTeam()" class="font-medium text-sky-300 hover:text-sky-200">${productTeamExpanded ? 'Show fewer' : `View all ${team.length}`}</button>`
+        : '';
+    el.innerHTML = `${escapeHtml(shown.join(', '))}${toggle}`;
+}
+
+window.toggleProductTeam = function() {
+    productTeamExpanded = !productTeamExpanded;
+    renderProductTeamNames();
+};
 
 /** Three status columns; `renderCard` draws one item. */
 function boardHtml(items, statusOf, renderCard, emptyText) {
@@ -6262,7 +6287,8 @@ window.renderModuleDetailsPage = function() {
         <span class="truncate" title="${escapeHtml(leadName)}">${escapeHtml(leadName)}</span>`);
 
     setHtml('md-team', avatarStackHtml(p.team || []));
-    setText('md-team-names', (p.team || []).join(', ') || 'No one yet');
+    productTeamExpanded = false;
+    renderProductTeamNames();
     setText('md-customer', [p.customer, (p.customerSub || '').replace(/^\((.*)\)$/, '$1')].filter(Boolean).join(' · ') || '—');
     setText('md-support-ends', p.maintEnd && p.maintEnd !== '-' ? p.maintEnd : '—');
 
