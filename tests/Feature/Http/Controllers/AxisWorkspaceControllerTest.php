@@ -144,13 +144,13 @@ it('shows setup create actions only to leaders', function () {
         ->assertDontSee('id="setup-create-task"', false);
 });
 
-it('hides setup create actions from non-leaders', function () {
+it('hides the project create action from non-leaders but offers them product creation', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.setup.index'))
         ->assertOk()
         ->assertDontSee('id="setup-create-project"', false)
-        ->assertDontSee('id="setup-create-product"', false)
+        ->assertSee('id="setup-create-product"', false)
         ->assertDontSee('id="setup-create-task"', false);
 });
 
@@ -194,14 +194,15 @@ it('exposes module management to a leader', function () {
         ->assertSee('openProjectEdit(viewingProjectId)', false);
 });
 
-it('does not expose module management to a non-leader', function () {
+it('lets a non-leader add a product but not edit or manage them', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.modules.index'))
         ->assertOk()
         ->assertViewHas('canManageModules', false)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageModules'] === false)
-        ->assertDontSee("openModal('modal-add-project')", false)
+        ->assertViewHas('canAddModules', true)
+        ->assertSee("openModal('modal-add-project')", false)
         ->assertDontSee('openProjectEdit(viewingProjectId)', false);
 });
 

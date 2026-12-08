@@ -25,7 +25,7 @@
                         <span>New project</span>
                     </button>
                 @endif
-                @if ($canManageModules)
+                @if ($canAddModules)
                     <button type="button" id="setup-create-product" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center gap-2">
                         <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
                         <span>New product</span>

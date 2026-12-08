@@ -29,7 +29,6 @@ class ModuleController extends Controller
      */
     public function store(StoreModuleRequest $request): JsonResponse
     {
-        $this->authorizeTeamLeader('Only team leaders can add modules.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
         $validated = $request->validated();

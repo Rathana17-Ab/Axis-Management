@@ -175,6 +175,8 @@ class AxisWorkspaceController extends Controller
         $canManageModules = $canManageTeam;
         // Anyone who can edit the task list may add main tasks and tasks; editing and deleting main tasks stays with leaders.
         $canAddMainTasks = $canEditTaskList;
+        // Likewise anyone who can edit the task list may create products; editing, deleting and reordering them stays with leaders.
+        $canAddModules = $canEditTaskList;
         $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
         $restrictRecords = $hasWorkspaceRole
@@ -297,6 +299,7 @@ class AxisWorkspaceController extends Controller
             'canManageModules' => $canManageModules,
             'canManageProjects' => $canManageProjects,
             'canAddMainTasks' => $canAddMainTasks,
+            'canAddModules' => $canAddModules,
             'canAccessAdministration' => $canAccessAdministration,
             'canViewWorkQueues' => $canViewWorkQueues,
             'canViewSharing' => $canViewSharing,
@@ -317,6 +320,7 @@ class AxisWorkspaceController extends Controller
                 'canManageModules' => $canManageModules,
                 'canManageProjects' => $canManageProjects,
                 'canAddMainTasks' => $canAddMainTasks,
+                'canAddModules' => $canAddModules,
                 'roleKeys' => $isSignedIn ? ($currentUser?->roles->pluck('slug')->all() ?? []) : [],
                 'permissionLabels' => collect(WorkspacePermission::cases())
                     ->mapWithKeys(fn (WorkspacePermission $permission): array => [$permission->value => $permission->label()])

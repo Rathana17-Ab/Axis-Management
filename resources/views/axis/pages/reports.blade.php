@@ -51,11 +51,17 @@
                         </div>
                     </div>
 
-                    <div class="ent-card p-5 space-y-3">
-                        <div class="flex items-baseline justify-between gap-3">
-                            <h2 class="text-sm font-bold text-white">Latest issues &amp; fixes</h2>
-                            <span id="reports-dev-issues-summary" class="text-xs text-slate-400"></span>
+                    <div class="ent-card p-5">
+                        <button type="button" id="reports-issues-toggle" onclick="toggleReportsIssues()" aria-expanded="false" aria-controls="reports-issues-body"
+                            class="flex w-full items-center justify-between gap-3 text-left">
+                            <span class="flex items-baseline gap-3">
+                                <h2 class="text-sm font-bold text-white">Latest issues &amp; fixes</h2>
+                                <span id="reports-dev-issues-summary" class="text-xs text-slate-400"></span>
+                            </span>
+                            <i id="reports-issues-chevron" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" aria-hidden="true"></i>
+                        </button>
+                        <div id="reports-issues-body" class="mt-3 space-y-3" hidden>
+                            <div id="reports-dev-issues-feed" class="divide-y divide-white/[0.06]"></div>
                         </div>
-                        <div id="reports-dev-issues-feed" class="divide-y divide-white/[0.06]"></div>
                     </div>
                 </div>

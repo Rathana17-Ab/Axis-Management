@@ -61,6 +61,7 @@ const canManageTeam = AXIS_BOOT.canManageTeam === true;
 const canManageTasks = AXIS_BOOT.canManageTasks === true;
 const canEditTaskList = AXIS_BOOT.canEditTaskList === true;
 const canManageModules = AXIS_BOOT.canManageModules === true;
+const canAddModules = AXIS_BOOT.canAddModules === true;
 const canManageProjects = AXIS_BOOT.canManageProjects === true;
 const canAddMainTasks = AXIS_BOOT.canAddMainTasks === true;
 
@@ -667,7 +668,7 @@ window.updateDynamicHeader = function(pageId) {
         createBtn.setAttribute('aria-label', cfg.createLabel);
         const creatablePages = ['reports'];
         if (canManageProjects) creatablePages.push('projects');
-        if (canManageModules) creatablePages.push('modules');
+        if (canAddModules) creatablePages.push('modules');
         if (canAddMainTasks) creatablePages.push('dashboard');
         if (canEditTaskList) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
@@ -746,7 +747,7 @@ const AxisSearch = (() => {
         if (canAddMainTasks) {
             quickActions.push(['new-main-task', 'New main task', 'Create a main task under a product', () => openMainTaskCreateFor(boardProductId())]);
         }
-        if (canManageModules) {
+        if (canAddModules) {
             quickActions.push(['new-module', 'New product', 'Add a product to a project', () => openModal('modal-add-project')]);
         }
         if (canEditTaskList) {
@@ -1064,7 +1065,7 @@ function focusTaskRow(projectId, taskId) {
 window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
     if (activePageId === 'task-detail' && !canEditTaskList) return;
-    if (activePageId === 'modules' && !canManageModules) return;
+    if (activePageId === 'modules' && !canAddModules) return;
     if (activePageId === 'dashboard' && !canAddMainTasks) return;
     if (activePageId === 'projects' && !canManageProjects) return;
 
@@ -3160,6 +3161,17 @@ function renderMainTasksBoard() {
                     <div class="truncate text-sm font-medium ${personName ? (tone ? tone.split(' ').pop() : 'text-slate-100') : 'text-slate-500'}">${personName ? escapeHtml(personName) : 'Not set'}</div>
                 </div>
             </div>`;
+        const productLead = mods.map(m => m.manager).find(Boolean) || null;
+        const productTeam = [...new Set(mods.flatMap(m => (m.team || []).filter(member => member && member !== m.manager)))];
+        const teamText = productTeam.length ? `${productTeam.slice(0, 2).join(', ')}${productTeam.length > 2 ? ` +${productTeam.length - 2}` : ''}` : 'Not set';
+        const teamCell = `
+            <div class="axis-maintask__person" title="${escapeHtml(productTeam.join(', '))}">
+                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[11px] text-slate-300" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>
+                <div class="min-w-0">
+                    <div class="axis-maintask__label">Team</div>
+                    <div class="truncate text-sm font-medium ${productTeam.length ? 'text-slate-100' : 'text-slate-500'}">${escapeHtml(teamText)}</div>
+                </div>
+            </div>`;
         return `<article class="ent-card axis-maintask" style="--mt-accent:${accent}" tabindex="0" role="link" aria-label="Open ${name}"
             onclick="openMainTask(${mt.id})" onkeydown="if (event.key === 'Enter' && event.target === this) openMainTask(${mt.id})">
             <div class="axis-maintask__head">
@@ -3213,7 +3225,7 @@ function renderMainTasksBoard() {
             <div class="axis-maintask__notes">
                 ${mt.description ? `<p>${escapeHtml(mt.description)}</p>` : '<p class="axis-maintask__notes--empty">No description provided • Progress tracking disabled</p>'}
             </div>`}
-            <div class="axis-maintask__people">${person('Assignee', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
+            <div class="axis-maintask__people">${person('Lead', productLead, null, avatarToneFor(productLead))}${teamCell}${person('Assignee', mt.assignedTo, mt.assignedToId)}${person('Assigned by', mt.assignedBy, mt.assignedById, leaderToneFor(mt.assignedById) || avatarToneFor(mt.assignedBy))}</div>
         </article>`;
     };
     const noMatchHtml = `<div class="ent-card px-6 py-8 flex flex-col items-center text-center gap-3">
@@ -4238,7 +4250,7 @@ function renderAxisProjectCard({ ap, st }, compact = false) {
 
 /** Open the New module drawer with this project already picked. */
 window.openAddModuleFor = function(projectId) {
-    if (!canManageModules) return;
+    if (!canAddModules) return;
     openModal('modal-add-project');
     const select = document.getElementById('add-proj-project');
     if (select) select.value = String(projectId);
@@ -4819,12 +4831,12 @@ function renderProductsOverall(mods) {
     const openIssues = stats.reduce((sum, s) => sum + s.openIssues, 0);
     const allTasks = mods.flatMap(p => p.tasks || []);
     const progress = allTasks.length ? Math.round(allTasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / allTasks.length) : 0;
-    const item = (label, value, tone = 'text-white') => `<div class="flex items-baseline gap-2"><dt class="text-xs text-slate-400">${label}</dt><dd class="text-sm font-semibold ${tone}">${value}</dd></div>`;
+    const item = (label, value, tone = '') => `<div class="axis-overall__item"><dt class="axis-overall__label">${label}</dt><dd class="axis-overall__value ${tone}">${value}</dd></div>`;
     box.innerHTML = [
         item('Products', mods.length),
-        item('Tasks done', `${tasksDone}/${tasksTotal}`),
+        item('Tasks done', `${tasksDone}<span class="axis-overall__total"> / ${tasksTotal}</span>`),
         item('Progress', `${progress}%`),
-        item('Open issues', openIssues, openIssues ? 'text-amber-300' : 'text-white'),
+        item('Open issues', openIssues, openIssues ? 'axis-overall__value--warn' : ''),
     ].join('');
 }
 
@@ -5248,7 +5260,7 @@ function moduleAddTaskButtonHtml(p) {
 }
 
 function projectAddModuleButtonHtml(ap) {
-    if (!canManageModules) return '';
+    if (!canAddModules) return '';
     const name = escapeHtml(ap.name);
     return `<button type="button" onclick="openAddModuleFor(${ap.id})" class="axis-row-btn" title="Add a product" aria-label="Add a product to ${name}"><i class="fa-solid fa-circle-plus text-xs" aria-hidden="true"></i></button>`;
 }
@@ -5308,6 +5320,7 @@ function productCardHtml(m) {
     const progressCircumference = 2 * Math.PI * 20;
     const progressOffset = progressCircumference * (1 - progressValue / 100);
     const open = `openMainTasksOfProduct(${m.id})`;
+    const teamNames = (m.team || []).filter(member => member && member !== m.manager);
     const leadLeader = teamMembers.find(member => member.position === 'leader' && member.name === m.manager);
     const leadTone = leaderToneFor(leadLeader?.id) || avatarToneFor(m.manager);
     const leadTextTone = leadTone.split(' ').find(cls => cls.startsWith('text-')) || 'text-slate-100';
@@ -5329,7 +5342,6 @@ function productCardHtml(m) {
                     </div>
                     <h3 class="mt-1.5 text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
                     <span class="inline-flex mt-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
-                    <p class="mt-1.5 text-[11px] text-slate-400 truncate">${PRIO_BY_NOTE}</p>
                 </div>
                 ${isVideoProduct(m) ? '' : `<svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
                     <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
@@ -5366,18 +5378,21 @@ function productCardHtml(m) {
                 ${priorityChip('Low', priorityCounts.Low, 'bg-sky-500/15 text-sky-200')}
             </div>
 
-            <dl class="mt-4 space-y-3 text-xs">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-7 h-7 rounded-full ${leadTone} text-[10px] font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(m.manager))}</span>
-                    <div class="min-w-0">
-                        <dt class="text-[10px] text-slate-400">Lead</dt>
-                        <dd class="${leadTextTone} font-medium truncate" title="${escapeHtml(m.manager || '')}">${escapeHtml(m.manager || 'Not set')}</dd>
-                    </div>
-                </div>
-                <div>
-                    <dt class="text-[10px] text-slate-400">Tasks assigned by</dt>
-                    <dd class="flex flex-wrap gap-1.5 mt-1">${productAssignersHtml(tasks)}</dd>
-                </div>
+            <dl class="mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-white/[0.06] pt-4 text-xs">
+                <dt class="text-slate-400">Prio by</dt>
+                <dd class="truncate text-slate-200">${PRIO_BY_NOTE.replace('Prio by ', '')}</dd>
+                <dt class="text-slate-400">Lead</dt>
+                <dd class="flex min-w-0 items-center gap-2">
+                    <span class="w-6 h-6 rounded-full ${leadTone} text-[10px] font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(initialsOf(m.manager))}</span>
+                    <span class="${leadTextTone} font-medium truncate" title="${escapeHtml(m.manager || '')}">${escapeHtml(m.manager || 'Not set')}</span>
+                </dd>
+                <dt class="self-start pt-0.5 text-slate-400">Team</dt>
+                <dd class="flex min-w-0 flex-wrap gap-1.5">${teamNames.length
+                    ? teamNames.slice(0, 3).map(member => `<span class="max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-slate-200" title="${escapeHtml(member)}">${escapeHtml(member)}</span>`).join('')
+                        + (teamNames.length > 3 ? `<span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-300" title="${escapeHtml(teamNames.slice(3).join(', '))}">+${teamNames.length - 3} more</span>` : '')
+                    : '<span class="text-slate-500">Not set</span>'}</dd>
+                <dt class="self-start pt-0.5 text-slate-400">Assigned by</dt>
+                <dd class="flex min-w-0 flex-wrap gap-1.5">${productAssignersHtml(tasks)}</dd>
             </dl>
 
             <div class="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-white/[0.06]">
@@ -5588,7 +5603,7 @@ window.updateProjectStatus = function(projId, newStatus) {
 };
 
 window.handleAddProject = function(e) {
-    if (!canManageModules) return;
+    if (!canAddModules) return;
     e.preventDefault();
     const projectSelect = document.getElementById('add-proj-project');
     const name = document.getElementById('add-proj-name').value.trim();
@@ -8715,6 +8730,18 @@ window.renderReportsPage = function() {
     }
 
     renderReportsIssueFeed();
+};
+
+/** Open or close the "Latest issues & fixes" list under the reports. Closed until asked for. */
+window.toggleReportsIssues = function() {
+    const body = document.getElementById('reports-issues-body');
+    const toggle = document.getElementById('reports-issues-toggle');
+    if (!body || !toggle) return;
+    const open = body.hidden;
+    body.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    const chevron = document.getElementById('reports-issues-chevron');
+    if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : '';
 };
 
 /** "Latest issues & fixes" on the Reports page: one compact row per issue, open ones first. */

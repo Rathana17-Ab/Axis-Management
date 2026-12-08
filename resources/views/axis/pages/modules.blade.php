@@ -37,7 +37,7 @@
                             </div>
                         </div>
                         <div class="flex flex-col items-stretch gap-2 shrink-0 self-start">
-                            @if ($canManageModules)
+                            @if ($canAddModules)
                                 <button type="button" onclick="openModal('modal-add-project')" class="btn-primary-glass px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2">
                                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
                                     <span>New product</span>
@@ -51,7 +51,7 @@
                     </div>
 
                     <!-- Overall for the products in the list below, filled by renderProductsOverall() -->
-                    <dl id="products-overall" class="flex flex-wrap items-baseline gap-x-8 gap-y-2 px-1" aria-label="Overall for products"></dl>
+                    <dl id="products-overall" class="axis-overall" aria-label="Overall for products"></dl>
 
                     <!-- AXIS SALES ATTENTION BANNER (`No visible segment requires attention` style) -->
                     <div id="axis-attention-banner" class="ent-card px-4 py-3 flex items-center justify-between gap-3" role="status" aria-live="polite">

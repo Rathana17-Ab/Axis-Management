@@ -121,21 +121,22 @@ describe('store', function () {
         expect(Module::count())->toBe(0);
     });
 
-    it('does not let a non-leader create a module', function () {
-        $this->actingAs(User::factory()->create());
+    it('lets a non-leader create a module and puts them on its team', function () {
+        $member = User::factory()->create(['name' => 'Sok Dev']);
+        $this->actingAs($member);
         $project = Project::factory()->create();
 
         $this->postJson(route('admin.api.modules.store'), [
             'project_id' => $project->id,
-            'name' => 'Not allowed',
+            'name' => 'Axis Payroll',
             'customer_name' => 'Ms. Dara',
             'manager_name' => 'Ti Tong',
             'deadline' => now()->addDays(10)->toDateString(),
         ])
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Only team leaders can add modules.');
+            ->assertCreated()
+            ->assertJsonPath('data.team', ['Ti Tong', 'Sok Dev']);
 
-        expect(Module::count())->toBe(0);
+        expect(Module::count())->toBe(1);
     });
 });
 
