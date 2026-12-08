@@ -3434,18 +3434,22 @@ window.deleteMainTask = async function(id) {
     if (!canManageProjects) return;
     const mt = mainTasks.find(x => x.id === id);
     if (!mt) return;
+    const taskCount = projects.reduce((sum, p) => sum + (p.tasks || []).filter(t => t.mainTaskId === id).length, 0);
     const confirmed = await AxisDrawer.confirm({
         title: 'Delete this main task?',
         breadcrumb: 'Main Task',
-        message: `${mt.name} will be deleted. Its product and tasks are kept.`,
-        confirmLabel: 'Delete main task'
+        message: taskCount
+            ? `Warning: ${mt.name} holds ${plural(taskCount, 'task')}. They will be deleted too, with their notes and logged time. The product is kept. This cannot be undone.`
+            : `${mt.name} has no tasks. It will be deleted. The product is kept.`,
+        confirmLabel: taskCount ? `Delete main task and ${plural(taskCount, 'task')}` : 'Delete main task'
     });
     if (!confirmed) return;
     try {
         await AxisAPI.request(AxisAPI.url('main-tasks.destroy', id), 'DELETE');
         mainTasks = mainTasks.filter(x => x.id !== id);
-        renderMainTasksBoard();
-        showToast(`Deleted ${mt.name}`);
+        projects.forEach(p => { p.tasks = (p.tasks || []).filter(t => t.mainTaskId !== id); });
+        refreshWorkspaceAfterChange();
+        showToast(taskCount ? `Deleted ${mt.name} and ${plural(taskCount, 'task')}` : `Deleted ${mt.name}`);
     } catch (err) {
         AxisAPI.fail(err);
     }

@@ -3,6 +3,7 @@
 use App\Models\MainTask;
 use App\Models\Module;
 use App\Models\ProjectTask;
+use App\Models\TaskIssueNote;
 use App\Models\User;
 
 describe('store', function () {
@@ -193,15 +194,19 @@ describe('independent tasks', function () {
             ->and($second->tasks()->count())->toBe(0);
     });
 
-    it('keeps the tasks when the main task is deleted', function () {
+    it('deletes the tasks of a main task with it and leaves other tasks alone', function () {
         $this->actingAs(User::factory()->leader()->create());
         $mainTask = MainTask::factory()->create();
+        $other = MainTask::factory()->create();
         $task = ProjectTask::factory()->create(['main_task_id' => $mainTask->id]);
+        TaskIssueNote::factory()->create(['project_task_id' => $task->id]);
+        $kept = ProjectTask::factory()->create(['main_task_id' => $other->id]);
 
         $this->deleteJson(route('admin.api.main-tasks.destroy', $mainTask))->assertNoContent();
 
-        expect($task->fresh())->not->toBeNull()
-            ->and($task->fresh()->main_task_id)->toBeNull();
+        expect(ProjectTask::find($task->id))->toBeNull()
+            ->and(TaskIssueNote::count())->toBe(0)
+            ->and(ProjectTask::find($kept->id))->not->toBeNull();
     });
 });
 

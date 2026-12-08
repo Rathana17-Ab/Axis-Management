@@ -68,14 +68,17 @@ class MainTaskController extends Controller
     }
 
     /**
-     * Delete a main task. Its product is kept.
+     * Delete a main task together with its tasks (and their issue notes and logged time). Its product is kept.
      */
     public function destroy(MainTask $mainTask): JsonResponse
     {
         $this->authorizeTeamLeader('Only team leaders can delete main tasks.');
         $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
 
-        $mainTask->delete();
+        DB::transaction(function () use ($mainTask): void {
+            $mainTask->tasks()->get()->each->delete();
+            $mainTask->delete();
+        });
 
         return response()->json(null, 204);
     }
