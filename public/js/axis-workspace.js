@@ -3198,11 +3198,14 @@ function renderMainTasksBoard() {
                         ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
                         : `<span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}">${escapeHtml(mt.status)}</span>`}</div>
                 </div>
-                ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
-                    <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
-                    <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="${ringCircumference}" stroke-dashoffset="${ringOffset}" stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
-                    <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
-                </svg>` : ''}
+                <div class="flex shrink-0 items-start gap-3">
+                    <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+                    ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
+                        <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
+                        <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="${ringCircumference}" stroke-dashoffset="${ringOffset}" stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
+                        <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
+                    </svg>` : ''}
+                </div>
             </div>
             <p class="axis-maintask__desc mt-4 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
             <div class="mt-4 mb-4 grid grid-cols-2 gap-2 text-xs">
@@ -3217,7 +3220,6 @@ function renderMainTasksBoard() {
             <dl class="axis-maintask__facts">${factsHtml}</dl>
             <div class="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
                 <div class="axis-row-actions" role="group" aria-label="Actions for ${name}" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
-                    <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
                     <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-row-btn" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
                     ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
                     <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}

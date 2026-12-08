@@ -2395,3 +2395,4 @@ html:not(.dark) .axis-maintask__team .text-slate-300 { color: #475569; }
 }
 .axis-maintask__team-icon { flex: none; width: 16px; font-size: 13px; text-align: center; color: #7dd3fc; }
 .axis-maintask__team { gap: 8px; color: #f1f5f9; }
+.dash-module-card .axis-maintask__star { margin: 2px 0 0; font-size: 18px; }
