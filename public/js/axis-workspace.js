@@ -2461,31 +2461,50 @@ window.openDailyPlanAddTask = function() {
     if (search) search.value = '';
     const productFilter = document.getElementById('dp-add-product');
     if (productFilter) {
-        productFilter.innerHTML = '<option value="all">All products</option>' + dailyPlanAddableTasks()
+        // No "All products" row: the picker starts on a real product, the first one that has open tasks.
+        productFilter.innerHTML = dailyPlanAddableTasks()
             .map(({ product }) => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
-        productFilter.value = 'all';
     }
     renderDailyPlanAddList();
     openModal('modal-daily-plan-add-task');
 };
 
-/** Checkbox list in the Add Task drawer. Ticks survive searching because they are read from the DOM only on submit. */
+/**
+ * Checkbox list in the Add Task drawer: the picked product's main tasks, each a dropdown holding its tasks.
+ * Ticks survive searching because they are read from the DOM only on submit; so do the open dropdowns.
+ */
 window.renderDailyPlanAddList = function() {
     const list = document.getElementById('dp-add-list');
     if (!list) return;
     const query = (document.getElementById('dp-add-search')?.value || '').trim().toLowerCase();
-    const productId = document.getElementById('dp-add-product')?.value || 'all';
+    const productId = document.getElementById('dp-add-product')?.value || '';
     const ticked = new Set([...list.querySelectorAll('input[name="dp-add-task"]:checked')].map(box => box.value));
-    const groups = dailyPlanAddableTasks().filter(({ product }) => productId === 'all' || String(product.id) === productId).map(({ product, tasks }) => ({
-        product,
-        tasks: tasks.filter(task => !query || `${task.name} TASK-${task.id} ${product.name}`.toLowerCase().includes(query)),
-    })).filter(group => group.tasks.length);
+    const opened = new Set([...list.querySelectorAll('details[open]')].map(el => el.dataset.group));
 
-    list.innerHTML = groups.length ? groups.map(({ product, tasks }) => `
-        <section>
-            <h3 class="mb-1.5 text-xs font-semibold text-slate-400">${escapeHtml(product.name)}</h3>
+    const product = dailyPlanAddableTasks().find(group => String(group.product.id) === productId);
+    const matching = (product?.tasks || []).filter(task => !query || `${task.name} TASK-${task.id}`.toLowerCase().includes(query));
+
+    // One group per main task, in the order the main tasks are listed; tasks without one go last.
+    const groups = [];
+    mainTasks.forEach(mainTask => {
+        const tasks = matching.filter(task => task.mainTaskId === mainTask.id);
+        if (tasks.length) groups.push({ key: String(mainTask.id), name: mainTask.name, tasks });
+    });
+    const loose = matching.filter(task => !mainTasks.some(mainTask => mainTask.id === task.mainTaskId));
+    if (loose.length) groups.push({ key: 'none', name: 'No main task', tasks: loose });
+
+    list.innerHTML = groups.length ? groups.map(group => {
+        const isOpen = Boolean(query) || opened.has(group.key) || group.tasks.some(task => ticked.has(String(task.id)));
+        const tickedCount = group.tasks.filter(task => ticked.has(String(task.id))).length;
+        return `
+        <details class="axis-dp-group" data-group="${group.key}" ${isOpen ? 'open' : ''}>
+            <summary>
+                <i class="fa-solid fa-chevron-right axis-dp-group__chevron" aria-hidden="true"></i>
+                <span class="axis-dp-group__name">${escapeHtml(group.name)}</span>
+                <span class="axis-dp-group__count">${tickedCount ? `${tickedCount} of ` : ''}${plural(group.tasks.length, 'task')}</span>
+            </summary>
             <div class="rounded-xl border border-white/[0.08] divide-y divide-white/[0.06]">
-                ${tasks.map(task => `
+                ${group.tasks.map(task => `
                     <label class="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-white/[0.03]">
                         <input type="checkbox" name="dp-add-task" value="${task.id}" class="mt-1" ${ticked.has(String(task.id)) ? 'checked' : ''}>
                         <span class="min-w-0 flex-1">
@@ -2499,8 +2518,9 @@ window.renderDailyPlanAddList = function() {
                         </span>
                     </label>`).join('')}
             </div>
-        </section>`).join('')
-        : `<p class="py-8 text-center text-sm text-slate-400">${query || productId !== 'all' ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
+        </details>`;
+    }).join('')
+        : `<p class="py-8 text-center text-sm text-slate-400">${query ? 'No open tasks match your search.' : 'There are no other open tasks to add.'}</p>`;
 };
 
 /**

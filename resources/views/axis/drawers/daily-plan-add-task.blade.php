@@ -7,11 +7,9 @@
             <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_13rem]">
                 <label class="axis-field-shell flex min-w-0 items-center">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input type="text" id="dp-add-search" oninput="renderDailyPlanAddList()" placeholder="Search task or product…" aria-label="Search open tasks">
+                    <input type="text" id="dp-add-search" oninput="renderDailyPlanAddList()" placeholder="Search tasks…" aria-label="Search open tasks">
                 </label>
-                <select id="dp-add-product" onchange="renderDailyPlanAddList()" class="ent-input axis-select-control !h-11 !w-full !min-w-0 !max-w-none" aria-label="Filter by product">
-                    <option value="all">All products</option>
-                </select>
+                <select id="dp-add-product" onchange="renderDailyPlanAddList()" class="ent-input axis-select-control !h-11 !w-full !min-w-0 !max-w-none" aria-label="Product"></select>
             </div>
             <div id="dp-add-list" class="space-y-4"></div>
         </div>

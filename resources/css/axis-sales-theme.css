@@ -2233,3 +2233,14 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 /* Progress tile: task count / done count at the top right */
 #td-progress-tile > dt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .axis-hero-meta__count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sales-text); }
+
+/* Daily Plan > Add task: a main task is a dropdown holding its tasks */
+.axis-dp-group + .axis-dp-group { margin-top: 10px; }
+.axis-dp-group > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--sales-border); border-radius: 12px; cursor: pointer; list-style: none; user-select: none; }
+.axis-dp-group > summary::-webkit-details-marker { display: none; }
+.axis-dp-group > summary:hover { background: color-mix(in srgb, var(--sales-primary) 10%, transparent); }
+.axis-dp-group[open] > summary { margin-bottom: 8px; }
+.axis-dp-group__chevron { font-size: 10px; opacity: 0.7; transition: transform 0.15s ease; }
+.axis-dp-group[open] .axis-dp-group__chevron { transform: rotate(90deg); }
+.axis-dp-group__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--sales-text); }
+.axis-dp-group__count { flex: none; font-size: 11px; color: var(--sales-muted); }
