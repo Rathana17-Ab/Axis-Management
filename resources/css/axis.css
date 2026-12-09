@@ -644,6 +644,7 @@ button:hover .fa-pause {
     padding: 0;
     opacity: 0;
     cursor: pointer;
+    pointer-events: none; /* the themed calendar (AxisDatePicker) opens on click instead of the browser's */
 }
 
 /* Ghost date fields in the task table: keep the picker clickable but only show its icon on row hover */

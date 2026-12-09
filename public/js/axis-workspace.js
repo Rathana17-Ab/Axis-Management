@@ -2322,7 +2322,7 @@ function fillDailyPlanDrawer(row) {
     dailyPlanEditingKey = row ? row.key : null;
     AxisDrawer.configure('modal-daily-plan-add', row
         ? { title: 'Edit plan', description: 'Change this plan. It is saved when you save the Daily Plan.', submitLabel: 'Save changes' }
-        : { title: 'Add new plan', description: 'Describe the work, who does it and when.', submitLabel: 'Add new plan' });
+        : { title: 'Add new plan', description: 'Describe the work and the product it belongs to.', submitLabel: 'Add new plan' });
 
     setDailyPlanDrawerField('dp-new-title', plan.title || '');
     setDailyPlanDrawerField('dp-new-tg', plan.telegramMessage || '');
@@ -2336,9 +2336,6 @@ function fillDailyPlanDrawer(row) {
     if (otherBody) otherBody.innerHTML = '';
     otherTasks.forEach(addDailyPlanOtherTask);
     syncDailyPlanOtherTask();
-    // A new plan starts with the signed-in leader; an edited plan keeps its own people.
-    setDailyPlanDrawerField('dp-new-user', row ? (row.userId ?? '') : (AXIS_BOOT.currentUserId ?? ''));
-    setDailyPlanDrawerField('dp-new-assigned-by', row ? (plan.assignedById ?? '') : (AXIS_BOOT.currentUserId ?? ''));
     setDailyPlanDrawerField('dp-new-product', plan.productId ?? '');
 }
 
@@ -2391,11 +2388,10 @@ function dailyPlanSelectedLabel(id) {
 function buildDailyPlanTelegramMessage() {
     const title = document.getElementById('dp-new-title').value.trim();
     if (!title) return '';
-    const assignee = dailyPlanSelectedLabel('dp-new-user');
     const product = dailyPlanSelectedLabel('dp-new-product');
     const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     // Plain text in three blocks (plan, who and where, sub tasks) with a blank line between them.
-    const people = [assignee && `Assignee: ${assignee}`, product && `Product: ${product}`].filter(Boolean);
+    const people = [product && `Product: ${product}`].filter(Boolean);
     const tasks = subTasks.length ? ['Sub tasks:', ...subTasks.map(task => `- ${task}`)] : [];
     return [[title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
 }
@@ -2443,8 +2439,6 @@ window.loadDailyPlanSample = function() {
     const subTasks = ['Create the controller and route', 'Add request validation', 'Write the feature tests'];
     const firstOption = id => [...document.getElementById(id).options].find(option => option.value)?.value ?? '';
     setDailyPlanDrawerField('dp-new-title', 'Implement controller endpoint');
-    const assignee = document.getElementById('dp-new-user');
-    if (!assignee.value) assignee.value = firstOption('dp-new-user');
     setDailyPlanDrawerField('dp-new-product', firstOption('dp-new-product'));
     const body = document.getElementById('dp-new-other-body');
     if (body) body.innerHTML = '';
@@ -2559,15 +2553,17 @@ window.submitDailyPlanAdd = function(e) {
     const otherTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     const description = otherTasks.map(task => `*${task}`).join('\n');
 
-    const userId = Number(document.getElementById('dp-new-user').value) || null;
     const planDate = dailyPlanState.date || todayIsoDate();
-    const existingPlan = (dailyPlanEditingKey ? dailyPlanRows().find(r => r.key === dailyPlanEditingKey)?.item.plan : null) || {};
+    const editingRow = dailyPlanEditingKey ? dailyPlanRows().find(r => r.key === dailyPlanEditingKey) : null;
+    const existingPlan = editingRow?.item.plan || {};
+    // The drawer no longer asks who does it: an edited plan keeps its person, a new one belongs to whoever adds it.
+    const userId = editingRow ? (editingRow.userId ?? null) : (AXIS_BOOT.currentUserId ?? null);
     const plan = {
         productId: Number(document.getElementById('dp-new-product')?.value) || null,
         title: title.slice(0, 255),
         description,
         telegramMessage: document.getElementById('dp-new-tg').value.trim() || null,
-        assignedById: Number(document.getElementById('dp-new-assigned-by').value) || null,
+        assignedById: existingPlan.assignedById ?? null,
         // The drawer no longer asks for dates or hours: an edited plan keeps its own, a new one sits on the plan's date.
         startDate: existingPlan.startDate || planDate,
         deadline: existingPlan.deadline || planDate,
@@ -7475,11 +7471,17 @@ const AxisDatePicker = (() => {
         return el;
     }
 
-    function open(anchor, { start, end, onApply }) {
+    /**
+     * Opens the calendar. With `single: true` it picks one date (`value`) instead of a start and a deadline:
+     * choosing a day applies it straight away.
+     */
+    function open(anchor, { start, end, onApply, single = false, value = null }) {
         ensure();
+        if (single) { start = value || null; end = null; }
+        el.setAttribute('aria-label', single ? 'Choose a date' : 'Choose the start date and deadline');
         const focusIso = start || end || todayIso();
         const f = fromIso(focusIso);
-        state = { anchor, start, end, onApply, field: start ? 'end' : 'start', view: new Date(f.getFullYear(), f.getMonth(), 1) };
+        state = { anchor, start, end, onApply, single, field: start ? 'end' : 'start', view: new Date(f.getFullYear(), f.getMonth(), 1) };
         anchor.setAttribute('aria-expanded', 'true');
         el.classList.remove('hidden');
         render();
@@ -7512,7 +7514,8 @@ const AxisDatePicker = (() => {
     }
 
     function render() {
-        const { start, end, field, view } = state;
+        const { start, field, view, single } = state;
+        const end = single ? start : state.end;
         const year = view.getFullYear(), month = view.getMonth();
         const first = new Date(year, month, 1);
         const offset = (first.getDay() + 6) % 7; // Monday first
@@ -7538,12 +7541,12 @@ const AxisDatePicker = (() => {
             </button>`;
         const base = start || today;
         el.innerHTML = `
-            <div class="flex items-center gap-2">
+            ${single ? '' : `<div class="flex items-center gap-2">
                 ${fieldBtn('start', 'Start', start)}
                 <span class="text-slate-500 text-xs" aria-hidden="true">→</span>
                 ${fieldBtn('end', 'Deadline', end)}
-            </div>
-            <div class="flex items-center justify-between mt-3 mb-2">
+            </div>`}
+            <div class="flex items-center justify-between ${single ? '' : 'mt-3 '}mb-2">
                 <button type="button" class="axis-dp-nav" data-nav="-1" aria-label="Previous month"><i class="fa-solid fa-chevron-left text-[11px]" aria-hidden="true"></i></button>
                 <span class="text-sm font-semibold text-white" aria-live="polite">${MONTHS[month]} ${year}</span>
                 <button type="button" class="axis-dp-nav" data-nav="1" aria-label="Next month"><i class="fa-solid fa-chevron-right text-[11px]" aria-hidden="true"></i></button>
@@ -7552,7 +7555,7 @@ const AxisDatePicker = (() => {
                 ${WEEKDAYS.map(w => `<span class="axis-dp-weekday">${w}</span>`).join('')}
                 ${days.join('')}
             </div>
-            <div class="mt-3">
+            ${single ? '' : `<div class="mt-3">
                 <div class="text-[11px] font-medium text-slate-500 mb-1.5">Deadline in</div>
                 <div class="flex flex-wrap gap-1.5">
                     <button type="button" class="axis-dp-preset" data-preset="${addDays(base, 7)}">1 week</button>
@@ -7560,13 +7563,13 @@ const AxisDatePicker = (() => {
                     <button type="button" class="axis-dp-preset" data-preset="${addMonths(base, 1)}">1 month</button>
                     <button type="button" class="axis-dp-preset" data-preset="${endOfMonth(base)}">End of month</button>
                 </div>
-            </div>
+            </div>`}
             <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/[0.08]">
                 <button type="button" class="text-xs font-semibold text-slate-400 hover:text-white" data-action="today">Today</button>
-                <div class="flex items-center gap-2">
+                ${single ? '' : `<div class="flex items-center gap-2">
                     <button type="button" class="btn-glass h-9 px-3.5 text-xs font-semibold" data-action="cancel">Cancel</button>
                     <button type="button" class="btn-primary-glass h-9 px-4 text-xs font-semibold" data-action="apply">Done</button>
-                </div>
+                </div>`}
             </div>`;
     }
 
@@ -7585,7 +7588,11 @@ const AxisDatePicker = (() => {
     function onClick(e) {
         const target = e.target.closest('button');
         if (!target || !state) return;
-        if (target.dataset.date) {
+        if (target.dataset.date && state.single) {
+            const { onApply } = state;
+            close();
+            onApply({ start: target.dataset.date });
+        } else if (target.dataset.date) {
             pick(target.dataset.date);
             render();
             el.querySelector(`[data-date="${target.dataset.date}"]`)?.focus();
@@ -7601,6 +7608,10 @@ const AxisDatePicker = (() => {
             const d = fromIso(state.end);
             state.view = new Date(d.getFullYear(), d.getMonth(), 1);
             render();
+        } else if (target.dataset.action === 'today' && state.single) {
+            const { onApply } = state;
+            close();
+            onApply({ start: todayIso() });
         } else if (target.dataset.action === 'today') {
             const d = new Date();
             state.view = new Date(d.getFullYear(), d.getMonth(), 1);
@@ -7614,6 +7625,22 @@ const AxisDatePicker = (() => {
             onApply({ start, end });
         }
     }
+
+    // The Daily Plan date field: open this calendar instead of the browser's own grey one. Typing a date still works.
+    document.addEventListener('click', event => {
+        const input = event.target instanceof Element ? event.target.closest('.axis-date-pick input[type="date"]') : null;
+        if (!input) return;
+        event.preventDefault();
+        open(input.closest('.axis-date-pick'), {
+            single: true,
+            value: input.value || todayIso(),
+            onApply: ({ start }) => {
+                input.value = start;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            },
+        });
+    });
 
     return { open, close };
 })();
@@ -8893,6 +8920,14 @@ window.openCreateReportDrawer = function(reportType = 'Weekly') {
     const recEl = document.getElementById('rep-modal-recipient');
     if (recEl) recEl.value = 'Dear Bong and team';
 
+    const pasteEl = document.getElementById('rep-telegram-paste-text');
+    if (pasteEl) {
+        pasteEl.placeholder = pasteEl.placeholder.replace(
+            /Here is my (daily|weekly) report \([^)]*\)/,
+            isDaily ? 'Here is my daily report (13 Nov 2026)' : 'Here is my weekly report (10 Nov – 13 Nov 2026)'
+        );
+    }
+
     const handlerEl = document.getElementById('rep-modal-handler');
     if (handlerEl) {
         const acting = AXIS_BOOT.currentUser?.name;
@@ -8971,7 +9006,9 @@ window.handleReportTypeChange = function() {
 };
 
 window.loadSampleTelegramReport = function() {
-    const sample = `Dear Bong and team,\nHere is my weekly report (10 Nov – 13 Nov 2026):\n\nI Axis system - Axis Sales\n1. Tested and Fixed on Team Lead Role:\n+ TL 04 — Watch the team on the Team Sales Dashboard and Salesperson Performance  : (100% | 0%)\n- P58 · Team Sales Dashboard\n- P59 · Salesperson Performance\n+ TL 05 — Read the branch pipeline and the forecast : (100% | 0%)\n- P62 · Branch Pipeline View : (100% | 0%)\n- P73 · Forecast : (100% | 0%)\n+ TL 06 — Read the hospitality and source dashboards : (100% | 0%)\n- P41 · Hospitality Sales Dashboard : (100% | 0%)\n- P42 · Inquiry / Booking Source Dashboard : (100% | 0%)\n+ TL 07 — View team targets read-only : (100% | 0%)\n- P60 · Targets : (100% | 0%)\n- P61 · Target Detail : (100% | 0%)\n+ TL 08 — Handle team client responses and read the commercial activity log : (100% | 0%)\n- P27 · Proposal Response Inbox : (100% | 0%)\n- P40 · Commercial Activity Log : (100% | 0%)\n+ TL 09 — Assignment rules and the reference states  : (100% | 0%)\n- P17 · Owner / Assignment Basic (Assignment Rules) : (100% | 0%)\n- P18 · Access & Upgrade States : (100% | 0%)\n2.Tested and fixed on Sales Manager role  \n+ SM 05 — Review a contract the Salesperson submitted  : (100% | 0%)\n- P33 · Contract / Agreement List : (100% | 0%)\n- P34 · Contract / Agreement Builder : (100% | 0%)\n- P23 · Internal Review / Approval Lite : (100% | 0%)\n+ SM 06 — Check contract document and renewal alerts  : (100% | 0%)\n- P35 · Contract PDF / Send / Sign Status : (100% | 0%)\n- P36 · Contract Renewal / Expiry Alerts\n+ SM 07 — Read corporate rate agreements : (100% | 0%)\n- P51 · Rate Agreement List : (100% | 0%)\n- P52 · Rate Agreement Detail : (100% | 0%)\n+ SM 08 — Create and approve a team sales target : (100% | 0%)\n- P60 · Targets : (100% | 0%)\n- P61 · Target Detail : (100% | 0%)\n+ SM 09 — File a forecast and read the KPI dashboard : (100% | 0%)\n - P73 · Forecast : (100% | 0%)\n - P67 · KPI Dashboard Advanced : (100% | 0%)\n+ SM 10 — Open reports from the hub and export summaries : (100% | 0%)\n - P68 · Reports Hub : (100% | 0%)\n - P69 · Lead Source Report : (100% | 0%)\n - P70 · Pipeline Report : (100% | 0%)\n\n🕔 Total time used: 30 hours\n\nThank you.`;
+    const isDaily = document.getElementById('rep-modal-type')?.value === 'Daily';
+    const sampleHeader = isDaily ? 'Here is my daily report (13 Nov 2026):' : 'Here is my weekly report (10 Nov – 13 Nov 2026):';
+    const sample = `Dear Bong and team,\n${sampleHeader}\n\nI Axis system - Axis Sales\n1. Tested and Fixed on Team Lead Role:\n+ TL 04 — Watch the team on the Team Sales Dashboard and Salesperson Performance  : (100% | 0%)\n- P58 · Team Sales Dashboard\n- P59 · Salesperson Performance\n+ TL 05 — Read the branch pipeline and the forecast : (100% | 0%)\n- P62 · Branch Pipeline View : (100% | 0%)\n- P73 · Forecast : (100% | 0%)\n+ TL 06 — Read the hospitality and source dashboards : (100% | 0%)\n- P41 · Hospitality Sales Dashboard : (100% | 0%)\n- P42 · Inquiry / Booking Source Dashboard : (100% | 0%)\n+ TL 07 — View team targets read-only : (100% | 0%)\n- P60 · Targets : (100% | 0%)\n- P61 · Target Detail : (100% | 0%)\n+ TL 08 — Handle team client responses and read the commercial activity log : (100% | 0%)\n- P27 · Proposal Response Inbox : (100% | 0%)\n- P40 · Commercial Activity Log : (100% | 0%)\n+ TL 09 — Assignment rules and the reference states  : (100% | 0%)\n- P17 · Owner / Assignment Basic (Assignment Rules) : (100% | 0%)\n- P18 · Access & Upgrade States : (100% | 0%)\n2.Tested and fixed on Sales Manager role  \n+ SM 05 — Review a contract the Salesperson submitted  : (100% | 0%)\n- P33 · Contract / Agreement List : (100% | 0%)\n- P34 · Contract / Agreement Builder : (100% | 0%)\n- P23 · Internal Review / Approval Lite : (100% | 0%)\n+ SM 06 — Check contract document and renewal alerts  : (100% | 0%)\n- P35 · Contract PDF / Send / Sign Status : (100% | 0%)\n- P36 · Contract Renewal / Expiry Alerts\n+ SM 07 — Read corporate rate agreements : (100% | 0%)\n- P51 · Rate Agreement List : (100% | 0%)\n- P52 · Rate Agreement Detail : (100% | 0%)\n+ SM 08 — Create and approve a team sales target : (100% | 0%)\n- P60 · Targets : (100% | 0%)\n- P61 · Target Detail : (100% | 0%)\n+ SM 09 — File a forecast and read the KPI dashboard : (100% | 0%)\n - P73 · Forecast : (100% | 0%)\n - P67 · KPI Dashboard Advanced : (100% | 0%)\n+ SM 10 — Open reports from the hub and export summaries : (100% | 0%)\n - P68 · Reports Hub : (100% | 0%)\n - P69 · Lead Source Report : (100% | 0%)\n - P70 · Pipeline Report : (100% | 0%)\n\n🕔 Total time used: 30 hours\n\nThank you.`;
 
     const el = document.getElementById('rep-telegram-paste-text');
     if (el) el.value = sample;

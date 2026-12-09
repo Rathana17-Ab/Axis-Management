@@ -1,26 +1,11 @@
 {{-- Add or edit a plan that lives only in the Daily Plan (no product, not a task). Filled by openDailyPlanAdd() / editDailyPlanRow() in axis-workspace.js. --}}
 <x-axis.drawer id="modal-daily-plan-add" mode="create" icon="fa-list-check" size="md" layer="240"
-               title="Add new plan" description="Describe the work, who does it and when."
+               title="Add new plan" description="Describe the work and the product it belongs to."
                submit="submitDailyPlanAdd(event)" submit-label="Add new plan">
     <x-axis.drawer.section title="New plan">
         <x-axis.drawer.field label="Plan name" for="dp-new-title" name="title" required span="full">
             <input type="text" id="dp-new-title" maxlength="255" placeholder="e.g. Implement controller endpoint" class="axis-input" required
                    oninput="syncDailyPlanOtherTask(); syncDailyPlanTelegram()">
-        </x-axis.drawer.field>
-        <x-axis.drawer.field label="Assignee" for="dp-new-user" name="emp_id" required>
-            <select id="dp-new-user" class="axis-input" required onchange="syncDailyPlanTelegram()">
-                @foreach ($assignees as $employee)
-                    <option value="{{ $employee->id }}" @selected($employee->id === $currentUser?->id)>{{ $employee->name }}</option>
-                @endforeach
-            </select>
-        </x-axis.drawer.field>
-        <x-axis.drawer.field label="Assigned by" for="dp-new-assigned-by" name="assigned_by_id">
-            <select id="dp-new-assigned-by" class="axis-input">
-                <option value="">Not recorded</option>
-                @foreach ($leaders as $leader)
-                    <option value="{{ $leader->id }}" @selected($leader->id === $currentUser?->id)>{{ $leader->name }}</option>
-                @endforeach
-            </select>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Product" for="dp-new-product" name="product_id" span="full">
             <select id="dp-new-product" class="axis-input" onchange="syncDailyPlanTelegram()">

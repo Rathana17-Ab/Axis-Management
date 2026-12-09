@@ -2395,3 +2395,9 @@ html:not(.dark) .axis-maintask__team .text-slate-300 { color: #475569; }
 .axis-maintask__team-icon { flex: none; width: 16px; font-size: 13px; text-align: center; color: #7dd3fc; }
 .axis-maintask__team { gap: 8px; color: #f1f5f9; }
 .dash-module-card .axis-maintask__star { margin: 2px 0 0; font-size: 18px; }
+
+/* Labelled view switch (Daily Plan: Plans / Tasks): the chosen tab is a solid fill with white text, so it stays readable on any theme. */
+.axis-view-switch--labeled .axis-view-switch__btn { color: var(--sales-text); }
+.axis-view-switch--labeled .axis-view-switch__btn.is-active { background: var(--sales-primary); color: #FFFFFF; }
+.axis-view-switch--labeled .axis-view-switch__btn.is-active .axis-view-switch__count { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+html[data-theme="midnight"] .axis-view-switch--labeled .axis-view-switch__btn.is-active { background: #A855F7; color: #FFFFFF; }
