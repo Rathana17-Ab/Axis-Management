@@ -82,12 +82,10 @@ class CtoReportController extends Controller
     }
 
     /**
-     * Post the report to the team's Telegram group. Only someone who may edit the report can send it.
+     * Post the report to the team's Telegram group. Any signed-in member can send any report, like copying it.
      */
     public function sendToTelegram(CtoReport $report): JsonResponse
     {
-        $this->authorizeReportEdit($report);
-
         $token = config('services.telegram.bot_token');
         // Falls back to the daily plan chat, so it also works while an older cached config has no report chat yet.
         $chatId = config('services.telegram.report_chat_id') ?: config('services.telegram.daily_plan_chat_id');

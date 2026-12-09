@@ -89,7 +89,7 @@
                             </button>
 
                             <div id="header-theme-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-60 max-w-[calc(100vw-24px)] overflow-hidden p-1.5" role="menu" aria-label="Choose a theme">
-                                @foreach ([['dark', 'Dark', 'Navy surfaces'], ['light', 'Light', 'Cool white surfaces'], ['paper', 'Warm Paper', 'Soft cream surfaces'], ['mint', 'Light Mint', 'Soft mint surfaces']] as [$themeKey, $themeLabel, $themeHint])
+                                @foreach ([['dark', 'Dark', 'Navy surfaces'], ['light', 'Light', 'Cool white surfaces'], ['mint', 'Light Mint', 'Soft mint surfaces'], ['midnight', 'Midnight', 'Black surfaces, violet accents']] as [$themeKey, $themeLabel, $themeHint])
                                     <button type="button" role="menuitemradio" aria-checked="false" data-theme-option="{{ $themeKey }}" data-profile-menu-item onclick="setTheme('{{ $themeKey }}')"
                                             class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-white/10">
                                         <span class="axis-theme-swatch axis-theme-swatch--{{ $themeKey }}" aria-hidden="true"></span>

@@ -1355,21 +1355,21 @@ window.openModuleDetails = function(moduleId) {
 // ---------------------------------------------------------------------
 const THEME_KEY = 'axis.theme';
 
-/** The themes a person can pick. Warm Paper is a light theme: it drops `.dark` and adds data-theme="paper". */
+/** The themes a person can pick. Light Mint is a light theme: it drops `.dark` and adds data-theme="mint". Midnight is a dark theme: it keeps `.dark` and adds data-theme="midnight". */
 const THEMES = {
     dark: { label: 'Dark', icon: 'fa-moon' },
     light: { label: 'Light', icon: 'fa-sun' },
-    paper: { label: 'Warm Paper', icon: 'fa-book-open' },
     mint: { label: 'Light Mint', icon: 'fa-seedling' },
+    midnight: { label: 'Midnight', icon: 'fa-gem' },
 };
 
 /** Themes that also set a data-theme attribute on the root. */
-const DATA_THEMES = ['paper', 'mint'];
+const DATA_THEMES = ['mint', 'midnight'];
 
 window.setTheme = function(theme, save = true) {
     if (!THEMES[theme]) theme = 'dark';
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('dark', theme === 'dark' || theme === 'midnight');
     if (DATA_THEMES.includes(theme)) root.setAttribute('data-theme', theme); else root.removeAttribute('data-theme');
 
     const button = document.getElementById('header-theme-toggle');
@@ -8705,7 +8705,7 @@ window.renderReportsPage = function() {
                                 <button type="button" onclick="copyReportTelegramById(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Copy for Telegram">
                                     <i class="fa-solid fa-copy"></i>
                                 </button>
-                                ${r.canEdit && telegramConfigured ? `
+                                ${telegramConfigured ? `
                                 <button type="button" onclick="sendReportToTelegram(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Send to Telegram" aria-label="Send report to Telegram">
                                     <i class="fa-solid fa-paper-plane"></i>
                                 </button>` : ''}
@@ -9586,7 +9586,7 @@ window.openReportDetail = function(id) {
     });
 
     const sendButton = document.getElementById('repview-send-telegram');
-    if (sendButton) sendButton.style.display = canEdit && telegramConfigured ? '' : 'none';
+    if (sendButton) sendButton.style.display = telegramConfigured ? '' : 'none';
 
     const typeBadge = document.getElementById('repview-type-badge');
     if (typeBadge) {

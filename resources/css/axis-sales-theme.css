@@ -91,7 +91,6 @@ body {
 }
 .axis-theme-swatch--dark { background: linear-gradient(135deg, #10294D 55%, #2EC6E8 55%); }
 .axis-theme-swatch--light { background: linear-gradient(135deg, #FFFFFF 55%, #2F6FD6 55%); }
-.axis-theme-swatch--paper { background: linear-gradient(135deg, #F6F0E4 55%, #2F6FD6 55%); }
 .axis-theme-swatch--mint { background: linear-gradient(135deg, #EEF7F2 55%, #047857 55%); }
 .axis-account-menu :is([role='menuitem'], [role='menuitemradio']):hover {
     color: #FFFFFF !important;

@@ -329,15 +329,15 @@ describe('send to Telegram', function () {
             && str_contains($request['text'], 'Fixed login &lt;b&gt;bug&lt;/b&gt;'));
     });
 
-    it('does not let another member send a report that is not theirs', function () {
-        Http::fake();
+    it('lets a member who is not a leader send a report that is not theirs', function () {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
         $report = CtoReport::factory()->authoredBy(User::factory()->create())->create();
 
         $this->actingAs(User::factory()->create())
             ->postJson(route('admin.api.reports.telegram', $report))
-            ->assertForbidden();
+            ->assertOk();
 
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
     });
 
     it('reports Telegram errors without exposing the bot token', function () {

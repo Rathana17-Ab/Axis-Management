@@ -571,7 +571,7 @@ it('keeps initials in the account menu when no photo is uploaded', function () {
         ->assertDontSee("openModal('modal-profile-photo')", false);
 });
 
-it('renders a theme menu with Dark, Light, Warm Paper and Light Mint and applies the saved theme before first paint', function () {
+it('renders a theme menu with Dark, Light, Light Mint and Midnight and applies the saved theme before first paint', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.projects.index'))
@@ -581,10 +581,12 @@ it('renders a theme menu with Dark, Light, Warm Paper and Light Mint and applies
         ->assertSee('id="header-theme-menu"', false)
         ->assertSee('data-theme-option="dark"', false)
         ->assertSee('data-theme-option="light"', false)
-        ->assertSee('data-theme-option="paper"', false)
+        ->assertDontSee('data-theme-option="paper"', false)
         ->assertSee('data-theme-option="mint"', false)
-        ->assertSee('Warm Paper')
+        ->assertSee('data-theme-option="midnight"', false)
+        ->assertDontSee('Warm Paper')
         ->assertSee('Light Mint')
+        ->assertSee('Midnight')
         ->assertSee("localStorage.getItem('axis.theme')", false)
         ->assertSee("setAttribute('data-theme', theme)", false);
 });
