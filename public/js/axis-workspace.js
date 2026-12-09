@@ -2848,12 +2848,12 @@ window.fitDailyPlanPreview = function() {
     box.style.height = `${box.scrollHeight + 2}px`;
 };
 
-async function fetchDailyPlanReportText() {
-    const body = await AxisAPI.request(`${AxisAPI.url('daily-plans.text', dailyPlanState.date)}?scope=report`, 'GET');
+async function fetchDailyPlanReportText(scope = dailyPlanState.view) {
+    const body = await AxisAPI.request(`${AxisAPI.url('daily-plans.text', dailyPlanState.date)}?scope=${encodeURIComponent(scope)}`, 'GET');
     return body.text;
 }
 
-/** Show the message "Send to Telegram" will post for the whole saved day, grouped by department. */
+/** Show the Telegram message for the current Daily Plan view (Plans or Tasks). */
 window.openDailyPlanPreview = async function() {
     if (!dailyPlanState.saved) return showToast('Save the plan first.');
     const box = document.getElementById('dp-preview-text');
@@ -2867,7 +2867,7 @@ window.openDailyPlanPreview = async function() {
     setTimeout(fitDailyPlanPreview, 320);
 };
 
-/** Format: write the message again from the saved plan in the standard layout (department, then person). Asks first if that would replace edits. */
+/** Format: rebuild the message from the saved plan for the current view. Asks first if that would replace edits. */
 window.formatDailyPlanPreview = async function() {
     const box = document.getElementById('dp-preview-text');
     let formatted;
@@ -2910,7 +2910,7 @@ window.sendDailyPlanFromPreview = function(e) {
         return;
     }
     AxisDrawer.submit('modal-daily-plan-preview', async () => {
-        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', message });
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: dailyPlanState.view, message });
         if (dailyPlanState.date === date) {
             applySavedDailyPlan(body.data);
             renderDailyPlanTable();
@@ -8999,6 +8999,7 @@ window.renderReportsPage = function() {
     const tbody = document.getElementById('reports-tbody');
     if (tbody) {
         if (!filtered.length) {
+            AxisPager.hide('reports');
             tbody.innerHTML = `
                 <tr>
                     <td colspan="7" class="py-12 text-center text-slate-500 text-xs">
@@ -9008,7 +9009,12 @@ window.renderReportsPage = function() {
                 </tr>
             `;
         } else {
-            tbody.innerHTML = filtered.map(r => {
+            const pagedReports = AxisPager.page('reports', filtered, {
+                anchor: tbody.closest('table')?.parentElement,
+                rerender: renderReportsPage,
+                signature: JSON.stringify([tFilter, hFilter, sFilter]),
+            });
+            tbody.innerHTML = pagedReports.map(r => {
                 const isWeekly = r.type === 'Weekly';
                 const periodLabel = (r.date_from && r.date_to)
                     ? `${formatShortDate(r.date_from)} – ${formatShortDate(r.date_to)}`
@@ -9064,9 +9070,6 @@ window.renderReportsPage = function() {
                                 <button type="button" onclick="sendReportToTelegram(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Send to Telegram" aria-label="Send report to Telegram">
                                     <i class="fa-solid fa-paper-plane"></i>
                                 </button>` : ''}
-                                <button type="button" onclick="openReportDetail(${r.id}); event.stopPropagation();" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 text-xs transition-colors" title="View details">
-                                    <i class="fa-solid fa-eye"></i>
-                                </button>
                                 ${r.canEdit ? `
                                 <button type="button" onclick="editReportById(${r.id}, event)" class="p-1.5 rounded-lg text-amber-400 hover:text-white hover:bg-amber-500/20 text-xs transition-colors" title="Edit report">
                                     <i class="fa-solid fa-pen-to-square"></i>

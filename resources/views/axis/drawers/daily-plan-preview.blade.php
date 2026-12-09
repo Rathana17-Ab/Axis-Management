@@ -1,7 +1,7 @@
-{{-- Preview of the message "Save & send to Telegram" posts for the whole day. Filled by openDailyPlanPreview() in axis-workspace.js. --}}
+{{-- Preview of the Telegram message for the current Daily Plan view. Filled by openDailyPlanPreview() in axis-workspace.js. --}}
 <x-axis.drawer id="modal-daily-plan-preview" mode="assign" icon="fa-paper-plane" size="lg" layer="240"
                breadcrumb="Daily Plan" title="Preview Telegram message"
-               description="This is what will be posted to the team group, grouped by department."
+               description="This is what will be posted to the team group for the current view."
                submit="sendDailyPlanFromPreview(event)" submit-label="Send to Telegram">
     <x-axis.drawer.section title="Message">
         <div class="col-span-full">
