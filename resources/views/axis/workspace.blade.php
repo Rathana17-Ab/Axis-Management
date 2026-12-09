@@ -11,6 +11,16 @@
         @include('axis.partials.header')
         @include('axis.partials.header-nav')
 
+        @if ($currentUser?->password_needs_update)
+            <div id="password-update-notice" role="alert" class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/25 bg-amber-500/10 px-5 py-2.5">
+                <p class="flex items-center gap-2.5 text-xs text-amber-100">
+                    <i class="fa-solid fa-shield-halved text-amber-300" aria-hidden="true"></i>
+                    <span><strong class="font-semibold">Your password is not secure enough.</strong> It does not meet our current password rules. Please change it to keep your account safe.</span>
+                </p>
+                <a href="{{ route('admin.profile') }}" class="btn-glass h-8 px-3 text-xs font-semibold inline-flex items-center">Change password</a>
+            </div>
+        @endif
+
         <!-- SCROLLABLE PAGE VIEWPORT -->
         <main id="axis-main" class="flex-1 overflow-y-auto p-5">
 

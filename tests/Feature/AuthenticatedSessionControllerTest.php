@@ -200,3 +200,40 @@ test('opening the logout address directly redirects instead of erroring', functi
 
     $this->assertAuthenticated();
 });
+
+test('flags a member who signs in with a password that breaks the password rules', function () {
+    $member = User::factory()->create(['email' => 'old@example.com', 'password' => 'weakpass']);
+
+    $this->post(route('login.store'), ['email' => 'old@example.com', 'password' => 'weakpass'])
+        ->assertRedirect(route('admin.dashboard'));
+
+    expect($member->refresh()->password_needs_update)->toBeTrue();
+
+    $this->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('id="password-update-notice"', false)
+        ->assertSee('Your password is not secure enough.');
+});
+
+test('does not flag a member whose password meets the rules', function () {
+    $member = User::factory()->create(['email' => 'new@example.com', 'password' => 'Str0ng!Passw0rd']);
+
+    $this->post(route('login.store'), ['email' => 'new@example.com', 'password' => 'Str0ng!Passw0rd']);
+
+    expect($member->refresh()->password_needs_update)->toBeFalse();
+
+    $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('id="password-update-notice"', false);
+});
+
+test('changing the password clears the notice', function () {
+    $member = User::factory()->create(['password' => 'weakpass', 'password_needs_update' => true]);
+
+    $this->actingAs($member)
+        ->patch(route('admin.profile.password.update'), [
+            'current_password' => 'weakpass',
+            'password' => 'NewPassword1!',
+            'password_confirmation' => 'NewPassword1!',
+        ])->assertRedirect(route('admin.profile'));
+
+    expect($member->refresh()->password_needs_update)->toBeFalse();
+});

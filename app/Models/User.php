@@ -55,6 +55,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'can_login' => 'boolean',
+        'password_needs_update' => 'boolean',
         'position' => EmployeePosition::class,
         'status' => EmployeeStatus::class,
     ];
@@ -74,6 +75,11 @@ class User extends Authenticatable
     {
         static::saving(function (User $user): void {
             $isCreating = ! $user->exists;
+
+            // A new password always goes through the password rules, so it clears the "please change it" notice.
+            if ($user->isDirty('password') && ! $user->isDirty('password_needs_update')) {
+                $user->password_needs_update = false;
+            }
 
             if ($user->isDirty('department_id')) {
                 if ($user->department_id === null) {

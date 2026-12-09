@@ -9,6 +9,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -39,9 +41,24 @@ class AuthenticatedSessionController extends Controller
 
         Auth::login($member, $request->boolean('remember'));
 
+        $this->flagPasswordThatBreaksTheRules($member, $credentials['password']);
+
         $request->session()->regenerate();
 
         return redirect()->route('admin.dashboard');
+    }
+
+    /**
+     * Accounts created before the password rules existed may still use a weak password. The plain
+     * password is only known here, so check it at sign-in and keep a flag that drives the notice.
+     */
+    private function flagPasswordThatBreaksTheRules(User $member, string $password): void
+    {
+        $breaksRules = Validator::make(['password' => $password], ['password' => [Password::defaults()]])->fails();
+
+        if ($member->password_needs_update !== $breaksRules) {
+            $member->forceFill(['password_needs_update' => $breaksRules])->save();
+        }
     }
 
     /**
