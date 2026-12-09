@@ -4,7 +4,7 @@
                submit="submitDailyPlanAdd(event)" submit-label="Add new plan">
     <x-axis.drawer.section title="New plan">
         <x-axis.drawer.field label="Recipient" for="dp-new-recipient" name="recipient" span="full">
-            <input type="text" id="dp-new-recipient" value="Dear Bong and team" maxlength="100" class="axis-input" oninput="syncDailyPlanTelegram()">
+            <input type="text" id="dp-new-recipient" value="Dear Bong please check activity plan:" maxlength="100" class="axis-input" oninput="syncDailyPlanTelegram()">
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Plan name" for="dp-new-title" name="title" required span="full">
             <input type="text" id="dp-new-title" maxlength="255" placeholder="e.g. Implement controller endpoint" class="axis-input" required
@@ -16,6 +16,17 @@
                 @foreach ($projects->sortBy('name') as $product)
                     <option value="{{ $product->id }}">{{ $product->name }}{{ $product->project ? ' ('.$product->project->name.')' : '' }}</option>
                 @endforeach
+            </select>
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Plan date" for="dp-new-date" name="start_date" span="full">
+            <span class="axis-date-pick">
+                <i class="fa-regular fa-calendar axis-date-pick__icon" aria-hidden="true"></i>
+                <input type="date" id="dp-new-date" class="axis-input">
+            </span>
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Department" for="dp-new-department" name="department" span="full">
+            <select id="dp-new-department" class="axis-input" onchange="syncDailyPlanTelegram()">
+                <option value="">No department</option>
             </select>
         </x-axis.drawer.field>
     </x-axis.drawer.section>

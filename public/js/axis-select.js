@@ -199,6 +199,17 @@
         if (index !== -1 && index !== activeIndex && !rows[index].disabled) setActive(index, false);
     });
 
+    /** Type to jump to the next item that starts with what was typed. */
+    function typeAhead(key) {
+        clearTimeout(typedTimer);
+        typed += key.toLowerCase();
+        typedTimer = setTimeout(() => { typed = ''; }, 600);
+        const start = typed.length === 1 ? activeIndex + 1 : activeIndex;
+        const order = rows.map((_, i) => (start + i) % rows.length);
+        const hit = order.find(i => !rows[i].disabled && rows[i].text.startsWith(typed));
+        if (hit !== undefined) setActive(hit, true);
+    }
+
     window.addEventListener('keydown', event => {
         if (menu) {
             const key = event.key;
@@ -225,14 +236,7 @@
             } else if (key === 'Tab') {
                 close(false);
             } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-                // Type to jump to the next item that starts with what was typed.
-                clearTimeout(typedTimer);
-                typed += key.toLowerCase();
-                typedTimer = setTimeout(() => { typed = ''; }, 600);
-                const start = typed.length === 1 ? activeIndex + 1 : activeIndex;
-                const order = rows.map((_, i) => (start + i) % rows.length);
-                const hit = order.find(i => !rows[i].disabled && rows[i].text.startsWith(typed));
-                if (hit !== undefined) setActive(hit, true);
+                typeAhead(key);
             }
             return;
         }
@@ -243,7 +247,25 @@
         if (event.key === 'Enter' || event.key === ' ' || event.key === 'F4' || ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && event.altKey)) {
             event.preventDefault();
             open(target);
+        } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            // Typing on a closed field would let the browser change it (and on some browsers show its own list): use the themed list instead.
+            event.preventDefault();
+            open(target);
+            if (menu) typeAhead(event.key);
         }
+    }, true);
+
+    // Clicking a field's label makes the browser activate the select itself, which shows its own list: open the themed one instead.
+    document.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        const label = event.target.closest('label');
+        const control = label?.control;
+        if (isEligible(control)) {
+            event.preventDefault();
+            control.focus({ preventScroll: true });
+            return;
+        }
+        if (isEligible(event.target) && event.detail === 0) event.preventDefault();
     }, true);
 
     // The list is anchored to the field, so it closes rather than drifting when the page moves.

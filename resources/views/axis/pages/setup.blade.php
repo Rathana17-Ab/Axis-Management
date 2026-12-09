@@ -29,7 +29,7 @@
                     <p class="text-xs text-slate-400 mt-1">Products and their projects.</p>
                 </div>
                 <button type="button" onclick="switchPage('modules')" class="shrink-0 text-xs font-semibold text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5">
-                    View all products <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                    View all products <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow" aria-hidden="true"></i>
                 </button>
             </div>
             <div class="overflow-x-auto">

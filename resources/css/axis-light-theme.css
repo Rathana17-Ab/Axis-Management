@@ -525,3 +525,8 @@ html:not(.dark) #password-update-notice p i { color: #b45309; }
 html:not(.dark) .axis-maintask__team { color: #0f172a; }
 html:not(.dark) .axis-maintask__team-icon { color: #0284c7; }
 html:not(.dark) .axis-team-trigger { color: #0f172a; }
+
+/* Progress rings: the light theme darkens the status text colours, which made the ring heavy. Use the lighter tones. */
+html:not(.dark) svg.text-emerald-400 circle:nth-of-type(2) { stroke: #34d399; }
+html:not(.dark) svg.text-amber-400 circle:nth-of-type(2) { stroke: #fbbf24; }
+html:not(.dark) svg.text-sky-400 circle:nth-of-type(2) { stroke: #38bdf8; }

@@ -2326,7 +2326,7 @@ function fillDailyPlanDrawer(row) {
 
     // An edited plan keeps the greeting it was saved with; a new one starts with the usual recipient.
     const savedGreeting = (plan.telegramMessage || '').split('\n')[0].trim();
-    setDailyPlanDrawerField('dp-new-recipient', /^dear /i.test(savedGreeting) ? savedGreeting : 'Dear Bong and team');
+    setDailyPlanDrawerField('dp-new-recipient', /^dear /i.test(savedGreeting) ? savedGreeting : 'Dear Bong please check activity plan:');
     setDailyPlanDrawerField('dp-new-title', plan.title || '');
     setDailyPlanDrawerField('dp-new-tg', plan.telegramMessage || '');
     document.getElementById('dp-new-tg').dataset.manual = plan.telegramMessage ? '1' : '';
@@ -2340,6 +2340,19 @@ function fillDailyPlanDrawer(row) {
     otherTasks.forEach(addDailyPlanOtherTask);
     syncDailyPlanOtherTask();
     setDailyPlanDrawerField('dp-new-product', plan.productId ?? '');
+    setDailyPlanDrawerField('dp-new-date', plan.startDate || dailyPlanState.date || todayIsoDate());
+
+    // Departments come from the team data; a new plan starts on the signed-in member's own, an edited one on the department in its message.
+    const departmentSelect = document.getElementById('dp-new-department');
+    if (departmentSelect) {
+        departmentSelect.innerHTML = '<option value="">No department</option>'
+            + departments.filter(department => department.isActive !== false)
+                .map(department => `<option value="${escapeHtml(department.name)}">${escapeHtml(department.name)}</option>`).join('');
+        const savedDepartment = ((plan.telegramMessage || '').match(/^Department: (.+)$/m) || [])[1]?.trim();
+        const wantedDepartment = row ? (savedDepartment || '') : (currentUser?.departmentName || currentUser?.department || '');
+        departmentSelect.value = wantedDepartment;
+        if (departmentSelect.value !== wantedDepartment) departmentSelect.value = '';
+    }
 }
 
 /** Other task: the + button needs a plan name first; the table shows only while it has rows. */
@@ -2394,7 +2407,8 @@ function buildDailyPlanTelegramMessage() {
     const product = dailyPlanSelectedLabel('dp-new-product');
     const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     // Plain text in three blocks (plan, who and where, sub tasks) with a blank line between them.
-    const people = [product && `Product: ${product}`].filter(Boolean);
+    const department = dailyPlanSelectedLabel('dp-new-department');
+    const people = [product && `Product: ${product}`, department && `Department: ${department}`].filter(Boolean);
     const tasks = subTasks.length ? ['Sub tasks:', ...subTasks.map(task => `- ${task}`)] : [];
     const recipient = document.getElementById('dp-new-recipient')?.value.trim() || '';
     return [recipient ? [recipient] : [], [title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
@@ -2478,9 +2492,12 @@ window.openDailyPlanAddTask = function() {
     if (search) search.value = '';
     const productFilter = document.getElementById('dp-add-product');
     if (productFilter) {
-        // No "All products" row: the picker starts on a real product, the first one that has open tasks.
-        productFilter.innerHTML = dailyPlanAddableTasks()
-            .map(({ product }) => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
+        // No "All products" row: the picker lists every product (so it is never blank) and starts on the first one that has open tasks.
+        const withOpenTasks = dailyPlanAddableTasks().map(({ product }) => product);
+        const products = withOpenTasks.concat(projects.filter(product => !withOpenTasks.includes(product)));
+        productFilter.innerHTML = products
+            .map(product => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
+        if (products.length) productFilter.value = String(products[0].id);
     }
     renderDailyPlanAddList();
     openModal('modal-daily-plan-add-task');
@@ -2557,7 +2574,7 @@ window.submitDailyPlanAdd = function(e) {
     const otherTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     const description = otherTasks.map(task => `*${task}`).join('\n');
 
-    const planDate = dailyPlanState.date || todayIsoDate();
+    const planDate = document.getElementById('dp-new-date')?.value || dailyPlanState.date || todayIsoDate();
     const editingRow = dailyPlanEditingKey ? dailyPlanRows().find(r => r.key === dailyPlanEditingKey) : null;
     const existingPlan = editingRow?.item.plan || {};
     // The drawer no longer asks who does it: an edited plan keeps its person, a new one belongs to whoever adds it.
@@ -2569,8 +2586,8 @@ window.submitDailyPlanAdd = function(e) {
         telegramMessage: document.getElementById('dp-new-tg').value.trim() || null,
         assignedById: existingPlan.assignedById ?? null,
         // The drawer no longer asks for dates or hours: an edited plan keeps its own, a new one sits on the plan's date.
-        startDate: existingPlan.startDate || planDate,
-        deadline: existingPlan.deadline || planDate,
+        startDate: planDate,
+        deadline: planDate,
         estHours: existingPlan.estHours ?? null,
     };
 
@@ -3224,7 +3241,7 @@ function renderMainTasksBoard() {
                     ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
                     <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
                 </div>
-                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300" aria-hidden="true">Open tasks <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300" aria-hidden="true">Open tasks <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow"></i></span>
             </div>
         </article>`;
     };
@@ -5399,7 +5416,7 @@ function productCardHtml(m) {
                     ${moduleManageButtonsHtml(m)}
                 </div>
                 <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300" aria-hidden="true">
-                    Open tasks <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    Open tasks <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow"></i>
                 </span>
             </div>
         </article>`;

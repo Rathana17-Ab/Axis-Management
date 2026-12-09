@@ -1411,3 +1411,9 @@ html.axis-search-open main { overflow: hidden; }
     .axis-palette__panel { transition: none; }
     .axis-row-flash { animation: none; }
 }
+
+/* Arrow after a link label ("Open tasks →"): the icon glyph sits a little high next to the text, so centre it optically. */
+.axis-link-arrow { display: inline-block; flex-shrink: 0; line-height: 1; transform: translateY(1.5px); }
+
+/* Field titles are not text to select: double-clicking one beside a dropdown used to paint it blue. */
+.axis-field__label { -webkit-user-select: none; user-select: none; }
