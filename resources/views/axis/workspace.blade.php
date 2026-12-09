@@ -72,6 +72,7 @@
     @include('axis.drawers.daily-plan-add')
     @include('axis.drawers.daily-plan-add-task')
     @include('axis.drawers.daily-plan-other-tasks')
+    @include('axis.drawers.daily-plan-preview')
     @include('axis.drawers.task-edit')
     @include('axis.drawers.dev-issue')
     @include('axis.drawers.report')

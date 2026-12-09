@@ -93,10 +93,14 @@ class DailyPlanController extends Controller
 
         $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
 
-        $itemId = $request->validate(['item_id' => ['nullable', 'integer']])['item_id'] ?? null;
+        $validated = $request->validate([
+            'item_id' => ['nullable', 'integer'],
+            'message' => ['nullable', 'string', 'max:'.DailyPlan::TELEGRAM_MESSAGE_LIMIT],
+        ]);
+        $itemId = $validated['item_id'] ?? null;
         abort_if($itemId !== null && ! $plan->items()->whereKey($itemId)->exists(), 404);
 
-        $this->queueTelegramDelivery($plan, $this->telegramScope($request), $itemId);
+        $this->queueTelegramDelivery($plan, $this->telegramScope($request), $itemId, $validated['message'] ?? null);
 
         return DailyPlanResource::make($plan->fresh(self::RELATIONS));
     }
@@ -121,13 +125,13 @@ class DailyPlanController extends Controller
     {
         $scope = $request->input('scope');
 
-        return in_array($scope, [DailyPlan::SCOPE_PLANS, DailyPlan::SCOPE_TASKS], true) ? $scope : DailyPlan::SCOPE_ALL;
+        return in_array($scope, [DailyPlan::SCOPE_PLANS, DailyPlan::SCOPE_TASKS, DailyPlan::SCOPE_REPORT], true) ? $scope : DailyPlan::SCOPE_ALL;
     }
 
     /**
      * Queue the Telegram post, or record right away that the bot is not set up.
      */
-    private function queueTelegramDelivery(DailyPlan $plan, string $scope = DailyPlan::SCOPE_ALL, ?int $itemId = null): void
+    private function queueTelegramDelivery(DailyPlan $plan, string $scope = DailyPlan::SCOPE_ALL, ?int $itemId = null, ?string $customText = null): void
     {
         if (! SendDailyPlanToTelegram::isConfigured()) {
             $plan->forceFill([
@@ -140,7 +144,7 @@ class DailyPlanController extends Controller
 
         $plan->forceFill(['telegram_status' => TelegramDeliveryStatus::Sending, 'telegram_error' => null])->save();
 
-        SendDailyPlanToTelegram::dispatch($plan, $scope, $itemId);
+        SendDailyPlanToTelegram::dispatch($plan, $scope, $itemId, $customText);
     }
 
     /**

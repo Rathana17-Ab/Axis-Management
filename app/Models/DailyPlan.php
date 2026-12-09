@@ -26,6 +26,13 @@ class DailyPlan extends Model
     public const SCOPE_TASKS = 'tasks';
 
     /**
+     * The whole day written as one report: grouped by department, then by person.
+     */
+    public const SCOPE_REPORT = 'report';
+
+    public const REPORT_GREETING = 'Dear bong please check activity plan:';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -82,7 +89,11 @@ class DailyPlan extends Model
      */
     public function toTelegramMessage(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
     {
-        $this->loadMissing(['items.assignee', 'items.assignedBy', 'items.task.assignedBy', 'items.task.module.project']);
+        $this->loadMissing(['items.assignee.departmentRecord', 'items.assignedBy', 'items.product', 'items.task.assignedBy', 'items.task.module.project']);
+
+        if ($scope === self::SCOPE_REPORT && $itemId === null) {
+            return $this->toReportMessage();
+        }
 
         // One row on its own: only that plan or task is listed, whatever list it was sent from.
         if ($itemId !== null) {
@@ -150,6 +161,100 @@ class DailyPlan extends Model
         }
 
         return $message;
+    }
+
+    /**
+     * The whole day as one report: a greeting, then each department's people with their products, plans and sub tasks.
+     * A plan written in the Daily Plan may name its own department; otherwise the person's department is used.
+     */
+    private function toReportMessage(): string
+    {
+        $greeting = self::REPORT_GREETING;
+        $date = $this->plan_date->format('d-M-Y');
+
+        /** @var array<string, array<string, list<string>>> $departments department => person => lines */
+        $departments = [];
+        foreach ($this->items as $item) {
+            $department = $this->reportDepartment($item);
+            $person = $item->assignee?->name ?? 'Unassigned';
+
+            if ($item->isStandalone() && preg_match('/^(Dear\s.+)$/mi', (string) $item->telegram_message, $match)) {
+                $greeting = trim($match[1]);
+            }
+
+            foreach ($this->reportLines($item) as $line) {
+                $departments[$department][$person][] = $line;
+            }
+        }
+
+        $blocks = [$greeting];
+        foreach ($departments as $department => $people) {
+            $lines = [$department.' on '.$date, ''];
+            $number = 0;
+            foreach ($people as $person => $personLines) {
+                $number++;
+                $lines[] = $number.'. '.$person;
+                array_push($lines, ...$personLines);
+                $lines[] = '';
+            }
+            $blocks[] = rtrim(implode('
+', $lines));
+        }
+
+        if ($departments === []) {
+            $blocks[] = 'No tasks planned.';
+        }
+
+        $blocks[] = 'Thank you';
+        $message = implode('
+
+', $blocks);
+
+        if (mb_strlen($message) > self::TELEGRAM_MESSAGE_LIMIT) {
+            $message = rtrim(mb_substr($message, 0, self::TELEGRAM_MESSAGE_LIMIT - 40)).'
+…more in AXIS.';
+        }
+
+        return $this->escape($message);
+    }
+
+    /**
+     * "ERP & Website team": the department a plan names for itself, else the assignee's, else just "Team".
+     */
+    private function reportDepartment(DailyPlanItem $item): string
+    {
+        $name = null;
+        if ($item->isStandalone() && preg_match('/^Department:\s*(.+)$/mi', (string) $item->telegram_message, $match)) {
+            $name = trim($match[1]);
+        }
+        $name ??= $item->assignee?->departmentRecord?->name ?? $item->assignee?->department;
+
+        return filled($name) ? trim((string) $name).' team' : 'Team';
+    }
+
+    /**
+     * The report lines of one row: "• Product : name", then its sub tasks.
+     *
+     * @return list<string>
+     */
+    private function reportLines(DailyPlanItem $item): array
+    {
+        $task = $item->task;
+        $product = $task !== null ? $task->module?->name : $item->product?->name;
+        $name = trim((string) ($task?->name ?? $item->title));
+        $lines = ['• '.(filled($product) ? $product.' : ' : '').$name];
+
+        $subTasks = $task !== null
+            ? collect(preg_split('/\R/u', (string) $task->description) ?: [])
+                ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($line))))
+                ->filter()->values()->all()
+            : $this->otherTasks($item);
+
+        foreach ($subTasks as $subTask) {
+            $lines[] = '- '.$subTask;
+        }
+
+        return $lines;
     }
 
     /**

@@ -159,3 +159,36 @@ Assigned by')
         ->toContain('- Assigned by: Maco')
         ->toContain('- Assigned by: Not recorded');
 });
+
+it('writes the report format grouped by department and person', function () {
+    $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-09']);
+    $module = Module::factory()->create(['name' => 'Axis Hotel PMS']);
+    $task = ProjectTask::factory()->for($module)->create(['name' => 'Production Testing', 'description' => "* Departure and checkout\n* Reporting"]);
+    $thida = User::factory()->create(['name' => 'Thida', 'department' => 'ERP & Website']);
+    $sales = User::factory()->create(['name' => 'Dara', 'department' => 'Sales']);
+
+    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id, 'user_id' => $thida->id]);
+    DailyPlanItem::factory()->for($plan)->create([
+        'project_task_id' => null,
+        'user_id' => $sales->id,
+        'title' => 'Follow up leads',
+        'description' => '*Call the hotels',
+        'telegram_message' => "Dear Madam please check:\nFollow up leads\nDepartment: Marketing",
+    ]);
+
+    $text = $plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT);
+
+    expect($text)->toStartWith('Dear Madam please check:')
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n- Departure and checkout\n- Reporting")
+        ->toContain("Marketing team on 09-Dec-2026\n\n1. Dara\n• Follow up leads\n- Call the hotels")
+        ->toEndWith('Thank you');
+});
+
+it('posts a message edited in the preview as typed, escaped for Telegram', function () {
+    Http::fake(['api.telegram.org/bot123:secret-token/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 78]])]);
+    $plan = plannedDay();
+
+    SendDailyPlanToTelegram::dispatchSync($plan, DailyPlan::SCOPE_REPORT, null, "Dear bong\nR&D team <ok>");
+
+    Http::assertSent(fn (Request $request): bool => $request['text'] === "Dear bong\nR&amp;D team &lt;ok&gt;");
+});

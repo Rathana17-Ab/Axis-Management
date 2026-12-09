@@ -1439,3 +1439,9 @@ html[data-theme="midnight"] .border-t,
 html[data-theme="midnight"] .border-b { border-color: #27272A; }
 /* Theme picker swatch */
 .axis-theme-swatch--midnight { background: linear-gradient(135deg, #09090B 55%, #A855F7 55%); }
+
+/* Open state of the drawers: Midnight redefines the closed overlay and panel, so the open look is restated here (otherwise the panel stays off screen). */
+html[data-theme="midnight"] .axis-drawer.is-open .axis-drawer__overlay { opacity: 1; }
+html[data-theme="midnight"] .axis-drawer.is-open .axis-drawer__panel { transform: translateX(0); }
+html[data-theme="midnight"] .axis-palette.is-open .axis-palette__overlay { opacity: 1; }
+html[data-theme="midnight"] .axis-palette.is-open .axis-palette__panel { opacity: 1; transform: none; }

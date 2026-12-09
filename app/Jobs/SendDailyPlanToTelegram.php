@@ -46,7 +46,7 @@ class SendDailyPlanToTelegram implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public DailyPlan $dailyPlan, public string $scope = DailyPlan::SCOPE_ALL, public ?int $itemId = null) {}
+    public function __construct(public DailyPlan $dailyPlan, public string $scope = DailyPlan::SCOPE_ALL, public ?int $itemId = null, public ?string $customText = null) {}
 
     /**
      * Whether the bot token and group chat id are set.
@@ -80,7 +80,10 @@ class SendDailyPlanToTelegram implements ShouldQueue
 
         $payload = [
             'chat_id' => config('services.telegram.daily_plan_chat_id'),
-            'text' => $this->dailyPlan->toTelegramMessage($this->scope, $this->itemId),
+            // A message edited in the preview is posted as typed (plain text, so it is escaped for HTML mode).
+            'text' => filled($this->customText)
+                ? htmlspecialchars(mb_substr(trim($this->customText), 0, DailyPlan::TELEGRAM_MESSAGE_LIMIT), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                : $this->dailyPlan->toTelegramMessage($this->scope, $this->itemId),
             'parse_mode' => 'HTML',
             'link_preview_options' => ['is_disabled' => true],
         ];

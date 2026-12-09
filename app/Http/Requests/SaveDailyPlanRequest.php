@@ -30,7 +30,7 @@ class SaveDailyPlanRequest extends FormRequest
 
         return [
             'save_only' => ['sometimes', 'boolean'],
-            'scope' => ['sometimes', 'in:all,plans,tasks'],
+            'scope' => ['sometimes', 'in:all,plans,tasks,report'],
             'items' => $itemRules,
             // An item is either an existing task, or a plan that lives only in the Daily Plan (it has a title and no task).
             'items.*.task_id' => ['sometimes', 'integer', 'distinct', Rule::exists('project_tasks', 'id')],
