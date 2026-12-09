@@ -1949,7 +1949,7 @@ function dailyPlanActionsHtml(key, task, name) {
         : '';
     const removeLabel = task.standalone ? 'Delete' : 'Remove from the plan';
     return `
-        <td class="py-3 px-3 text-right whitespace-nowrap axis-sticky-right">
+        <td class="py-3 px-3 text-right whitespace-nowrap axis-sticky-right" onclick="event.stopPropagation()">
             <div class="flex items-center justify-end gap-1">
                 <button type="button" onclick="copyDailyPlanTelegram('${key}')" class="p-1.5 rounded-lg text-sky-400 hover:text-sky-200 text-xs transition-colors" title="Copy for Telegram" aria-label="Copy ${name} for Telegram">
                     <i class="fa-solid fa-copy" aria-hidden="true"></i>
@@ -2044,7 +2044,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId, item }) {
            <span class="block truncate text-[11px] text-slate-400" title="${escapeHtml(subTasks.join('\n'))}">${escapeHtml(subTasks.slice(0, 2).join(', '))}${subTasks.length > 2 ? '…' : ''}</span>`
         : dash;
     return `
-        <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
+        <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} onclick="openDailyPlanRowDetail('${escapeHtml(key)}')" class="cursor-pointer transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3 min-w-[240px] max-w-[300px] axis-sticky-left">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${department ? `<span class="block truncate" title="${escapeHtml(department)}">${escapeHtml(department)}</span>` : dash}</td>
@@ -2664,6 +2664,19 @@ window.editDailyPlanRow = function(key) {
     }
     fillDailyPlanDrawer(row);
     openModal('modal-daily-plan-add');
+};
+
+/** Open a Daily Plan row's details (clicking the row). Plans open the plan drawer; tasks open the task editor. */
+window.openDailyPlanRowDetail = function(key) {
+    const row = dailyPlanRows().find(r => r.key === key);
+    if (!row) return;
+    if (row.standalone) {
+        if (dailyPlanState.loading) return;
+        fillDailyPlanDrawer(row);
+        openModal('modal-daily-plan-add');
+        return;
+    }
+    openTaskEdit(row.task.id);
 };
 
 /** Add Task: a separate drawer for putting tasks that already exist into the plan. */
