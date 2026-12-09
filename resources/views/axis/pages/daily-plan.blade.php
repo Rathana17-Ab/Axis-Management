@@ -98,11 +98,14 @@
             </table>
         </div>
         <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
-            <table class="w-full min-w-[600px] ent-table axis-wide-table text-left border-collapse">
+            <table class="w-full min-w-[960px] ent-table axis-wide-table text-left border-collapse">
                 <thead>
                     <tr>
                         <th class="py-3 px-3 axis-sticky-left">Plan</th>
                         <th class="py-3 px-3">Product</th>
+                        <th class="py-3 px-3">Department</th>
+                        <th class="py-3 px-3">People</th>
+                        <th class="py-3 px-3">Sub tasks</th>
                         <th class="py-3 px-3">Plan date</th>
                         @if ($canManageTasks)
                             <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>

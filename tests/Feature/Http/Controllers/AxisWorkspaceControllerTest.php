@@ -80,13 +80,13 @@ it('shows the selected-date task schedule on Daily Plan', function () {
         ->assertSee('id="daily-plan-tasks-tbody"', false);
 });
 
-it('offers assignee, assigned by, product and a Telegram preview in the Add new plan drawer', function () {
+it('offers a people dropdown, product and a Telegram preview in the Add new plan drawer (no assigned by)', function () {
     $this->actingAs(User::factory()->leader()->create())
         ->get(route('admin.daily-plan.index'))
         ->assertOk()
         ->assertSee('id="modal-daily-plan-add"', false)
         ->assertSee('id="dp-new-title"', false)
-        ->assertDontSee('id="dp-new-user"', false)
+        ->assertSee('id="dp-new-user"', false)
         ->assertDontSee('id="dp-new-assigned-by"', false)
         ->assertSee('id="dp-new-product"', false)
         ->assertSee('id="dp-new-tg"', false)

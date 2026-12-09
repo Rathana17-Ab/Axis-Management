@@ -219,12 +219,14 @@ class DailyPlan extends Model
     }
 
     /**
-     * "ERP & Website team": the department a plan names for itself, else the assignee's, else just "Team".
+     * "ERP & Website team": the department a plan names for itself (a "Department:" line or an "X team on <date>" line), else the assignee's, else just "Team".
      */
     private function reportDepartment(DailyPlanItem $item): string
     {
         $name = null;
         if ($item->isStandalone() && preg_match('/^Department:\s*(.+)$/mi', (string) $item->telegram_message, $match)) {
+            $name = trim($match[1]);
+        } elseif ($item->isStandalone() && preg_match('/^(.+?)\s+team on\s+\S.*$/mi', (string) $item->telegram_message, $match)) {
             $name = trim($match[1]);
         }
         $name ??= $item->assignee?->departmentRecord?->name ?? $item->assignee?->department;

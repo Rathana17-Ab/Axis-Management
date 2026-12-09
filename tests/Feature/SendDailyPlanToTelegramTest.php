@@ -184,6 +184,23 @@ it('writes the report format grouped by department and person', function () {
         ->toEndWith('Thank you');
 });
 
+it('takes the department of a hand-written plan from its "team on" line', function () {
+    $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-09']);
+    $dara = User::factory()->create(['name' => 'Dara', 'department' => 'Sales']);
+
+    DailyPlanItem::factory()->for($plan)->create([
+        'project_task_id' => null,
+        'user_id' => $dara->id,
+        'title' => 'Production Testing',
+        'description' => '*Reporting',
+        'telegram_message' => "Dear Bong please check activity plan:\nERP & Website team on 09-Dec-2026\n\n1. Dara\n• Axis Hotel PMS : Production Testing\n- Reporting",
+    ]);
+
+    expect($plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT))
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Dara\n• Production Testing\n- Reporting")
+        ->not->toContain('Sales team');
+});
+
 it('posts a message edited in the preview as typed, escaped for Telegram', function () {
     Http::fake(['api.telegram.org/bot123:secret-token/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 78]])]);
     $plan = plannedDay();

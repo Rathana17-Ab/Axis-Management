@@ -521,10 +521,20 @@ function formatHMS(totalSeconds) {
     return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
 }
 
+/**
+ * A task of a video main task keeps its progress for that main task only: it is left out of the progress of
+ * its product and of the project. A main task is a video one when its name says video.
+ */
+function countsTowardProductProgress(task) {
+    const mainTask = task.mainTaskId ? mainTasks.find(mt => mt.id === task.mainTaskId) : null;
+    return !(mainTask && /video/i.test(mainTask.name || ''));
+}
+
 function computeProjectCompletion(proj) {
-    if (!proj.tasks || proj.tasks.length === 0) return 0;
-    const total = proj.tasks.reduce((acc, t) => acc + (parseFloat(t.progress) || 0), 0);
-    return +(total / proj.tasks.length).toFixed(2);
+    const tasks = (proj.tasks || []).filter(countsTowardProductProgress);
+    if (tasks.length === 0) return 0;
+    const total = tasks.reduce((acc, t) => acc + (parseFloat(t.progress) || 0), 0);
+    return +(total / tasks.length).toFixed(2);
 }
 
 // =====================================================================
@@ -2016,14 +2026,31 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
 }
 
 /** One row of the Plans list: no priority, progress or status, because a plan is not a task. */
-function dailyPlanPlanRowHtml({ key, product, task, userId }) {
+/** The department a plan names for itself: a "Department:" line or the "X team on <date>" line of its message. */
+function dailyPlanPlanDepartment(item) {
+    const message = item?.plan?.telegramMessage || '';
+    return ((message.match(/^Department:\s*(.+)$/mi) || message.match(/^(.+?)\s+team on\s+\S.*$/mi) || [])[1] || '').trim();
+}
+
+function dailyPlanPlanRowHtml({ key, product, task, userId, item }) {
     const name = escapeHtml(task.name);
     const productName = product?.name || task.productName || '';
+    const department = dailyPlanPlanDepartment(item);
+    const person = userId ? employeeName(userId) : '';
+    const subTasks = dailyPlanOtherTasks(task);
+    const dash = '<span class="text-slate-500">—</span>';
+    const subTasksHtml = subTasks.length
+        ? `<span class="block text-sm font-semibold text-slate-200">${subTasks.length} sub task${subTasks.length === 1 ? '' : 's'}</span>
+           <span class="block truncate text-[11px] text-slate-400" title="${escapeHtml(subTasks.join('\n'))}">${escapeHtml(subTasks.slice(0, 2).join(', '))}${subTasks.length > 2 ? '…' : ''}</span>`
+        : dash;
     return `
         <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3 min-w-[240px] max-w-[300px] axis-sticky-left">${dailyPlanTaskCellHtml(null, task)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
-            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : '<span class="text-slate-500">—</span>'}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${department ? `<span class="block truncate" title="${escapeHtml(department)}">${escapeHtml(department)}</span>` : dash}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${person ? `<span class="block truncate" title="${escapeHtml(person)}">${escapeHtml(person)}</span>` : dash}</td>
+            <td class="py-3 px-3 w-[220px] max-w-[220px]">${subTasksHtml}</td>
+            <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : dash}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
 }
@@ -2063,7 +2090,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 3 : 8) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 6 : 8) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -2099,12 +2126,12 @@ function renderDailyPlanTable() {
 /** Filters for the plan table. They only change what is shown, never what is saved. */
 const dailyPlanFilters = { search: '', planName: 'all', product: 'all', assignee: 'all', status: 'all', priority: 'all' };
 
-function dailyPlanRowMatchesFilters({ product, task, userId }) {
+function dailyPlanRowMatchesFilters({ product, task, userId, item }) {
     const f = dailyPlanFilters;
     const query = f.search.trim().toLowerCase();
     if (dailyPlanState.view === 'plans') {
         return (f.planName === 'all' || task.name === f.planName)
-            && (!query || [task.name, task.description]
+            && (!query || [task.name, task.description, product?.name, task.productName, dailyPlanPlanDepartment(item), employeeName(userId)]
                 .some(value => String(value || '').toLowerCase().includes(query)));
     }
     return (f.product === 'all' || (product && String(product.id) === f.product))
@@ -2321,6 +2348,10 @@ function setDailyPlanDrawerField(id, value) {
 function fillDailyPlanDrawer(row) {
     const plan = row?.item?.plan || {};
     dailyPlanEditingKey = row ? row.key : null;
+    setDailyPlanDrawerField('dp-paste-text', '');
+    setDailyPlanDrawerMode(row ? 'form' : 'paste');
+    const pasteStatus = document.getElementById('dp-paste-status');
+    if (pasteStatus) pasteStatus.textContent = 'Ready to parse';
     AxisDrawer.configure('modal-daily-plan-add', row
         ? { title: 'Edit plan', description: 'Change this plan. It is saved when you save the Daily Plan.', submitLabel: 'Save changes' }
         : { title: 'Add new plan', description: 'Describe the work and the product it belongs to.', submitLabel: 'Add new plan' });
@@ -2343,13 +2374,24 @@ function fillDailyPlanDrawer(row) {
     setDailyPlanDrawerField('dp-new-product', plan.productId ?? '');
     setDailyPlanDrawerField('dp-new-date', plan.startDate || dailyPlanState.date || todayIsoDate());
 
+    // People: every active member; an edited plan keeps its person, a new one starts on whoever adds it.
+    const peopleSelect = document.getElementById('dp-new-user');
+    if (peopleSelect) {
+        peopleSelect.innerHTML = '<option value="">No one</option>'
+            + teamMembers.filter(member => member.active !== false)
+                .map(member => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
+        const wantedUser = String(row ? (row.userId ?? '') : (AXIS_BOOT.currentUserId ?? ''));
+        peopleSelect.value = wantedUser;
+        if (peopleSelect.value !== wantedUser) peopleSelect.value = '';
+    }
+
     // Departments come from the team data; a new plan starts on the signed-in member's own, an edited one on the department in its message.
     const departmentSelect = document.getElementById('dp-new-department');
     if (departmentSelect) {
         departmentSelect.innerHTML = '<option value="">No department</option>'
             + departments.filter(department => department.isActive !== false)
                 .map(department => `<option value="${escapeHtml(department.name)}">${escapeHtml(department.name)}</option>`).join('');
-        const savedDepartment = ((plan.telegramMessage || '').match(/^Department: (.+)$/m) || [])[1]?.trim();
+        const savedDepartment = ((plan.telegramMessage || '').match(/^Department: (.+)$/m) || (plan.telegramMessage || '').match(/^(.+?)\s+team on\s+\S.*$/mi) || [])[1]?.trim();
         const wantedDepartment = row ? (savedDepartment || '') : (currentUser?.departmentName || currentUser?.department || '');
         departmentSelect.value = wantedDepartment;
         if (departmentSelect.value !== wantedDepartment) departmentSelect.value = '';
@@ -2401,18 +2443,29 @@ function dailyPlanSelectedLabel(id) {
     return select && select.value ? select.options[select.selectedIndex].text.trim() : '';
 }
 
-/** The Telegram message written from the form: name, assignee, product and the sub tasks. */
+/** 2026-12-09 → 09-Dec-2026, the date format of the Telegram report. */
+function formatDailyPlanReportDate(iso) {
+    const [year, month, day] = String(iso || '').split('-');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[Number(month) - 1] ? `${day}-${months[Number(month) - 1]}-${year}` : '';
+}
+
+/**
+ * The Telegram message written from the form, laid out like the report: greeting, "Department team on date",
+ * then the person, "• Product : Plan name" and the sub tasks as "- ".
+ */
 function buildDailyPlanTelegramMessage() {
     const title = document.getElementById('dp-new-title').value.trim();
     if (!title) return '';
-    const product = dailyPlanSelectedLabel('dp-new-product');
-    const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
-    // Plain text in three blocks (plan, who and where, sub tasks) with a blank line between them.
+    const product = dailyPlanSelectedLabel('dp-new-product').replace(/\s*\([^)]*\)\s*$/, '');
     const department = dailyPlanSelectedLabel('dp-new-department');
-    const people = [product && `Product: ${product}`, department && `Department: ${department}`].filter(Boolean);
-    const tasks = subTasks.length ? ['Sub tasks:', ...subTasks.map(task => `- ${task}`)] : [];
+    const person = dailyPlanSelectedLabel('dp-new-user');
+    const date = formatDailyPlanReportDate(document.getElementById('dp-new-date')?.value || dailyPlanState.date);
     const recipient = document.getElementById('dp-new-recipient')?.value.trim() || '';
-    return [recipient ? [recipient] : [], [title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
+    const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
+    const header = [recipient, [department ? department + ' team' : 'Team', date && 'on ' + date].filter(Boolean).join(' ')].filter(Boolean);
+    const body = [person && `1. ${person}`, `• ${product ? product + ' : ' : ''}${title}`, ...subTasks.map(task => `- ${task}`)].filter(Boolean);
+    return [header.join('\n'), body.join('\n')].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -2453,18 +2506,145 @@ window.markDailyPlanTelegramEdited = function(box) {
     if (!box.dataset.manual) syncDailyPlanTelegram();
 };
 
-/** Fill every field of the form with an example plan; the Telegram message is then written from those fields. */
+/** Switch the Add new plan drawer between Smart Telegram Paste (raw box above the fields) and the Structured Form (fields only). */
+window.setDailyPlanDrawerMode = function(mode) {
+    const isPaste = mode === 'paste';
+    const active = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 transition-all flex items-center justify-center gap-1.5';
+    const idle = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5';
+    const pasteTab = document.getElementById('dp-mode-paste-tab');
+    const formTab = document.getElementById('dp-mode-form-tab');
+    if (pasteTab) pasteTab.className = isPaste ? active : idle;
+    if (formTab) formTab.className = isPaste ? idle : active;
+    document.getElementById('dp-panel-paste')?.classList.toggle('hidden', !isPaste);
+};
+
+/** Load sample plan: put an example report-style message in the raw box and fill the form from it. */
 window.loadDailyPlanSample = function() {
-    const subTasks = ['Create the controller and route', 'Add request validation', 'Write the feature tests'];
-    const firstOption = id => [...document.getElementById(id).options].find(option => option.value)?.value ?? '';
-    setDailyPlanDrawerField('dp-new-title', 'Implement controller endpoint');
-    setDailyPlanDrawerField('dp-new-product', firstOption('dp-new-product'));
+    const firstProduct = [...document.getElementById('dp-new-product').options].find(option => option.value)?.text || '';
+    const product = (dailyPlanSelectedLabel('dp-new-product') || firstProduct || 'Axis Hotel PMS Business V2').replace(/\s*\([^)]*\)\s*$/, '');
+    const department = dailyPlanSelectedLabel('dp-new-department') || currentUser?.departmentName || currentUser?.department || 'ERP & Website';
+    const person = dailyPlanSelectedLabel('dp-new-user') || currentUser?.name || 'Krot Thida';
+    const title = document.getElementById('dp-new-title').value.trim() || 'Production Testing';
+    const date = formatDailyPlanReportDate(document.getElementById('dp-new-date')?.value || dailyPlanState.date || todayIsoDate());
+    const recipient = document.getElementById('dp-new-recipient')?.value.trim() || 'Dear Bong please check activity plan:';
+    const subTasks = ['Departure and checkout', 'Reception and cashier shift', 'Groups and rooming list', 'Maintenance and room closure',
+        'Direct billing / City Ledger', 'Rates and channels', 'Multi-property', 'Follow-ups and shift handover', 'Reporting'];
+    setDailyPlanDrawerField('dp-paste-text', [
+        recipient,
+        department + ' team on ' + date,
+        '',
+        '1. ' + person,
+        '• ' + product + ' : ' + title,
+        ...subTasks.map(task => '- End-to-end: ' + task),
+    ].join('\n'));
+    fillDailyPlanFromPaste();
+};
+
+/**
+ * Read a plan written the way the report shows it:
+ *   Dear …                         the recipient
+ *   ERP & Website team on 09-Dec-2026   the department and the date
+ *   1. Krot Thida                  the person
+ *   • Product : Plan name          the product and the plan (the "• " line; "Product:" / "Department:" lines work too)
+ *   - Sub task                     a sub task
+ * Anything else plain is the plan name when none has been found yet.
+ * @returns {{recipient: string, title: string, product: string, department: string, person: string, date: string, subTasks: string[]}}
+ */
+function parseDailyPlanTelegramText(text) {
+    const result = { recipient: '', title: '', product: '', department: '', person: '', date: '', subTasks: [] };
+    const months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    const lines = String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    lines.forEach(line => {
+        const bullet = line.match(/^([•\-*–])\s*(.+)$/);
+        const body = bullet ? bullet[2].trim() : line;
+        const labelled = body.match(/^(product|department)\s*:\s*(.+)$/i);
+        const teamOn = line.match(/^(.+?)\s+team\s+on\s+(.+)$/i);
+        if (labelled) {
+            if (!result[labelled[1].toLowerCase()]) result[labelled[1].toLowerCase()] = labelled[2].trim();
+        } else if (/^dear\b/i.test(line)) {
+            if (!result.recipient) result.recipient = line;
+        } else if (teamOn) {
+            result.department = teamOn[1].trim();
+            const day = teamOn[2].match(/(\d{1,2})[-\s/]([A-Za-z]{3})[A-Za-z]*[-\s/](\d{4})/);
+            if (day && months[day[2].toLowerCase()]) {
+                result.date = day[3] + '-' + String(months[day[2].toLowerCase()]).padStart(2, '0') + '-' + day[1].padStart(2, '0');
+            }
+        } else if (/^sub ?tasks?\s*:?$/i.test(line) || /^(thank you|thanks)\b/i.test(line)) {
+            // headings and sign-offs carry nothing to fill in
+        } else if (/^\d+[.)]\s*\S/.test(line) && !result.person && !result.title) {
+            result.person = line.replace(/^\d+[.)]\s*/, '').replace(/\s+/g, ' ').trim();
+        } else if (bullet && bullet[1] === '•' && !result.title) {
+            const parts = body.split(/\s+:\s+/);
+            if (parts.length > 1) {
+                result.product = result.product || parts.shift().trim();
+            }
+            result.title = parts.join(' : ').trim();
+        } else if (bullet) {
+            result.subTasks.push(body);
+        } else {
+            const plain = line.replace(/^\d+[.)]\s*/, '');
+            if (!result.title) result.title = plain;
+            else result.subTasks.push(plain);
+        }
+    });
+    return result;
+}
+
+/** A name reduced for comparing: lower case, "&" as "and", no punctuation or extra spaces. */
+function normalizeDailyPlanName(name) {
+    return String(name || '').toLowerCase().replace(/&/g, ' and ').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9\u1780-\u17ff]+/g, ' ').trim();
+}
+
+/**
+ * Pick the select option that best matches the name: the same name first, then one that starts with it or
+ * contains it (or the other way round), then the one sharing the most words. Returns whether one was found.
+ */
+function selectDailyPlanOptionByName(id, name) {
+    const select = document.getElementById(id);
+    const wanted = normalizeDailyPlanName(name);
+    if (!select || !wanted) return false;
+    const options = [...select.options].filter(option => option.value).map(option => ({ option, text: normalizeDailyPlanName(option.text) }));
+    const words = wanted.split(' ');
+    const shared = text => words.filter(word => text.split(' ').includes(word)).length;
+    const match = options.find(o => o.text === wanted)
+        || options.find(o => o.text.startsWith(wanted))
+        || options.find(o => o.text.includes(wanted))
+        || options.find(o => o.text && wanted.includes(o.text))
+        || options.filter(o => shared(o.text) > 0).sort((x, y) => shared(y.text) - shared(x.text))[0];
+    if (!match) return false;
+    select.value = match.option.value;
+    return true;
+}
+
+/** Smart paste: read the pasted Telegram text and fill the form from it. */
+window.fillDailyPlanFromPaste = function() {
+    const paste = document.getElementById('dp-paste-text');
+    const parsed = parseDailyPlanTelegramText(paste?.value);
+    if (!parsed.title) {
+        const empty = document.getElementById('dp-paste-status');
+        if (empty) empty.textContent = 'Paste the plan text first';
+        return;
+    }
+    if (parsed.recipient) setDailyPlanDrawerField('dp-new-recipient', parsed.recipient);
+    setDailyPlanDrawerField('dp-new-title', parsed.title);
+    const missing = [];
+    // A product or department the text doesn't name is cleared, so nothing from the previous plan is left behind.
+    if (parsed.product) setDailyPlanDrawerField('dp-new-product', '');
+    if (parsed.department) setDailyPlanDrawerField('dp-new-department', '');
+    if (parsed.person) setDailyPlanDrawerField('dp-new-user', '');
+    if (parsed.date) setDailyPlanDrawerField('dp-new-date', parsed.date);
+    if (parsed.product && !selectDailyPlanOptionByName('dp-new-product', parsed.product)) missing.push('product');
+    if (parsed.department && !selectDailyPlanOptionByName('dp-new-department', parsed.department)) missing.push('department');
+    if (parsed.person && !selectDailyPlanOptionByName('dp-new-user', parsed.person)) missing.push('person');
     const body = document.getElementById('dp-new-other-body');
     if (body) body.innerHTML = '';
-    subTasks.forEach(task => addDailyPlanOtherTask(task));
+    parsed.subTasks.forEach(task => addDailyPlanOtherTask(task));
     syncDailyPlanOtherTask();
     document.getElementById('dp-new-tg').dataset.manual = '';
     syncDailyPlanTelegram();
+    const status = document.getElementById('dp-paste-status');
+    showToast(missing.length ? "Filled the form. Couldn't match the " + missing.join(' or ') + '.' : 'Filled the form from the pasted text');
+    if (status) status.textContent = missing.length ? "Filled in. Couldn't match the " + missing.join(' or ') + '.' : 'Filled in from the pasted text';
 };
 
 window.openDailyPlanAdd = function() {
@@ -2568,6 +2748,7 @@ window.submitDailyPlanAdd = function(e) {
     const title = document.getElementById('dp-new-title').value.trim();
 
     if (!title) {
+        setDailyPlanDrawerMode('form');
         AxisDrawer.showErrors('modal-daily-plan-add', { title: ['Enter the plan name first.'] });
         return;
     }
@@ -2578,8 +2759,7 @@ window.submitDailyPlanAdd = function(e) {
     const planDate = document.getElementById('dp-new-date')?.value || dailyPlanState.date || todayIsoDate();
     const editingRow = dailyPlanEditingKey ? dailyPlanRows().find(r => r.key === dailyPlanEditingKey) : null;
     const existingPlan = editingRow?.item.plan || {};
-    // The drawer no longer asks who does it: an edited plan keeps its person, a new one belongs to whoever adds it.
-    const userId = editingRow ? (editingRow.userId ?? null) : (AXIS_BOOT.currentUserId ?? null);
+    const userId = Number(document.getElementById('dp-new-user')?.value) || null;
     const plan = {
         productId: Number(document.getElementById('dp-new-product')?.value) || null,
         title: title.slice(0, 255),
@@ -4927,7 +5107,7 @@ function renderProductsOverall(mods) {
     const tasksTotal = stats.reduce((sum, s) => sum + s.tasksTotal, 0);
     const tasksDone = stats.reduce((sum, s) => sum + s.tasksDone, 0);
     const openIssues = stats.reduce((sum, s) => sum + s.openIssues, 0);
-    const allTasks = mods.flatMap(p => p.tasks || []);
+    const allTasks = mods.flatMap(p => p.tasks || []).filter(countsTowardProductProgress);
     const progress = allTasks.length ? Math.round(allTasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / allTasks.length) : 0;
     const item = (label, value, tone = '') => `<div class="axis-overall__item"><dt class="axis-overall__label">${label}</dt><dd class="axis-overall__value ${tone}">${value}</dd></div>`;
     box.innerHTML = [
