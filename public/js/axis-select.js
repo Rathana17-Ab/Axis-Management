@@ -33,6 +33,8 @@
         return menu !== null;
     }
 
+    let hostCard = null;
+
     function close(refocus) {
         clearInterval(watchTimer);
         if (!menu) return;
@@ -42,6 +44,8 @@
         owner = null;
         rows = [];
         activeIndex = -1;
+        hostCard?.classList.remove('is-select-open');
+        hostCard = null;
         if (select) {
             select.classList.remove('is-open');
             select.removeAttribute('aria-expanded');
@@ -143,6 +147,9 @@
             if (!owner || !owner.isConnected || owner.getClientRects().length === 0) close(false);
         }, 250);
         select.classList.add('is-open');
+        // The list lives on <body>, so the pointer leaves the card while it is over the list: keep the card looking active.
+        hostCard = select.closest('.axis-maintask, .dash-module-card, .axis-list-card');
+        hostCard?.classList.add('is-select-open');
         select.setAttribute('aria-expanded', 'true');
         position(select);
 

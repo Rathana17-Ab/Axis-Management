@@ -250,7 +250,7 @@ it('hides module edit controls from a non-leader on the details page', function 
         ->assertDontSee('openProjectEdit(activeProjectId)', false);
 });
 
-it('marks only the acting member report as editable in the report list', function () {
+it('marks every report as editable in the report list for a member', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $ownReport = CtoReport::factory()->authoredBy($member)->create();
@@ -259,7 +259,7 @@ it('marks only the acting member report as editable in the report list', functio
     $flags = fn (array $bootstrap): bool => collect($bootstrap['ctoReports'])
         ->firstWhere('id', $ownReport->id)['canEdit'] === true
         && collect($bootstrap['ctoReports'])
-            ->firstWhere('id', $otherReport->id)['canEdit'] === false;
+            ->firstWhere('id', $otherReport->id)['canEdit'] === true;
 
     $this->actingAs($member)
         ->get(route('admin.reports.index'))

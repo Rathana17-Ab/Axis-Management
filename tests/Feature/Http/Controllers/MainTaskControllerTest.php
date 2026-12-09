@@ -133,11 +133,11 @@ describe('update', function () {
             ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
     });
 
-    it('is leader only', function () {
+    it('lets a non-leader edit a main task', function () {
         $this->actingAs(User::factory()->create());
 
         $this->patchJson(route('admin.api.main-tasks.update', MainTask::factory()->create()), ['name' => 'X'])
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('data.name', 'X');
     });
 });
 
@@ -154,11 +154,13 @@ describe('destroy', function () {
             ->and($product->fresh())->not->toBeNull();
     });
 
-    it('is leader only', function () {
+    it('lets a non-leader delete a main task', function () {
         $this->actingAs(User::factory()->create());
+        $mainTask = MainTask::factory()->create();
 
-        $this->deleteJson(route('admin.api.main-tasks.destroy', MainTask::factory()->create()))
-            ->assertForbidden();
+        $this->deleteJson(route('admin.api.main-tasks.destroy', $mainTask))->assertNoContent();
+
+        expect(MainTask::find($mainTask->id))->toBeNull();
     });
 });
 
@@ -300,7 +302,7 @@ describe('import into a main task', function () {
     });
 });
 
-it('lets a non-leader change only status, priority and deadline of a main task', function () {
+it('lets a non-leader change any field of a main task', function () {
     $this->actingAs(User::factory()->create());
     $mainTask = MainTask::factory()->create();
 
@@ -308,5 +310,7 @@ it('lets a non-leader change only status, priority and deadline of a main task',
         ->assertOk()
         ->assertJsonPath('data.priority', 'Low');
 
-    $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['name' => 'Renamed'])->assertForbidden();
+    $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['name' => 'Renamed'])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Renamed');
 });

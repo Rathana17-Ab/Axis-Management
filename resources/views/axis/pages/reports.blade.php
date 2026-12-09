@@ -52,14 +52,21 @@
                     </div>
 
                     <div class="ent-card p-5">
+                        <div class="flex items-center gap-3">
                         <button type="button" id="reports-issues-toggle" onclick="toggleReportsIssues()" aria-expanded="false" aria-controls="reports-issues-body"
-                            class="flex w-full items-center justify-between gap-3 text-left">
+                            class="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
                             <span class="flex items-baseline gap-3">
                                 <h2 class="text-sm font-bold text-white">Latest issues &amp; fixes</h2>
                                 <span id="reports-dev-issues-summary" class="text-xs text-slate-400"></span>
                             </span>
                             <i id="reports-issues-chevron" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" aria-hidden="true"></i>
                         </button>
+                        @if ($canEditTaskList)
+                            <button type="button" onclick="openAddIssue()" class="btn-primary-glass h-8 shrink-0 px-3 text-xs font-semibold inline-flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>Add issue
+                            </button>
+                        @endif
+                        </div>
                         <div id="reports-issues-body" class="mt-3 space-y-3" hidden>
                             <div id="reports-dev-issues-feed" class="divide-y divide-white/[0.06]"></div>
                         </div>

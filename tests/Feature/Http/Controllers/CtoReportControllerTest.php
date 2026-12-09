@@ -165,7 +165,7 @@ it('returns 422 when the summary is missing', function () {
         ->assertJsonValidationErrors('summary');
 });
 
-it('lets a non-leader change only their own report', function () {
+it('lets a non-leader change and delete any report', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $this->actingAs($member);
@@ -174,9 +174,9 @@ it('lets a non-leader change only their own report', function () {
     $otherReport = CtoReport::factory()->authoredBy($other)->create(['summary' => 'Other summary']);
 
     $this->patchJson(route('admin.api.reports.update', $otherReport), ['summary' => 'Changed by someone else'])
-        ->assertForbidden();
+        ->assertOk();
     $this->deleteJson(route('admin.api.reports.destroy', $otherReport))
-        ->assertForbidden();
+        ->assertOk();
 
     $this->patchJson(route('admin.api.reports.update', $ownReport), ['summary' => 'Updated own summary'])
         ->assertOk()
@@ -185,7 +185,7 @@ it('lets a non-leader change only their own report', function () {
         ->assertOk()
         ->assertJsonPath('success', true);
 
-    expect($otherReport->fresh()->summary)->toBe('Other summary')
+    expect(CtoReport::find($otherReport->id))->toBeNull()
         ->and(CtoReport::find($ownReport->id))->toBeNull();
 });
 
@@ -256,7 +256,7 @@ it('lets leaders and non-leaders change structured test case percentages', funct
         ->and($teamReport->fresh()->content_json['sections'][0]['items'][0]['issue_percent'])->toBe(5);
 });
 
-it('marks only the acting member report as editable', function () {
+it('marks every report as editable for a signed-in member', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $this->actingAs($member);
@@ -269,7 +269,7 @@ it('marks only the acting member report as editable', function () {
         ->assertJsonPath('data.canEdit', true);
     $this->getJson(route('admin.api.reports.show', $otherReport))
         ->assertOk()
-        ->assertJsonPath('data.canEdit', false);
+        ->assertJsonPath('data.canEdit', true);
 });
 
 it('lets a member change a report filed for them under their name', function () {

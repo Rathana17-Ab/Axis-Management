@@ -76,25 +76,11 @@ class CtoReport extends Model
     /**
      * Whether the member may change this report.
      *
-     * Leaders manage every report. Other members may change reports they filed
-     * or reports listed under their own name, including older records without
-     * an author reference.
+     * Any signed-in member may change a report they can see; the record-level
+     * permission check still applies on top of this.
      */
     public function isEditableBy(?User $user): bool
     {
-        if ($user === null) {
-            return false;
-        }
-
-        if ($user->isLeader()) {
-            return true;
-        }
-
-        if ($this->user_id !== null && (int) $this->user_id === $user->id) {
-            return true;
-        }
-
-        return filled($this->handler_name)
-            && strcasecmp(trim((string) $this->handler_name), trim($user->name)) === 0;
+        return $user !== null;
     }
 }

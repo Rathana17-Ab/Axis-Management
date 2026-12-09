@@ -911,7 +911,8 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
 }
 .dash-module-card--finished { --dash-card-accent: #34D399; }
 .dash-module-card--not-started { --dash-card-accent: #FBBF24; }
-.dash-module-card:hover {
+.dash-module-card:hover,
+.dash-module-card.is-select-open {
     background: rgba(255, 255, 255, 0.10);
     border-color: color-mix(in srgb, var(--dash-card-accent) 55%, transparent);
     box-shadow: 0 16px 32px rgba(0, 0, 0, 0.30);
@@ -2401,3 +2402,8 @@ html:not(.dark) .axis-maintask__team .text-slate-300 { color: #475569; }
 .axis-view-switch--labeled .axis-view-switch__btn.is-active { background: var(--sales-primary); color: #FFFFFF; }
 .axis-view-switch--labeled .axis-view-switch__btn.is-active .axis-view-switch__count { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
 html[data-theme="midnight"] .axis-view-switch--labeled .axis-view-switch__btn.is-active { background: #A855F7; color: #FFFFFF; }
+
+/* While a dropdown inside a card is open the pointer is over the list, not the card: keep the card's hover look. */
+.ent-card.axis-maintask.is-select-open { border-color: color-mix(in srgb, var(--mt-accent) 55%, transparent); }
+.axis-maintask.is-select-open .axis-maintask__actions { opacity: 1; }
+.axis-list-card.is-select-open { border-color: rgba(46, 198, 232, 0.35); background: rgba(255, 255, 255, 0.06); }

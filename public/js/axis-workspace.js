@@ -3238,7 +3238,7 @@ function renderMainTasksBoard() {
             <div class="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
                 <div class="axis-row-actions" role="group" aria-label="Actions for ${name}" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                     <button type="button" onclick="openMainTaskDetails(${mt.id})" class="axis-row-btn" title="Main task details" aria-label="Details of ${name}"><i class="fa-solid fa-circle-info text-xs" aria-hidden="true"></i></button>
-                    ${canManageProjects ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
+                    ${canAddMainTasks ? `<button type="button" onclick="openMainTaskEdit(${mt.id})" class="axis-row-btn" title="Edit main task" aria-label="Edit ${name}"><i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i></button>
                     <button type="button" onclick="deleteMainTask(${mt.id})" class="axis-row-btn axis-row-btn--danger" title="Delete main task" aria-label="Delete ${name}"><i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i></button>` : ''}
                 </div>
                 <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300" aria-hidden="true">Open tasks <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow"></i></span>
@@ -3405,7 +3405,7 @@ window.openMainTaskDetails = function(id) {
 let editingMainTaskId = null;
 
 window.openMainTaskEdit = function(id) {
-    if (!canManageProjects) return;
+    if (!canAddMainTasks) return;
     const mt = mainTasks.find(x => x.id === id);
     if (!mt) return;
     editingMainTaskId = id;
@@ -3424,7 +3424,7 @@ window.openMainTaskEdit = function(id) {
 };
 
 window.handleUpdateMainTask = function(e) {
-    if (!canManageProjects) return;
+    if (!canAddMainTasks) return;
     e.preventDefault();
     const mt = mainTasks.find(x => x.id === editingMainTaskId);
     if (!mt) return;
@@ -3462,7 +3462,7 @@ window.handleUpdateMainTask = function(e) {
 };
 
 window.deleteMainTask = async function(id) {
-    if (!canManageProjects) return;
+    if (!canAddMainTasks) return;
     const mt = mainTasks.find(x => x.id === id);
     if (!mt) return;
     const taskCount = projects.reduce((sum, p) => sum + (p.tasks || []).filter(t => t.mainTaskId === id).length, 0);
@@ -6813,11 +6813,57 @@ window.openDevIssueDrawer = function(taskId, projectId = null) {
     }
 
     drawerFilterMode = 'all';
+    const picker = document.getElementById('did-picker');
+    if (picker) picker.hidden = true;
     renderDevIssueDrawerContent();
     const openTask = p.tasks.find(t => t.id === activeDrawerTaskId);
     setIssueComposerOpen(!(openTask && openTask.issues && openTask.issues.length), { focus: false });
     AxisDrawer.open('dev-issue-drawer');
     renderTasksTableRows();
+};
+
+/** Add issue from the Issues list: the note form opens with a product and task to choose, so nobody has to open a task first. */
+window.openAddIssue = function() {
+    if (!canEditTaskList) return;
+    const withTasks = projects.filter(product => (product.tasks || []).length);
+    if (!withTasks.length) {
+        showToast('Add a task first. An issue is written against a task.');
+        return;
+    }
+    const current = withTasks.find(product => product.id === activeProjectId) || withTasks[0];
+    activeProjectId = current.id;
+    activeDrawerTaskId = current.tasks[0].id;
+    drawerFilterMode = 'all';
+    const productSelect = document.getElementById('did-pick-product');
+    productSelect.innerHTML = withTasks.map(product => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
+    productSelect.value = String(current.id);
+    fillIssueTaskPicker();
+    document.getElementById('did-picker').hidden = false;
+    renderDevIssueDrawerContent();
+    setIssueComposerOpen(true, { focus: false });
+    AxisDrawer.open('dev-issue-drawer');
+};
+
+function fillIssueTaskPicker() {
+    const product = projects.find(x => x.id === activeProjectId);
+    const taskSelect = document.getElementById('did-pick-task');
+    if (!product || !taskSelect) return;
+    taskSelect.innerHTML = product.tasks.map(task => `<option value="${task.id}">${escapeHtml(task.name)}</option>`).join('');
+    taskSelect.value = String(activeDrawerTaskId);
+}
+
+window.pickIssueProduct = function(productId) {
+    const product = projects.find(x => String(x.id) === String(productId));
+    if (!product || !product.tasks.length) return;
+    activeProjectId = product.id;
+    activeDrawerTaskId = product.tasks[0].id;
+    fillIssueTaskPicker();
+    renderDevIssueDrawerContent();
+};
+
+window.pickIssueTask = function(taskId) {
+    activeDrawerTaskId = Number(taskId);
+    renderDevIssueDrawerContent();
 };
 
 window.closeDevIssueDrawer = function() {
