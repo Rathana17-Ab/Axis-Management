@@ -2022,9 +2022,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId }) {
     return `
         <tr ${canManageTasks ? `data-select-id="${escapeHtml(key)}"` : ''} class="transition-colors hover:bg-white/[0.03]">
             <td class="py-3 px-3 min-w-[240px] max-w-[300px] axis-sticky-left">${dailyPlanTaskCellHtml(null, task)}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssigneeHtml(key, name, userId)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${productName ? `<span class="block truncate" title="${escapeHtml(productName)}">${escapeHtml(productName)}</span>` : '<span class="text-slate-500">—</span>'}</td>
-            <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, null)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : '<span class="text-slate-500">—</span>'}</td>
             ${dailyPlanActionsHtml(key, task, name)}
         </tr>`;
@@ -2065,7 +2063,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 5 : 8) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 3 : 8) + (canManageTasks ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -2106,8 +2104,7 @@ function dailyPlanRowMatchesFilters({ product, task, userId }) {
     const query = f.search.trim().toLowerCase();
     if (dailyPlanState.view === 'plans') {
         return (f.planName === 'all' || task.name === f.planName)
-            && (f.assignee === 'all' || (f.assignee === 'none' ? !userId : String(userId) === f.assignee))
-            && (!query || [task.name, task.description, employeeName(userId), employeeName(task.assignedById)]
+            && (!query || [task.name, task.description]
                 .some(value => String(value || '').toLowerCase().includes(query)));
     }
     return (f.product === 'all' || (product && String(product.id) === f.product))
@@ -2647,14 +2644,14 @@ window.saveDailyPlan = async function() {
     dailyPlanState.saving = true;
     renderDailyPlanTable();
     try {
-        // Save first (without posting), then show the message for a check before anything goes to Telegram.
+        // Save and send the whole day to Telegram in one go. Preview is a separate button.
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
-            save_only: true,
+            scope: 'report',
             items: dailyPlanPayloadItems(rows),
         });
         if (dailyPlanState.date !== date) return;
         applySavedDailyPlan(body.data);
-        await openDailyPlanPreview();
+        showToast(telegramConfigured ? 'Plan saved. Sending to Telegram…' : 'Plan saved');
     } catch (err) {
         showToast(err.message || 'Could not save the plan.');
     } finally {
@@ -2680,7 +2677,11 @@ async function fetchDailyPlanReportText() {
 window.openDailyPlanPreview = async function() {
     if (!dailyPlanState.saved) return showToast('Save the plan first.');
     const box = document.getElementById('dp-preview-text');
-    box.value = await fetchDailyPlanReportText();
+    try {
+        box.value = await fetchDailyPlanReportText();
+    } catch (err) {
+        return showToast(err.message || 'Could not load the preview.');
+    }
     AxisDrawer.open('modal-daily-plan-preview');
     requestAnimationFrame(fitDailyPlanPreview);
     setTimeout(fitDailyPlanPreview, 320);
@@ -3034,7 +3035,7 @@ function renderDashboardGroups() {
         const extraPeople = st.people.length - people.length;
         const avatars = people.length
             ? avatarTeamTriggerHtml(st.people, `
-                    ${people.map(n => `<span class="-ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650]">${personAvatarHtml(n, null, 'w-7 h-7')}</span>`).join('')}
+                    ${people.map(n => `<span class="w-7 h-7 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-xs inline-flex items-center justify-center"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`).join('')}
                     ${extraPeople > 0 ? `<span class="ml-1.5 text-[11px] text-slate-400">+${extraPeople}</span>` : ''}`)
             : '<span class="text-slate-400">No team yet</span>';
         const productChips = st.mods.length
@@ -3954,7 +3955,7 @@ function avatarStackHtml(names, max = TEAM_PREVIEW_LIMIT) {
     if (!names.length) return '<span class="text-xs text-slate-500 whitespace-nowrap">No one yet</span>';
     const shown = names.slice(0, max);
     return avatarTeamTriggerHtml(names, `
-        ${shown.map(n => `<span class="w-6 h-6 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-[10px] font-semibold inline-flex items-center justify-center">${escapeHtml(initialsOf(n))}</span>`).join('')}
+        ${shown.map(n => `<span class="w-6 h-6 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-[10px] inline-flex items-center justify-center"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`).join('')}
         ${names.length > max ? `<span class="w-6 h-6 -ml-1.5 rounded-full ring-2 ring-[#0D2650] bg-white/10 text-slate-300 text-[10px] font-semibold inline-flex items-center justify-center">+${names.length - max}</span>` : ''}`);
 }
 
@@ -4239,7 +4240,7 @@ window.renderAxisProjectsTable = function() {
         const name = escapeHtml(ap.name);
         const peopleHtml = st.people.length
             ? avatarTeamTriggerHtml(st.people, `
-                ${shownPeople.map(n => `<span class="w-7 h-7 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-xs font-semibold inline-flex items-center justify-center">${escapeHtml(initialsOf(n))}</span>`).join('')}
+                ${shownPeople.map(n => `<span class="w-7 h-7 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-xs inline-flex items-center justify-center"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`).join('')}
                 ${st.people.length > shownPeople.length ? `<span class="w-7 h-7 -ml-1.5 rounded-full ring-2 ring-[#0D2650] bg-white/10 text-slate-300 text-xs font-semibold inline-flex items-center justify-center">+${st.people.length - shownPeople.length}</span>` : ''}`)
             : '<span class="text-xs text-slate-500">No one yet</span>';
         const timeline = st.elapsed === null

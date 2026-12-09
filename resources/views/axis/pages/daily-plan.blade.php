@@ -60,7 +60,7 @@
             <select id="dp-flt-product" data-dp-view="tasks" onchange="setDailyPlanFilter('product', this.value)" class="ent-input axis-select-control" aria-label="Filter by product">
                 <option value="all">All products</option>
             </select>
-            <select id="dp-flt-assignee" onchange="setDailyPlanFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Filter by person">
+            <select id="dp-flt-assignee" data-dp-view="tasks" onchange="setDailyPlanFilter('assignee', this.value)" class="ent-input axis-select-control" aria-label="Filter by person">
                 <option value="all">Everyone</option>
             </select>
             <select id="dp-flt-status" data-dp-view="tasks" onchange="setDailyPlanFilter('status', this.value)" class="ent-input axis-select-control" aria-label="Filter by status">
@@ -98,13 +98,11 @@
             </table>
         </div>
         <div class="overflow-x-auto axis-view-off" data-dp-view="plans">
-            <table class="w-full min-w-[900px] ent-table axis-wide-table text-left border-collapse">
+            <table class="w-full min-w-[600px] ent-table axis-wide-table text-left border-collapse">
                 <thead>
                     <tr>
                         <th class="py-3 px-3 axis-sticky-left">Plan</th>
-                        <th class="py-3 px-3">Assigned to</th>
                         <th class="py-3 px-3">Product</th>
-                        <th class="py-3 px-3">Assigned by</th>
                         <th class="py-3 px-3">Plan date</th>
                         @if ($canManageTasks)
                             <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>
@@ -121,6 +119,10 @@
                 <button type="button" onclick="copyDailyPlanTelegram()" class="btn-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2" title="Copy the plan as text to paste into any Telegram chat">
                     <i class="fa-solid fa-copy text-sm" aria-hidden="true"></i>
                     <span>Copy for Telegram</span>
+                </button>
+                <button type="button" onclick="openDailyPlanPreview()" class="btn-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2" title="Check and edit the Telegram message before sending it">
+                    <i class="fa-solid fa-eye text-sm" aria-hidden="true"></i>
+                    <span>Preview</span>
                 </button>
                 <button type="button" id="daily-plan-save" onclick="saveDailyPlan()" class="btn-primary-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i>

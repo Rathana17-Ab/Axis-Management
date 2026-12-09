@@ -636,7 +636,7 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     max-width: none;
 }
 #page-daily-plan .axis-daily-plan-filter-bar.is-plans-view {
-    grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(120px, 1fr)) auto;
+    grid-template-columns: minmax(200px, 2fr) minmax(120px, 1fr) auto;
 }
 @media (max-width: 1024px) {
     #page-daily-plan .axis-daily-plan-filter-bar {
