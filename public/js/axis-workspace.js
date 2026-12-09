@@ -2324,6 +2324,9 @@ function fillDailyPlanDrawer(row) {
         ? { title: 'Edit plan', description: 'Change this plan. It is saved when you save the Daily Plan.', submitLabel: 'Save changes' }
         : { title: 'Add new plan', description: 'Describe the work and the product it belongs to.', submitLabel: 'Add new plan' });
 
+    // An edited plan keeps the greeting it was saved with; a new one starts with the usual recipient.
+    const savedGreeting = (plan.telegramMessage || '').split('\n')[0].trim();
+    setDailyPlanDrawerField('dp-new-recipient', /^dear /i.test(savedGreeting) ? savedGreeting : 'Dear Bong and team');
     setDailyPlanDrawerField('dp-new-title', plan.title || '');
     setDailyPlanDrawerField('dp-new-tg', plan.telegramMessage || '');
     document.getElementById('dp-new-tg').dataset.manual = plan.telegramMessage ? '1' : '';
@@ -2393,7 +2396,8 @@ function buildDailyPlanTelegramMessage() {
     // Plain text in three blocks (plan, who and where, sub tasks) with a blank line between them.
     const people = [product && `Product: ${product}`].filter(Boolean);
     const tasks = subTasks.length ? ['Sub tasks:', ...subTasks.map(task => `- ${task}`)] : [];
-    return [[title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
+    const recipient = document.getElementById('dp-new-recipient')?.value.trim() || '';
+    return [recipient ? [recipient] : [], [title], people, tasks].filter(block => block.length).map(block => block.join('\n')).join('\n\n');
 }
 
 /**

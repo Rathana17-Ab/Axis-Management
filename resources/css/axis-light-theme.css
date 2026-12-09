@@ -514,3 +514,14 @@ html[data-theme="mint"]:not(.dark) {
 /* Task list header icon and fact icons need darker blue on light surfaces. */
 html:not(.dark) .axis-hero-icon { color: #0369a1; background: rgba(14, 165, 233, 0.12); border-color: rgba(14, 165, 233, 0.35); }
 html:not(.dark) .axis-task-detail-meta dt i { color: #0284c7; }
+
+/* Weak-password notice: dark amber text on a solid pale amber bar so it reads on light and mint. */
+html:not(.dark) #password-update-notice { background: #fef3c7; border-bottom-color: #f59e0b; }
+html:not(.dark) #password-update-notice p { color: #78350f; }
+html:not(.dark) #password-update-notice p strong { color: #451a03; }
+html:not(.dark) #password-update-notice p i { color: #b45309; }
+
+/* Card Team value ("9 members"): the dark-surface near-white text is unreadable on light and mint cards. */
+html:not(.dark) .axis-maintask__team { color: #0f172a; }
+html:not(.dark) .axis-maintask__team-icon { color: #0284c7; }
+html:not(.dark) .axis-team-trigger { color: #0f172a; }

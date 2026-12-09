@@ -3,6 +3,9 @@
                title="Add new plan" description="Describe the work and the product it belongs to."
                submit="submitDailyPlanAdd(event)" submit-label="Add new plan">
     <x-axis.drawer.section title="New plan">
+        <x-axis.drawer.field label="Recipient" for="dp-new-recipient" name="recipient" span="full">
+            <input type="text" id="dp-new-recipient" value="Dear Bong and team" maxlength="100" class="axis-input" oninput="syncDailyPlanTelegram()">
+        </x-axis.drawer.field>
         <x-axis.drawer.field label="Plan name" for="dp-new-title" name="title" required span="full">
             <input type="text" id="dp-new-title" maxlength="255" placeholder="e.g. Implement controller endpoint" class="axis-input" required
                    oninput="syncDailyPlanOtherTask(); syncDailyPlanTelegram()">
