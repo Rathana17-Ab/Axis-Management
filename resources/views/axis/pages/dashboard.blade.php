@@ -33,7 +33,7 @@
                     </div>
 
                     <!-- Main Task filters: narrow the cards of the picked product. Applied by renderMainTasksBoard(). -->
-                    <div id="main-task-filter-bar" class="axis-command-bar flex flex-wrap items-center gap-2">
+                    <div id="main-task-filter-bar" class="sticky-filter-dock axis-command-bar flex flex-wrap items-center gap-2">
                         <label class="axis-field-shell axis-command-search flex items-center">
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                             <input type="text" id="mt-flt-search" oninput="setMainTaskFilter('search', this.value)" placeholder="Search by name, description or person…" aria-label="Search main tasks">

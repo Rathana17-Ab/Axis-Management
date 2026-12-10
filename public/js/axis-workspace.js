@@ -1337,6 +1337,17 @@ function initNavIndicator() {
 }
 document.addEventListener('DOMContentLoaded', initNavIndicator);
 
+/** A notice marked data-auto-dismiss (for example "Password updated.") fades out after that many milliseconds instead of staying on the page. */
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-auto-dismiss]').forEach(notice => {
+        setTimeout(() => {
+            notice.style.transition = 'opacity 0.4s ease';
+            notice.style.opacity = '0';
+            setTimeout(() => notice.remove(), 400);
+        }, Number(notice.dataset.autoDismiss) || 5000);
+    });
+});
+
 window.openProjectTaskList = function(projectId) {
     const found = projects.find(p => p.id === projectId);
     if (found) {
@@ -5578,6 +5589,8 @@ function productCardHtml(m) {
     const openIssueCount = prod => (prod.tasks || []).reduce(
         (sum, t) => sum + (t.issues || []).filter(i => i.status !== 'Resolved').length, 0);
     const tasks = m.tasks || [];
+    const productMainTasks = mainTasks.filter(mt => (mt.productIds || []).includes(m.id));
+    const productMainTasksDone = productMainTasks.filter(mt => mt.status === 'Finished').length;
     const done = tasks.filter(t => t.status === 'Finished').length;
     const pct = Math.round(computeProjectCompletion(m));
     const due = deadlineInfo(m);
@@ -5629,6 +5642,7 @@ function productCardHtml(m) {
                 <div class="dash-card-stat">
                     <div class="text-[10px] text-slate-400">Tasks done</div>
                     <div class="mt-0.5 font-semibold text-white"><span class="text-sm">${done}</span><span class="text-slate-400"> / ${tasks.length}</span></div>
+                    <div class="mt-1 truncate text-[10px] text-slate-400" title="Main tasks finished of the main tasks in this product">Main tasks <span class="font-semibold text-slate-200">${productMainTasksDone} / ${productMainTasks.length}</span></div>
                 </div>
                 <div class="dash-card-stat">
                     <div class="text-[10px] text-slate-400">Open issues</div>
@@ -6871,6 +6885,21 @@ window.openProjectEdit = function(projectId) {
     AxisDrawer.close('drawer-project-view');
     AxisDrawer.open('drawer-project-edit', { title: `Edit ${p.name}`, breadcrumb: p.code });
 };
+
+/** The Team table shows how many people are ticked. Kept up to date as boxes change and as the list is filled. */
+function syncTeamPickerCount(picker) {
+    const total = picker.querySelectorAll('input[type="checkbox"]').length;
+    const selected = picker.querySelectorAll('input[type="checkbox"]:checked').length;
+    picker.dataset.countLabel = total ? `${selected} of ${total} selected` : 'No one to choose from';
+}
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.axis-team-picker').forEach(picker => {
+        syncTeamPickerCount(picker);
+        picker.addEventListener('change', () => syncTeamPickerCount(picker));
+        picker.closest('form')?.addEventListener('reset', () => setTimeout(() => syncTeamPickerCount(picker), 0));
+        new MutationObserver(() => syncTeamPickerCount(picker)).observe(picker, { childList: true });
+    });
+});
 
 window.handleUpdateProject = function(e) {
     e.preventDefault();

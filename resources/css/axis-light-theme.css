@@ -87,7 +87,6 @@ html:not(.dark) .axis-task-table tr.timer-running-row td { background-color: #E6
 html:not(.dark) .axis-task-table tr.timer-running-row:hover td { background-color: #DCEBFC; }
 html:not(.dark) .axis-board-col { background: #F4F8FD; }
 html:not(.dark) .axis-list-card,
-html:not(.dark) .axis-team-chip,
 html:not(.dark) .axis-note-tab,
 html:not(.dark) .axis-note-empty,
 html:not(.dark) .axis-note,
@@ -474,7 +473,6 @@ html[data-theme="mint"]:not(.dark) .axis-progress-track__rail { background: #D5E
 
 /* Cards and chips */
 html[data-theme="mint"]:not(.dark) .axis-list-card,
-html[data-theme="mint"]:not(.dark) .axis-team-chip,
 html[data-theme="mint"]:not(.dark) .axis-note-tab,
 html[data-theme="mint"]:not(.dark) .axis-note-empty,
 html[data-theme="mint"]:not(.dark) .axis-note,

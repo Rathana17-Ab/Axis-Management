@@ -8,8 +8,9 @@
                     </div>
 
                     @if (session('status'))
-                        <div class="ent-card axis-profile-card px-5 py-3 text-xs text-emerald-300" role="status">
-                            {{ session('status') }}
+                        <div class="ent-card axis-profile-card flex items-center justify-between gap-3 px-5 py-3 text-xs text-emerald-300" role="status" data-auto-dismiss="5000">
+                            <span>{{ session('status') }}</span>
+                            <button type="button" onclick="this.closest('[role=status]').remove()" class="shrink-0 text-base leading-none text-emerald-300/70 hover:text-emerald-200" aria-label="Dismiss" title="Dismiss">&times;</button>
                         </div>
                     @endif
 
