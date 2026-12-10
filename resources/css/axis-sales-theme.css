@@ -2335,7 +2335,10 @@ html:not(.dark) .axis-overall__value { color: #0f2346; }
 /* The product the Main Task board is showing, next to the page title. */
 .axis-product-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 10px; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 999px; background: rgba(56, 189, 248, 0.12); font-size: 12px; font-weight: 600; color: #7dd3fc; }
 .axis-product-chip[hidden] { display: none; }
-.axis-product-chip > i { flex: none; font-size: 10px; }
+.axis-product-chip--select { appearance: none; -webkit-appearance: none; field-sizing: content; max-width: min(100%, 22rem); height: auto; cursor: pointer; text-overflow: ellipsis; }
+.axis-product-chip--select:hover { background: rgba(56, 189, 248, 0.2); }
+.axis-product-chip--select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.axis-product-chip--select option { background: #14284a; color: #e2e8f0; }
 html:not(.dark) .axis-product-chip { color: #0369a1; background: rgba(14, 165, 233, 0.1); }
 html[data-theme="midnight"] .axis-product-chip { border-color: rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.12); color: #D8B4FE; }
 @media (max-width: 720px) {

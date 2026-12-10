@@ -7,9 +7,7 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                 <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
-                                <span id="dash-product-chip" class="axis-product-chip" title="The product these main tasks belong to" hidden>
-                                    <i class="fa-solid fa-cube" aria-hidden="true"></i><span id="dash-product-chip-name" class="truncate"></span>
-                                </span>
+                                <select id="dash-product-chip" onchange="jumpToProduct(this.value)" class="axis-product-chip axis-product-chip--select" title="Change the product" aria-label="Product of these main tasks" hidden></select>
                             </div>
                             <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl">Main tasks group the work of a product. Each one has its own tasks, owner and deadline.</p>
                             <!-- Small counts under the subtitle: main tasks of the picked product, all products, all tasks. Filled by renderMainTasksOverall(). -->

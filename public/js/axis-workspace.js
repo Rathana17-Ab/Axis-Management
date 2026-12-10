@@ -3364,10 +3364,13 @@ function renderMainTasksOverall(productMainTasks, pickedId) {
     const allTasks = projects.flatMap(p => p.tasks || []);
     const done = allTasks.filter(t => t.status === 'Finished').length;
     const pickedName = projects.find(p => p.id === pickedId)?.name;
+    // The title's product dropdown: the picked product, and every other product to switch to.
     const chip = document.getElementById('dash-product-chip');
     if (chip) {
         chip.hidden = !pickedName;
-        document.getElementById('dash-product-chip-name').textContent = pickedName || '';
+        chip.innerHTML = projects.slice().sort((a, b) => a.name.localeCompare(b.name))
+            .map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+        chip.value = String(pickedId);
     }
     const pill = (icon, text) => `<span class="axis-meta-pill"><i class="fa-solid ${icon} text-sky-400 text-[11px]" aria-hidden="true"></i><span>${text}</span></span>`;
     box.innerHTML = [
