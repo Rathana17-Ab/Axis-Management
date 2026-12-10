@@ -178,9 +178,9 @@ it('writes the report format grouped by department and person', function () {
 
     $text = $plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT);
 
-    expect($text)->toStartWith('Dear Madam please check:')
-        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n- Departure and checkout\n- Reporting")
-        ->toContain("Marketing team on 09-Dec-2026\n\n1. Dara\n• Follow up leads\n- Call the hotels")
+    expect($text)->toStartWith("Dear Madam please check:\nERP & Website team on")
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n  - Departure and checkout\n  - Reporting")
+        ->toContain("Marketing team on 09-Dec-2026\n\n1. Dara\n• Follow up leads\n  - Call the hotels")
         ->toEndWith('Thank you');
 });
 
@@ -193,11 +193,11 @@ it('takes the department of a hand-written plan from its "team on" line', functi
         'user_id' => $dara->id,
         'title' => 'Production Testing',
         'description' => '*Reporting',
-        'telegram_message' => "Dear Bong please check activity plan:\nERP & Website team on 09-Dec-2026\n\n1. Dara\n• Axis Hotel PMS : Production Testing\n- Reporting",
+        'telegram_message' => "Dear Bong please check activity plan:\nERP & Website team on 09-Dec-2026\n\n1. Dara\n• Axis Hotel PMS : Production Testing\n  - Reporting",
     ]);
 
     expect($plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT))
-        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Dara\n• Production Testing\n- Reporting")
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Dara\n• Production Testing\n  - Reporting")
         ->not->toContain('Sales team');
 });
 

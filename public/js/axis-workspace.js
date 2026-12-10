@@ -2507,7 +2507,7 @@ function buildDailyPlanTelegramMessage() {
     const recipient = document.getElementById('dp-new-recipient')?.value.trim() || '';
     const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     const header = [recipient, [department ? department + ' team' : 'Team', date && 'on ' + date].filter(Boolean).join(' ')].filter(Boolean);
-    const body = [person && `1. ${person}`, `• ${product ? product + ' : ' : ''}${title}`, ...subTasks.map(task => `- ${task}`)].filter(Boolean);
+    const body = [person && `1. ${person}`, `• ${product ? product + ' : ' : ''}${title}`, ...subTasks.map(task => `  - ${task}`)].filter(Boolean);
     return [header.join('\n'), body.join('\n')].filter(Boolean).join('\n\n');
 }
 
@@ -2555,7 +2555,7 @@ window.loadDailyPlanSample = function() {
         '',
         '1. ' + person,
         '• ' + product + ' : ' + title,
-        ...subTasks.map(task => '- End-to-end: ' + task),
+        ...subTasks.map(task => '  - End-to-end: ' + task),
     ].join('\n'));
     fillDailyPlanFromPaste();
 };
@@ -2860,7 +2860,7 @@ window.saveDailyPlan = async function() {
         // Save and send the whole day to Telegram in one go. Preview is a separate button.
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.update', date), 'PUT', {
             scope: 'report',
-            message: dailyPlanMessageToSend(),
+            message: dailyPlanEditedMessage(),
             items: dailyPlanPayloadItems(rows),
         });
         if (dailyPlanState.date !== date) return;
@@ -2889,12 +2889,15 @@ async function fetchDailyPlanReportText(scope = dailyPlanState.view) {
 
 /**
  * The whole-day Telegram report written from the rows on screen (saved or not), in the same layout the server
- * posts: greeting, "Department team on date", numbered people, "• Product : name" and "- sub task".
+ * posts: greeting, "Department team on date", numbered people, "• Product : name" and an indented "- sub task".
  */
 function buildDailyPlanReportPreview() {
+    // Only what the open list shows: the plans in Plans, the tasks in Tasks. Nothing listed means an empty preview.
+    const rows = dailyPlanRows().filter(row => (dailyPlanState.view === 'plans' ? row.standalone : !row.standalone));
+    if (!rows.length) return '';
     let greeting = 'Dear bong please check activity plan:';
     const departments = new Map();
-    dailyPlanRows().forEach(row => {
+    rows.forEach(row => {
         const member = teamMembers.find(m => m.id === Number(row.userId));
         const department = (row.standalone ? dailyPlanPlanDepartment(row.item) : '') || member?.departmentName || '';
         const departmentLabel = department ? `${department} team` : 'Team';
@@ -2910,11 +2913,11 @@ function buildDailyPlanReportPreview() {
         if (!departments.has(departmentLabel)) departments.set(departmentLabel, new Map());
         const people = departments.get(departmentLabel);
         if (!people.has(person)) people.set(person, []);
-        people.get(person).push(`• ${productName ? productName + ' : ' : ''}${(row.task.name || '').trim()}`, ...subTasks.map(line => `- ${line}`));
+        people.get(person).push(`• ${productName ? productName + ' : ' : ''}${(row.task.name || '').trim()}`, ...subTasks.map(line => `  - ${line}`));
     });
 
     const date = formatDailyPlanReportDate(dailyPlanState.date);
-    const blocks = [greeting];
+    const blocks = [];
     departments.forEach((people, department) => {
         const lines = [`${department} on ${date}`, ''];
         let number = 0;
@@ -2924,7 +2927,8 @@ function buildDailyPlanReportPreview() {
         });
         blocks.push(lines.join('\n').trimEnd());
     });
-    if (!departments.size) blocks.push('No tasks planned.');
+    // The first department sits right under the greeting, on the next line.
+    blocks[0] = blocks[0] ? `${greeting}\n${blocks[0]}` : greeting;
     blocks.push('Thank you');
     return blocks.join('\n\n');
 }
@@ -2939,9 +2943,14 @@ function dailyPlanMessageToSend() {
     return custom && custom.date === dailyPlanState.date && custom.base === generated ? custom.text : generated;
 }
 
+/** The message edited in the preview, if the plan is still the one it was edited for; otherwise nothing (the server writes the report). */
+function dailyPlanEditedMessage() {
+    const custom = dailyPlanState.custom;
+    return custom && custom.date === dailyPlanState.date && custom.base === buildDailyPlanReportPreview() ? custom.text : undefined;
+}
+
 /** Show the Telegram message for the plan on screen. It does not need to be saved first. */
 window.openDailyPlanPreview = async function() {
-    if (!dailyPlanRows().length) return showToast('Add at least one task to the plan.');
     const box = document.getElementById('dp-preview-text');
     box.value = dailyPlanMessageToSend();
     AxisDrawer.open('modal-daily-plan-preview');
@@ -3037,7 +3046,7 @@ window.sendDailyPlanAgain = async function() {
     if (!canManageTasks || !dailyPlanState.saved) return;
     const date = dailyPlanState.date;
     try {
-        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', message: dailyPlanMessageToSend() });
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', message: dailyPlanEditedMessage() });
         if (dailyPlanState.date !== date) return;
         applySavedDailyPlan(body.data);
         renderDailyPlanTable();

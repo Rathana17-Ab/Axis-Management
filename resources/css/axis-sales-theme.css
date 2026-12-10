@@ -2465,3 +2465,13 @@ html[data-theme="midnight"] .axis-view-switch--labeled .axis-view-switch__btn.is
 @keyframes axis-row-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
 tr.axis-row-in > td { animation: axis-row-in .26s ease-out both; animation-delay: var(--row-delay, 0ms); }
 tr.axis-row-out > td { animation: axis-row-out .2s ease-in both; animation-delay: var(--row-delay, 0ms); }
+
+/* Main task card: the small labels were too faint on dark. A step brighter, still softer than the values. */
+html.dark .axis-maintask__facts dt,
+html.dark .axis-list-card .axis-card-sub,
+html.dark .dash-module-card .dash-card-stat > div:first-child { color: #cbd5e1; }
+html.dark .axis-maintask__desc--empty { color: #94a3b8; }
+html.dark[data-theme="midnight"] .axis-maintask__facts dt,
+html.dark[data-theme="midnight"] .axis-list-card .axis-card-sub,
+html.dark[data-theme="midnight"] .dash-module-card .dash-card-stat > div:first-child { color: #D4D4D8; }
+html.dark[data-theme="midnight"] .axis-maintask__desc--empty { color: #A1A1AA; }

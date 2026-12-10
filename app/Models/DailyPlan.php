@@ -187,7 +187,7 @@ class DailyPlan extends Model
             }
         }
 
-        $blocks = [$greeting];
+        $blocks = [];
         foreach ($departments as $department => $people) {
             $lines = [$department.' on '.$date, ''];
             $number = 0;
@@ -201,9 +201,8 @@ class DailyPlan extends Model
 ', $lines));
         }
 
-        if ($departments === []) {
-            $blocks[] = 'No tasks planned.';
-        }
+        // The first department sits right under the greeting, on the next line.
+        $blocks[0] = $greeting.(isset($blocks[0]) ? "\n".$blocks[0] : '');
 
         $blocks[] = 'Thank you';
         $message = implode('
@@ -253,7 +252,7 @@ class DailyPlan extends Model
             : $this->otherTasks($item);
 
         foreach ($subTasks as $subTask) {
-            $lines[] = '- '.$subTask;
+            $lines[] = '  - '.$subTask;
         }
 
         return $lines;
