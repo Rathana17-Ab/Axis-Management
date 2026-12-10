@@ -71,12 +71,11 @@ body {
 }
 /* The Main Task filter bar has the same panel as the other pages but stays in the page flow: the board below is a card grid, so a pinned bar would cover cards. */
 #main-task-filter-bar.sticky-filter-dock { position: static; }
-/* A panel header that is one big link: the "View all" button stretches over the whole header, so a click anywhere on it opens the page. */
-.axis-panel-link { position: relative; cursor: pointer; transition: background-color .15s; }
+/* A panel header that is one big link: a click anywhere on it opens the page (the "View all" button stays for the keyboard). */
+.axis-panel-link { cursor: pointer; transition: background-color .15s; }
 .axis-panel-link:hover { background-color: rgba(255, 255, 255, 0.04); }
-.axis-panel-link__action::after { content: ''; position: absolute; inset: 0; }
-.axis-panel-link__action:focus-visible { outline: none; }
 .axis-panel-link:has(.axis-panel-link__action:focus-visible) { outline: 2px solid var(--sales-signal); outline-offset: -2px; }
+.axis-panel-link__action:focus-visible { outline: none; }
 .axis-profile-card {
     background: linear-gradient(180deg, rgba(20, 42, 78, 0.98) 0%, rgba(13, 29, 56, 0.98) 100%);
 }
@@ -474,10 +473,10 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
 .axis-module-menu__item.is-current { background: rgba(46, 198, 232, 0.10); }
 .axis-module-menu__empty { padding: 14px 10px; font-size: 12.5px; color: var(--sales-muted); }
 
-/* Team picker in the product drawers: a small table, two people per row, with a count on top. */
+/* Team picker in the product drawers: a small table, three people per row, with a count on top. */
 .axis-team-picker {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     max-height: 16rem;
     overflow-y: auto;
     border: 1px solid var(--sales-border);
@@ -499,7 +498,7 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     align-items: center;
     gap: 10px;
     min-width: 0;
-    padding: 10px 14px;
+    padding: 10px 12px;
     background: transparent;
     box-shadow: 0 1px 0 var(--sales-border);
     font-size: 13px;
@@ -507,7 +506,7 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
     cursor: pointer;
     transition: background-color .15s;
 }
-.axis-team-chip:nth-child(even) { box-shadow: 0 1px 0 var(--sales-border), -1px 0 0 var(--sales-border); }
+.axis-team-chip:not(:nth-child(3n + 1)) { box-shadow: 0 1px 0 var(--sales-border), -1px 0 0 var(--sales-border); }
 .axis-team-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .axis-team-chip:hover { background: rgba(46, 198, 232, 0.08); }
 .axis-team-chip:has(input:checked) { background: rgba(46, 198, 232, 0.12); font-weight: 600; }
@@ -515,7 +514,7 @@ select.ent-input option:checked { background-color: var(--sales-primary-strong);
 .axis-team-chip:has(input:focus-visible) { outline: 2px solid var(--sales-signal); outline-offset: -2px; }
 @media (max-width: 520px) {
     .axis-team-picker { grid-template-columns: 1fr; }
-    .axis-team-chip:nth-child(even) { box-shadow: 0 1px 0 var(--sales-border); }
+    .axis-team-chip:not(:nth-child(3n + 1)) { box-shadow: 0 1px 0 var(--sales-border); }
 }
 
 .axis-hero-action {
