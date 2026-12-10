@@ -7,7 +7,13 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                 <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
-                                <select id="dash-product-chip" onchange="jumpToProduct(this.value)" class="axis-product-chip axis-product-chip--select" title="Change the product" aria-label="Product of these main tasks" hidden></select>
+                                <div class="relative z-40">
+                                    <button type="button" id="dash-product-chip" onclick="toggleDashProductMenu()" class="axis-product-chip axis-product-chip--select"
+                                            aria-haspopup="listbox" aria-expanded="false" aria-controls="dash-product-menu" title="Change the product" hidden></button>
+                                    <div id="dash-product-menu" class="axis-module-menu hidden" onkeydown="handleDashProductKey(event)">
+                                        <div id="dash-product-list" role="listbox" aria-label="Products"></div>
+                                    </div>
+                                </div>
                             </div>
                             <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl">Main tasks group the work of a product. Each one has its own tasks, owner and deadline.</p>
                             <!-- Small counts under the subtitle: main tasks of the picked product, all products, all tasks. Filled by renderMainTasksOverall(). -->

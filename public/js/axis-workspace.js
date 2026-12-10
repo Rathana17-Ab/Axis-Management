@@ -3357,6 +3357,65 @@ function syncMainTaskFilterBar(productMainTasks) {
     if (clear) clear.classList.toggle('hidden', !mainTaskFilters.search);
 }
 
+/** The product list under the title pill: the same compact menu as the product switcher on the task page, grouped by project. */
+function renderDashProductMenu(pickedId) {
+    const list = document.getElementById('dash-product-list');
+    if (!list) return;
+    const groups = new Map();
+    projects.forEach(m => {
+        const key = m.projectName || 'Other';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(m);
+    });
+    const dot = { Finished: 'bg-emerald-400', 'Not yet started': 'bg-amber-400' };
+    list.innerHTML = [...groups].map(([projectName, mods]) => `
+        <div role="group" aria-label="${escapeHtml(projectName)}">
+            <div class="axis-module-menu__group">${escapeHtml(projectName)}</div>
+            ${mods.map(m => `
+                <button type="button" role="option" aria-selected="${m.id === pickedId}" data-dash-product-option="${m.id}"
+                    onclick="chooseDashProduct(${m.id})" class="axis-module-menu__item${m.id === pickedId ? ' is-current' : ''}">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dot[m.status] || 'bg-sky-400'}" title="${escapeHtml(m.status)}" aria-hidden="true"></span>
+                    <span class="truncate">${escapeHtml(m.name)}</span>
+                    <span class="ml-auto font-mono text-[11px] text-slate-500 shrink-0">${escapeHtml(m.code)}</span>
+                    ${m.id === pickedId ? '<i class="fa-solid fa-check text-[11px] text-sky-300 shrink-0" aria-hidden="true"></i>' : ''}
+                </button>`).join('')}
+        </div>`).join('');
+}
+
+window.toggleDashProductMenu = function(force) {
+    const menu = document.getElementById('dash-product-menu');
+    const btn = document.getElementById('dash-product-chip');
+    if (!menu || !btn) return;
+    const open = force ?? menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) (menu.querySelector('.is-current') || menu.querySelector('[data-dash-product-option]'))?.focus();
+};
+
+window.chooseDashProduct = function(id) {
+    toggleDashProductMenu(false);
+    document.getElementById('dash-product-chip')?.focus();
+    jumpToProduct(id);
+};
+
+/** Arrow keys move through the list; Escape closes it and returns to the pill. */
+window.handleDashProductKey = function(e) {
+    const options = [...document.querySelectorAll('#dash-product-list [data-dash-product-option]')];
+    const idx = options.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        toggleDashProductMenu(false);
+        document.getElementById('dash-product-chip')?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        options[(idx + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus();
+    }
+};
+
+document.addEventListener('click', event => {
+    if (!event.target.closest('#dash-product-menu, #dash-product-chip')) toggleDashProductMenu(false);
+});
+
 /** Overall above the Main Task board: this product's main tasks, every product, and the tasks of all products. */
 function renderMainTasksOverall(productMainTasks, pickedId) {
     const box = document.getElementById('main-task-overall');
@@ -3368,9 +3427,8 @@ function renderMainTasksOverall(productMainTasks, pickedId) {
     const chip = document.getElementById('dash-product-chip');
     if (chip) {
         chip.hidden = !pickedName;
-        chip.innerHTML = projects.slice().sort((a, b) => a.name.localeCompare(b.name))
-            .map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
-        chip.value = String(pickedId);
+        chip.textContent = pickedName || '';
+        renderDashProductMenu(pickedId);
     }
     const pill = (icon, text) => `<span class="axis-meta-pill"><i class="fa-solid ${icon} text-sky-400 text-[11px]" aria-hidden="true"></i><span>${text}</span></span>`;
     box.innerHTML = [
@@ -5109,23 +5167,58 @@ function moduleMatchesModuleFilters(p) {
             .join(' ').toLowerCase().includes(srchVal));
 }
 
-/** The one-line overall above the product list: totals for the products the current filters leave in view. */
+/**
+ * The overall above the product list: four figures for the products the current filters leave in view. Every figure has
+ * the same three lines (value, a bar, a legend) so the cells line up, and the legend says where the number comes from.
+ */
 function renderProductsOverall(mods) {
     const box = document.getElementById('products-overall');
     if (!box) return;
-    const stats = mods.map(moduleStats);
-    const tasksTotal = stats.reduce((sum, s) => sum + s.tasksTotal, 0);
-    const tasksDone = stats.reduce((sum, s) => sum + s.tasksDone, 0);
-    const openIssues = stats.reduce((sum, s) => sum + s.openIssues, 0);
-    const allTasks = mods.flatMap(p => p.tasks || []).filter(countsTowardProductProgress);
-    const progress = allTasks.length ? Math.round(allTasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / allTasks.length) : 0;
-    const item = (label, value, tone = '', hint = '', bar = null) => `<div class="axis-overall__item"><dt class="axis-overall__label">${label}</dt><dd class="axis-overall__value ${tone}">${value}</dd>${bar === null ? '' : `<div class="axis-overall__bar" aria-hidden="true"><span style="width:${bar}%"></span></div>`}${hint ? `<div class="axis-overall__hint">${hint}</div>` : ''}</div>`;
-    const donePct = tasksTotal ? Math.round(tasksDone / tasksTotal * 100) : 0;
+    const GREEN = '#34d399';
+    const BLUE = '#38bdf8';
+    const AMBER = '#fbbf24';
+    const TRACK = 'rgba(148, 163, 184, 0.2)';
+    const tasks = mods.flatMap(p => p.tasks || []);
+    const issues = tasks.flatMap(t => t.issues || []);
+    const openIssues = issues.filter(i => i.status !== 'Resolved').length;
+    const productsWithOpen = mods.filter(p => (p.tasks || []).some(t => (t.issues || []).some(i => i.status !== 'Resolved'))).length;
+    const countOf = (list, status) => list.filter(row => row.status === status).length;
+    const productsRunning = countOf(mods, 'Processing');
+    const productsDone = countOf(mods, 'Finished');
+    const tasksDone = countOf(tasks, 'Finished');
+    const tasksRunning = countOf(tasks, 'Processing');
+    const counted = tasks.filter(countsTowardProductProgress);
+    const progress = counted.length ? Math.round(counted.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / counted.length) : 0;
+    const perProduct = mods.filter(p => (p.tasks || []).some(countsTowardProductProgress)).map(p => Math.round(computeProjectCompletion(p)));
+
+    const bar = parts => {
+        const total = parts.reduce((sum, part) => sum + part.n, 0);
+        const spans = total ? parts.filter(part => part.n > 0).map(part => '<span style="width:' + (part.n / total * 100) + '%;background:' + part.color + '"></span>').join('') : '';
+        return '<div class="axis-overall__bar" aria-hidden="true">' + spans + '</div>';
+    };
+    const legend = parts => '<div class="axis-overall__legend">' + parts.map(part =>
+        '<span>' + (part.color ? '<i style="background:' + part.color + '" aria-hidden="true"></i>' : '') + part.text + '</span>').join('') + '</div>';
+    const item = (label, value, barParts, legendParts) => '<div class="axis-overall__item"><dt class="axis-overall__label">' + label + '</dt>'
+        + '<dd class="axis-overall__value">' + value + '</dd>' + bar(barParts) + legend(legendParts) + '</div>';
+
+    const waitingProducts = mods.length - productsRunning - productsDone;
+    const waitingTasks = tasks.length - tasksDone - tasksRunning;
     box.innerHTML = [
-        item('Products', mods.length, '', 'in this list'),
-        item('Tasks done', `${tasksDone}<span class="axis-overall__total"> / ${tasksTotal}</span>`, '', `${donePct}% of the tasks`, donePct),
-        item('Progress', `${progress}%`, '', 'average task progress', progress),
-        item('Open issues', openIssues, openIssues ? 'axis-overall__value--warn' : '', openIssues ? 'need attention' : 'all resolved'),
+        item('Products', mods.length,
+            [{ n: productsRunning, color: BLUE }, { n: productsDone, color: GREEN }, { n: waitingProducts, color: AMBER }],
+            [{ color: BLUE, text: productsRunning + ' processing' }, { color: GREEN, text: productsDone + ' finished' }, { color: AMBER, text: waitingProducts + ' not started' }]),
+        item('Tasks done', tasksDone + '<span class="axis-overall__total"> / ' + tasks.length + '</span>',
+            [{ n: tasksDone, color: GREEN }, { n: tasksRunning, color: BLUE }, { n: waitingTasks, color: AMBER }],
+            [{ color: GREEN, text: tasksDone + ' finished' }, { color: BLUE, text: tasksRunning + ' processing' }, { color: AMBER, text: waitingTasks + ' not started' }]),
+        item('Progress', progress + '%',
+            [{ n: progress, color: 'var(--axis-overall-accent, ' + BLUE + ')' }, { n: 100 - progress, color: TRACK }],
+            [{ text: 'Average of the tasks' }, { text: 'Lowest ' + (perProduct.length ? Math.min(...perProduct) : 0) + '%' }, { text: 'Highest ' + (perProduct.length ? Math.max(...perProduct) : 0) + '%' }]),
+        item('Open issues', openIssues,
+            [{ n: openIssues, color: AMBER }, { n: issues.length - openIssues, color: GREEN }],
+            issues.length === 0
+                ? [{ text: 'No issues logged' }]
+                : [{ color: AMBER, text: openIssues + ' open' }, { color: GREEN, text: (issues.length - openIssues) + ' resolved' }]
+                    .concat(openIssues ? [{ text: productsWithOpen + ' of ' + mods.length + ' products' }] : [])),
     ].join('');
 }
 

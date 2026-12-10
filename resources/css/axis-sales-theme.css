@@ -71,6 +71,12 @@ body {
 }
 /* The Main Task filter bar has the same panel as the other pages but stays in the page flow: the board below is a card grid, so a pinned bar would cover cards. */
 #main-task-filter-bar.sticky-filter-dock { position: static; }
+/* A panel header that is one big link: the "View all" button stretches over the whole header, so a click anywhere on it opens the page. */
+.axis-panel-link { position: relative; cursor: pointer; transition: background-color .15s; }
+.axis-panel-link:hover { background-color: rgba(255, 255, 255, 0.04); }
+.axis-panel-link__action::after { content: ''; position: absolute; inset: 0; }
+.axis-panel-link__action:focus-visible { outline: none; }
+.axis-panel-link:has(.axis-panel-link__action:focus-visible) { outline: 2px solid var(--sales-signal); outline-offset: -2px; }
 .axis-profile-card {
     background: linear-gradient(180deg, rgba(20, 42, 78, 0.98) 0%, rgba(13, 29, 56, 0.98) 100%);
 }
@@ -2320,7 +2326,7 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
     flex-direction: column;
     gap: 0.25rem;
     min-width: 0;
-    padding: 1rem 1.25rem;
+    padding: 1.125rem 1.5rem;
     border-left: 1px solid rgba(148, 163, 184, 0.16);
 }
 .axis-overall__item:first-child { border-left: 0; }
@@ -2329,16 +2335,22 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-overall__value--warn { color: #fcd34d; }
 .axis-overall__total { font-size: 0.9375rem; font-weight: 500; color: #94a3b8; }
 .axis-overall__hint { font-size: 0.6875rem; color: #94a3b8; }
-.axis-overall__bar { height: 4px; margin-top: 0.125rem; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
-.axis-overall__bar > span { display: block; height: 100%; border-radius: inherit; background: #38bdf8; }
+/* A segmented bar: every cell has one, so the figures line up; the segments carry their own colours. */
+.axis-overall__bar { display: flex; height: 6px; margin-top: 0.5rem; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+.axis-overall__bar > span { display: block; height: 100%; }
+.axis-overall__bar > span + span { margin-left: 2px; }
+.axis-overall__legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 0.5rem; font-size: 0.6875rem; color: #94a3b8; }
+.axis-overall__legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.axis-overall__legend i { width: 6px; height: 6px; border-radius: 50%; }
 html:not(.dark) .axis-overall__value { color: #0f2346; }
 /* The product the Main Task board is showing, next to the page title. */
 .axis-product-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 10px; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 999px; background: rgba(56, 189, 248, 0.12); font-size: 12px; font-weight: 600; color: #7dd3fc; }
 .axis-product-chip[hidden] { display: none; }
-.axis-product-chip--select { appearance: none; -webkit-appearance: none; field-sizing: content; max-width: min(100%, 22rem); height: auto; cursor: pointer; text-overflow: ellipsis; }
+.axis-product-chip--select { max-width: min(100%, 22rem); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axis-product-chip--select[aria-expanded="true"] { background: rgba(56, 189, 248, 0.22); }
 .axis-product-chip--select:hover { background: rgba(56, 189, 248, 0.2); }
 .axis-product-chip--select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
-.axis-product-chip--select option { background: #14284a; color: #e2e8f0; }
+
 html:not(.dark) .axis-product-chip { color: #0369a1; background: rgba(14, 165, 233, 0.1); }
 html[data-theme="midnight"] .axis-product-chip { border-color: rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.12); color: #D8B4FE; }
 @media (max-width: 720px) {
