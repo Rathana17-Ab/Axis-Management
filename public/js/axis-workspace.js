@@ -2478,29 +2478,6 @@ window.syncDailyPlanTelegram = function() {
     box.value = buildDailyPlanTelegramMessage();
 };
 
-/** Format: write the message again from the form in the standard layout. Asks first if that would replace text typed by hand. */
-window.formatDailyPlanTelegram = async function() {
-    const box = document.getElementById('dp-new-tg');
-    const formatted = buildDailyPlanTelegramMessage();
-    if (!formatted) {
-        showToast('Enter the plan name first.');
-        return;
-    }
-    if (box.value.trim() !== '' && box.value.trim() !== formatted) {
-        const confirmed = await AxisDrawer.confirm({
-            title: 'Replace the message?',
-            mode: 'assign',
-            icon: 'fa-align-left',
-            breadcrumb: 'Telegram message',
-            message: 'Format writes the message again from the fields above. Your changes to the message will be lost.',
-            confirmLabel: 'Format',
-        });
-        if (!confirmed) return;
-    }
-    box.dataset.manual = '';
-    box.value = formatted;
-};
-
 window.markDailyPlanTelegramEdited = function(box) {
     box.dataset.manual = box.value.trim() === '' ? '' : '1';
     if (!box.dataset.manual) syncDailyPlanTelegram();
@@ -2878,30 +2855,6 @@ window.openDailyPlanPreview = async function() {
     AxisDrawer.open('modal-daily-plan-preview');
     requestAnimationFrame(fitDailyPlanPreview);
     setTimeout(fitDailyPlanPreview, 320);
-};
-
-/** Format: rebuild the message from the saved plan for the current view. Asks first if that would replace edits. */
-window.formatDailyPlanPreview = async function() {
-    const box = document.getElementById('dp-preview-text');
-    let formatted;
-    try {
-        formatted = await fetchDailyPlanReportText();
-    } catch (err) {
-        return showToast(err.message || 'Could not format the message.');
-    }
-    if (box.value.trim() !== '' && box.value.trim() !== formatted.trim()) {
-        const confirmed = await AxisDrawer.confirm({
-            title: 'Replace the message?',
-            mode: 'assign',
-            icon: 'fa-align-left',
-            breadcrumb: 'Telegram message',
-            message: 'Format writes the message again from the saved plan. Your changes to the message will be lost.',
-            confirmLabel: 'Format',
-        });
-        if (!confirmed) return;
-    }
-    box.value = formatted;
-    fitDailyPlanPreview();
 };
 
 window.copyDailyPlanPreview = function() {
@@ -3384,8 +3337,33 @@ function syncMainTaskFilterBar(productMainTasks) {
         picker.value = mainTaskFilters.mainTask;
         picker.hidden = productMainTasks.length === 0;
     }
+    // Status, priority and sort are plain selects: show what the filters hold, so Reset puts them back too.
+    [['mt-flt-status', 'status'], ['mt-flt-priority', 'priority'], ['mt-flt-sort', 'sort']].forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el && el.value !== mainTaskFilters[key]) el.value = mainTaskFilters[key];
+    });
     const clear = document.getElementById('mt-flt-clear-search');
     if (clear) clear.classList.toggle('hidden', !mainTaskFilters.search);
+}
+
+/** Overall above the Main Task board: this product's main tasks, every product, and the tasks of all products. */
+function renderMainTasksOverall(productMainTasks, pickedId) {
+    const box = document.getElementById('main-task-overall');
+    if (!box) return;
+    const allTasks = projects.flatMap(p => p.tasks || []);
+    const done = allTasks.filter(t => t.status === 'Finished').length;
+    const pickedName = projects.find(p => p.id === pickedId)?.name;
+    const chip = document.getElementById('dash-product-chip');
+    if (chip) {
+        chip.hidden = !pickedName;
+        document.getElementById('dash-product-chip-name').textContent = pickedName || '';
+    }
+    const pill = (icon, text) => `<span class="axis-meta-pill"><i class="fa-solid ${icon} text-sky-400 text-[11px]" aria-hidden="true"></i><span>${text}</span></span>`;
+    box.innerHTML = [
+        pill('fa-list-check', plural(productMainTasks.length, 'main task')),
+        pill('fa-cube', plural(projects.length, 'product')),
+        pill('fa-circle-check', `${done} / ${allTasks.length} tasks finished`),
+    ].join('');
 }
 
 function renderMainTasksBoard() {
@@ -3395,6 +3373,7 @@ function renderMainTasksBoard() {
     const pickedId = boardProductId();
     const productMainTasks = mainTasks.filter(mt => mt.productIds.includes(pickedId));
     syncMainTaskFilterBar(productMainTasks);
+    renderMainTasksOverall(productMainTasks, pickedId);
     const filteredMainTasks = filterMainTasks(productMainTasks);
     const shownMainTasks = AxisPager.page('main-tasks', filteredMainTasks, { anchor: box, rerender: renderMainTasksBoard, signature: JSON.stringify([mainTaskFilters, pickedId]) });
     const filterBar = document.getElementById('main-task-filter-bar');
@@ -3477,25 +3456,25 @@ function renderMainTasksBoard() {
         const open = `openMainTask(${mt.id})`;
         return `<article class="axis-list-card dash-module-card dash-module-card--${statusKey} flex min-w-0 flex-col" style="--mt-accent:${accent}" role="button" tabindex="0"
                  onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}" aria-label="Open ${name}">
-            <div class="flex items-start justify-between gap-3 min-w-0">
-                <div class="min-w-0">
-                    <h3 class="text-[15px] font-semibold leading-snug text-white truncate" title="${name}">${name}</h3>
-                    <p class="axis-card-sub mt-1" title="Product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
+            <div class="flex items-center justify-between gap-4 min-w-0">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <h3 class="min-w-0 text-[15px] font-semibold leading-snug text-white truncate" title="${name}">${name}</h3>
+                        <span class="shrink-0 axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="margin-left:0;--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+                    </div>
+                    <p class="axis-card-sub mt-1.5" title="Product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
                     <p class="axis-card-sub"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">Priorities by ${PRIO_BY_NAMES}</span></p>
-                    <div class="mt-3">${canEditTaskList
-                        ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
-                        : `<span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}">${escapeHtml(mt.status)}</span>`}</div>
                 </div>
-                <div class="flex shrink-0 items-start gap-3">
-                    <span class="axis-maintask__star ${allDone ? 'is-complete' : (doneCount > 0 ? 'is-partial' : '')}" style="--glow:${tasks.length ? doneCount / tasks.length : 0}" role="img" aria-label="${allDone ? 'All tasks finished' : 'Not all tasks finished yet'}" title="${allDone ? 'All tasks finished' : (doneCount > 0 ? `${doneCount} of ${tasks.length} tasks finished` : 'Glows as tasks are finished')}"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
-                    ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
+                ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
                         <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
                         <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="${ringCircumference}" stroke-dashoffset="${ringOffset}" stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
                         <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
                     </svg>` : ''}
-                </div>
             </div>
-            <p class="axis-maintask__desc mt-4 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
+            <div class="mt-3 border-t border-white/[0.06] py-3">${canEditTaskList
+                        ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
+                        : `<span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}">${escapeHtml(mt.status)}</span>`}</div>
+            <p class="axis-maintask__desc mt-3 ${mt.description ? '' : 'axis-maintask__desc--empty'}">${mt.description ? escapeHtml(mt.description) : 'No description'}</p>
             <div class="mt-4 mb-4 grid grid-cols-2 gap-2 text-xs">
                 <div class="dash-card-stat">
                     <div class="text-[10px] text-slate-400">Tasks done</div>
@@ -4231,6 +4210,8 @@ window.openModulesOfProject = function(projectId) {
 window.resetAxisProjectFilters = function() {
     document.getElementById('ap-flt-search').value = '';
     document.getElementById('ap-flt-status').value = 'all';
+    axisProjectSort = { key: 'name', dir: 'asc' };
+    document.getElementById('ap-flt-sort').value = 'name:asc';
     renderAxisProjectsTable();
 };
 
@@ -4675,6 +4656,8 @@ window.resetProjectFilters = function() {
     document.getElementById('flt-product').value = 'all';
     document.getElementById('flt-status').value = 'all';
     document.getElementById('flt-search').value = '';
+    moduleSort = { key: 'custom', dir: 'asc' };
+    document.getElementById('flt-sort').value = 'custom:asc';
     renderProjectsTable(true);
     showToast('Filters cleared');
 };
@@ -5122,12 +5105,13 @@ function renderProductsOverall(mods) {
     const openIssues = stats.reduce((sum, s) => sum + s.openIssues, 0);
     const allTasks = mods.flatMap(p => p.tasks || []).filter(countsTowardProductProgress);
     const progress = allTasks.length ? Math.round(allTasks.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / allTasks.length) : 0;
-    const item = (label, value, tone = '') => `<div class="axis-overall__item"><dt class="axis-overall__label">${label}</dt><dd class="axis-overall__value ${tone}">${value}</dd></div>`;
+    const item = (label, value, tone = '', hint = '', bar = null) => `<div class="axis-overall__item"><dt class="axis-overall__label">${label}</dt><dd class="axis-overall__value ${tone}">${value}</dd>${bar === null ? '' : `<div class="axis-overall__bar" aria-hidden="true"><span style="width:${bar}%"></span></div>`}${hint ? `<div class="axis-overall__hint">${hint}</div>` : ''}</div>`;
+    const donePct = tasksTotal ? Math.round(tasksDone / tasksTotal * 100) : 0;
     box.innerHTML = [
-        item('Products', mods.length),
-        item('Tasks done', `${tasksDone}<span class="axis-overall__total"> / ${tasksTotal}</span>`),
-        item('Progress', `${progress}%`),
-        item('Open issues', openIssues, openIssues ? 'axis-overall__value--warn' : ''),
+        item('Products', mods.length, '', 'in this list'),
+        item('Tasks done', `${tasksDone}<span class="axis-overall__total"> / ${tasksTotal}</span>`, '', `${donePct}% of the tasks`, donePct),
+        item('Progress', `${progress}%`, '', 'average task progress', progress),
+        item('Open issues', openIssues, openIssues ? 'axis-overall__value--warn' : '', openIssues ? 'need attention' : 'all resolved'),
     ].join('');
 }
 

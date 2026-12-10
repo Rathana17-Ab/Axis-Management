@@ -19,13 +19,13 @@
     <x-axis.drawer.section title="Raw Telegram message">
         <div class="col-span-full">
             <div class="flex items-center justify-between gap-3">
-                <p class="text-xs text-slate-400">Paste the plan as it came from Telegram, or load an example.</p>
-                <button type="button" onclick="loadDailyPlanSample()"
-                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/30 px-3 text-xs font-medium text-sky-300 hover:bg-sky-500/10">
-                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]" aria-hidden="true"></i>Load sample plan
+                <label for="dp-paste-text" class="text-xs font-medium text-slate-300">Paste the plan as it came from Telegram</label>
+                <button type="button" onclick="loadDailyPlanSample()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1 shrink-0">
+                    <i class="fa-solid fa-lightbulb text-[10px]" aria-hidden="true"></i>
+                    <span>Load sample plan</span>
                 </button>
             </div>
-            <textarea id="dp-paste-text" rows="10" maxlength="4000" class="axis-input mt-3" aria-label="Pasted Telegram plan"
+            <textarea id="dp-paste-text" rows="10" maxlength="4000" class="axis-input mt-1.5 font-mono text-xs leading-relaxed" aria-label="Pasted Telegram plan"
                       onpaste="setTimeout(fillDailyPlanFromPaste, 0)"
                       placeholder="Dear Bong please check activity plan:&#10;ERP &amp; Website team on 09-Dec-2026&#10;&#10;1. Krot Thida&#10;• Axis Hotel PMS Business V2 : Production Testing&#10;- End-to-end: Departure and checkout&#10;- End-to-end: Reception and cashier shift&#10;- End-to-end: Groups and rooming list&#10;- End-to-end: Reporting"></textarea>
             <div class="flex items-center justify-between gap-2 pt-3">
@@ -101,8 +101,8 @@
     <x-axis.drawer.section title="Formatted Telegram Summary">
         <div class="col-span-full">
             <p class="text-xs text-slate-400">Written from the fields above. Edit it freely; clear it to follow the fields again.</p>
-            <textarea id="dp-new-tg" rows="10" maxlength="2000" class="axis-input mt-3" aria-label="Formatted Telegram summary" oninput="markDailyPlanTelegramEdited(this)"
-                      placeholder="Implement controller endpoint&#10;• Create the controller and route&#10;• Add validation&#10;• Write tests"></textarea>
+            <textarea id="dp-new-tg" rows="10" maxlength="2000" class="axis-input mt-3 font-mono text-xs leading-relaxed" aria-label="Formatted Telegram summary" oninput="markDailyPlanTelegramEdited(this)"
+                      placeholder="Dear Bong please check activity plan:&#10;ERP &amp; Website team on 09-Dec-2026&#10;&#10;1. Krot Thida&#10;• Axis Hotel PMS Business V2 : Production Testing&#10;- End-to-end: Departure and checkout&#10;- End-to-end: Reception and cashier shift&#10;- End-to-end: Groups and rooming list&#10;- End-to-end: Reporting"></textarea>
         </div>
     </x-axis.drawer.section>
     </div>

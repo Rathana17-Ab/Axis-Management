@@ -5,8 +5,15 @@
 
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
-                            <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                <h1 class="text-xl font-bold text-white tracking-tight">Main Task</h1>
+                                <span id="dash-product-chip" class="axis-product-chip" title="The product these main tasks belong to" hidden>
+                                    <i class="fa-solid fa-cube" aria-hidden="true"></i><span id="dash-product-chip-name" class="truncate"></span>
+                                </span>
+                            </div>
                             <p id="dash-subtitle" class="text-xs text-slate-300/90 mt-1 max-w-3xl">Main tasks group the work of a product. Each one has its own tasks, owner and deadline.</p>
+                            <!-- Small counts under the subtitle: main tasks of the picked product, all products, all tasks. Filled by renderMainTasksOverall(). -->
+                            <div id="main-task-overall" class="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Counts"></div>
                         </div>
                         <div class="axis-page-actions flex flex-wrap items-center gap-2 max-w-full">
                             <select id="mt-flt-maintask" onchange="setMainTaskFilter('mainTask', this.value)" class="ent-input axis-select-control" aria-label="Filter by main task" hidden>

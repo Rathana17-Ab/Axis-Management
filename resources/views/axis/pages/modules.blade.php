@@ -51,7 +51,7 @@
                     </div>
 
                     <!-- Overall for the products in the list below, filled by renderProductsOverall() -->
-                    <dl id="products-overall" class="axis-overall" aria-label="Overall for products"></dl>
+                    <dl id="products-overall" class="axis-overall ent-card" aria-label="Overall for products"></dl>
 
                     <!-- AXIS SALES ATTENTION BANNER (`No visible segment requires attention` style) -->
                     <div id="axis-attention-banner" class="ent-card px-4 py-3 flex items-center justify-between gap-3" role="status" aria-live="polite">

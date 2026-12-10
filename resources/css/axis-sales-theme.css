@@ -2281,29 +2281,41 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-loose-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); border-radius: 12px; background: color-mix(in srgb, #f59e0b 9%, transparent); font-size: 12px; color: var(--sales-text); }
 .axis-loose-note[hidden] { display: none; }
 
-/* Overall line above the Products list (renderProductsOverall): label over value, thin dividers between figures. */
+/* Overall for the Products list (renderProductsOverall): one panel of four equal figures, label over value, a short note and thin dividers. */
 .axis-overall {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
-    padding: 0.25rem 0;
+    padding: 0;
+    overflow: hidden;
 }
 .axis-overall__item {
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.125rem 1.5rem;
-    border-left: 1px solid rgba(148, 163, 184, 0.2);
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 1rem 1.25rem;
+    border-left: 1px solid rgba(148, 163, 184, 0.16);
 }
-.axis-overall__item:first-child { padding-left: 0.25rem; border-left: 0; }
-.axis-overall__label { font-size: 0.6875rem; color: #94a3b8; }
-.axis-overall__value { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; color: #fff; font-variant-numeric: tabular-nums; }
+.axis-overall__item:first-child { border-left: 0; }
+.axis-overall__label { font-size: 0.75rem; font-weight: 500; color: #94a3b8; }
+.axis-overall__value { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; }
 .axis-overall__value--warn { color: #fcd34d; }
-.axis-overall__total { font-size: 0.875rem; font-weight: 500; color: #94a3b8; }
+.axis-overall__total { font-size: 0.9375rem; font-weight: 500; color: #94a3b8; }
+.axis-overall__hint { font-size: 0.6875rem; color: #94a3b8; }
+.axis-overall__bar { height: 4px; margin-top: 0.125rem; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+.axis-overall__bar > span { display: block; height: 100%; border-radius: inherit; background: #38bdf8; }
 html:not(.dark) .axis-overall__value { color: #0f2346; }
-@media (max-width: 520px) {
-    .axis-overall { display: grid; grid-template-columns: 1fr 1fr; row-gap: 0.75rem; }
-    .axis-overall__item, .axis-overall__item:first-child { padding: 0 0.25rem; border-left: 0; }
+/* The product the Main Task board is showing, next to the page title. */
+.axis-product-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 10px; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 999px; background: rgba(56, 189, 248, 0.12); font-size: 12px; font-weight: 600; color: #7dd3fc; }
+.axis-product-chip[hidden] { display: none; }
+.axis-product-chip > i { flex: none; font-size: 10px; }
+html:not(.dark) .axis-product-chip { color: #0369a1; background: rgba(14, 165, 233, 0.1); }
+html[data-theme="midnight"] .axis-product-chip { border-color: rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.12); color: #D8B4FE; }
+@media (max-width: 720px) {
+    .axis-overall { grid-template-columns: 1fr 1fr; }
+    .axis-overall__item:nth-child(odd) { border-left: 0; }
+    .axis-overall__item:nth-child(n + 3) { border-top: 1px solid rgba(148, 163, 184, 0.16); }
 }
 
 /* Team list opened from a card's Team (AxisTeamPopover): everyone on the team, one per line. */
