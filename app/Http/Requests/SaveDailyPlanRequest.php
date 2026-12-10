@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\EmployeePosition;
 use App\Enums\EmployeeStatus;
+use App\Models\DailyPlan;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,8 @@ class SaveDailyPlanRequest extends FormRequest
         return [
             'save_only' => ['sometimes', 'boolean'],
             'scope' => ['sometimes', 'in:all,plans,tasks,report'],
+            // A message edited in the preview, posted as typed instead of the generated one.
+            'message' => ['nullable', 'string', 'max:'.DailyPlan::TELEGRAM_MESSAGE_LIMIT],
             'items' => $itemRules,
             // An item is either an existing task, or a plan that lives only in the Daily Plan (it has a title and no task).
             'items.*.task_id' => ['sometimes', 'integer', 'distinct', Rule::exists('project_tasks', 'id')],

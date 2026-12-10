@@ -107,6 +107,21 @@ describe('update', function () {
         Queue::assertPushed(SendDailyPlanToTelegram::class, fn (SendDailyPlanToTelegram $job): bool => $job->dailyPlan->is($plan));
     });
 
+    it('posts a message edited in the preview as typed when saving and sending', function () {
+        $leader = User::factory()->leader()->create();
+        $task = ProjectTask::factory()->create();
+
+        $this->actingAs($leader)
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), [
+                'scope' => 'report',
+                'message' => 'Dear bong, edited in the preview',
+                'items' => [['task_id' => $task->id]],
+            ])
+            ->assertOk();
+
+        Queue::assertPushed(SendDailyPlanToTelegram::class, fn (SendDailyPlanToTelegram $job): bool => $job->customText === 'Dear bong, edited in the preview');
+    });
+
     it('saves a plan that lives only in the Daily Plan, with no task behind it', function () {
         $leader = User::factory()->leader()->create();
         $assignee = User::factory()->create(['name' => 'Dara']);

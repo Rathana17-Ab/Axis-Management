@@ -78,7 +78,7 @@ class DailyPlanController extends Controller
         });
 
         if (! $request->boolean('save_only')) {
-            $this->queueTelegramDelivery($plan, $this->telegramScope($request));
+            $this->queueTelegramDelivery($plan, $this->telegramScope($request), null, $request->validated('message'));
         }
 
         return DailyPlanResource::make($plan->fresh(self::RELATIONS));
