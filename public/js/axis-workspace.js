@@ -7362,23 +7362,48 @@ window.openAddIssue = function() {
     }
     const current = withTasks.find(product => product.id === activeProjectId) || withTasks[0];
     activeProjectId = current.id;
-    activeDrawerTaskId = current.tasks[0].id;
     drawerFilterMode = 'all';
     const productSelect = document.getElementById('did-pick-product');
     productSelect.innerHTML = withTasks.map(product => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
     productSelect.value = String(current.id);
-    fillIssueTaskPicker();
+    fillIssueMainTaskPicker();
     document.getElementById('did-picker').hidden = false;
     renderDevIssueDrawerContent();
     setIssueComposerOpen(true, { focus: false });
     AxisDrawer.open('dev-issue-drawer');
 };
 
+/**
+ * The Main task choice of the Add issue form: the product's main tasks that have tasks, then "No main task"
+ * when some tasks belong to none. It narrows the Task list, so a product with many tasks is easy to search.
+ */
+function fillIssueMainTaskPicker() {
+    const product = projects.find(x => x.id === activeProjectId);
+    const select = document.getElementById('did-pick-main-task');
+    if (!product || !select) return;
+    const groups = mainTasks
+        .filter(mt => (product.tasks || []).some(task => task.mainTaskId === mt.id))
+        .map(mt => ({ value: String(mt.id), name: mt.name }));
+    if ((product.tasks || []).some(task => !task.mainTaskId)) groups.push({ value: 'none', name: 'No main task' });
+    select.innerHTML = groups.map(group => `<option value="${group.value}">${escapeHtml(group.name)}</option>`).join('');
+    select.value = groups[0]?.value ?? '';
+    fillIssueTaskPicker();
+}
+
+/** The tasks of the chosen product and main task. */
+function issuePickerTasks(product) {
+    const chosen = document.getElementById('did-pick-main-task')?.value;
+    if (!chosen) return product.tasks || [];
+    return (product.tasks || []).filter(task => (chosen === 'none' ? !task.mainTaskId : String(task.mainTaskId) === chosen));
+}
+
 function fillIssueTaskPicker() {
     const product = projects.find(x => x.id === activeProjectId);
     const taskSelect = document.getElementById('did-pick-task');
     if (!product || !taskSelect) return;
-    taskSelect.innerHTML = product.tasks.map(task => `<option value="${task.id}">${escapeHtml(task.name)}</option>`).join('');
+    const tasks = issuePickerTasks(product);
+    taskSelect.innerHTML = tasks.map(task => `<option value="${task.id}">${escapeHtml(task.name)}</option>`).join('');
+    if (tasks.length) activeDrawerTaskId = tasks.some(task => task.id === activeDrawerTaskId) ? activeDrawerTaskId : tasks[0].id;
     taskSelect.value = String(activeDrawerTaskId);
 }
 
@@ -7387,6 +7412,11 @@ window.pickIssueProduct = function(productId) {
     if (!product || !product.tasks.length) return;
     activeProjectId = product.id;
     activeDrawerTaskId = product.tasks[0].id;
+    fillIssueMainTaskPicker();
+    renderDevIssueDrawerContent();
+};
+
+window.pickIssueMainTask = function() {
     fillIssueTaskPicker();
     renderDevIssueDrawerContent();
 };

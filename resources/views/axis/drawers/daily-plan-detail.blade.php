@@ -50,7 +50,7 @@
             </div>
             <button type="button" onclick="openDailyPlanPreviewFromDetail()"
                     class="btn-glass inline-flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs font-semibold">
-                <i class="fa-solid fa-file-lines text-sm" aria-hidden="true"></i>Preview
+                <span class="axis-preview-icon" aria-hidden="true"><i class="fa-regular fa-file-lines"></i><i class="fa-solid fa-magnifying-glass"></i></span>Preview
             </button>
         </div>
     </section>

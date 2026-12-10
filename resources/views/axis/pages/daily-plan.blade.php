@@ -124,7 +124,7 @@
                     <span>Copy for Telegram</span>
                 </button>
                 <button type="button" onclick="openDailyPlanPreview()" class="btn-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2" title="Check and edit the Telegram message before sending it">
-                    <i class="fa-solid fa-file-lines text-sm" aria-hidden="true"></i>
+                    <span class="axis-preview-icon" aria-hidden="true"><i class="fa-regular fa-file-lines"></i><i class="fa-solid fa-magnifying-glass"></i></span>
                     <span>Preview</span>
                 </button>
                 <button type="button" id="daily-plan-save" onclick="saveDailyPlan()" class="btn-primary-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2">

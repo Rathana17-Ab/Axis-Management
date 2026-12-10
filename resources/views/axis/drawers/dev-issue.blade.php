@@ -39,7 +39,10 @@
             <x-axis.drawer.field label="Product" for="did-pick-product" name="product">
                 <select id="did-pick-product" class="axis-input" onchange="pickIssueProduct(this.value)"></select>
             </x-axis.drawer.field>
-            <x-axis.drawer.field label="Task" for="did-pick-task" name="task">
+            <x-axis.drawer.field label="Main task" for="did-pick-main-task" name="main_task">
+                <select id="did-pick-main-task" class="axis-input" onchange="pickIssueMainTask()"></select>
+            </x-axis.drawer.field>
+            <x-axis.drawer.field label="Task" for="did-pick-task" name="task" span="full">
                 <select id="did-pick-task" class="axis-input" onchange="pickIssueTask(this.value)"></select>
             </x-axis.drawer.field>
         </div>

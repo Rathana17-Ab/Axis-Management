@@ -2493,3 +2493,9 @@ html:not(.dark) .axis-issue-filter { color: #334155; background: #fff; }
 html:not(.dark) .axis-issue-filter.is-active { color: #0f172a; }
 html[data-theme="midnight"] .axis-issue-filter:hover { border-color: rgba(168, 85, 247, 0.35); }
 html[data-theme="midnight"] .axis-issue-filter.is-active { background: rgba(168, 85, 247, 0.10); }
+
+/* Preview button icon: a document with a small magnifying glass on its corner. */
+.axis-preview-icon { position: relative; display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
+.axis-preview-icon > .fa-magnifying-glass { position: absolute; right: -4px; bottom: -3px; font-size: 8px; padding: 1px; border-radius: 999px; background: var(--axis-preview-icon-bg, #0b1220); }
+html[data-theme="midnight"] .axis-preview-icon { --axis-preview-icon-bg: #18181B; }
+html:not(.dark) .axis-preview-icon { --axis-preview-icon-bg: #ffffff; }
