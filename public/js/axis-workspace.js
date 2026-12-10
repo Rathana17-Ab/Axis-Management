@@ -1459,7 +1459,7 @@ window.toggleSetupList = function(list) {
 /** The row under a Set Up list that opens or closes the rest of it. */
 function setupViewAllRow(list, total, noun) {
     if (total <= TEAM_PREVIEW_LIMIT) return '';
-    return `<tr><td colspan="4" class="py-3 px-3 text-center"><button type="button" onclick="toggleSetupList('${list}')" class="text-xs font-medium text-sky-300 hover:text-sky-200">${setupExpanded[list] ? 'Show fewer' : `View all ${total} ${noun}`}</button></td></tr>`;
+    return `<tr onclick="toggleSetupList('${list}')" class="cursor-pointer transition-colors hover:bg-white/[0.03]"><td colspan="4" class="py-3 px-3 text-center"><button type="button" class="text-xs font-medium text-sky-300 hover:text-sky-200">${setupExpanded[list] ? 'Show fewer' : `View all ${total} ${noun}`}</button></td></tr>`;
 }
 
 function renderSetupPage() {
@@ -10553,9 +10553,9 @@ window.renderTeamTable = function() {
             </td>
         </tr>
     `).join('') + (teamMembers.length > TEAM_PREVIEW_LIMIT ? `
-        <tr>
+        <tr onclick="toggleTeamTable()" class="cursor-pointer transition-colors hover:bg-white/[0.03]">
             <td colspan="8" class="py-3 px-3 text-center">
-                <button type="button" onclick="toggleTeamTable()" class="text-xs font-medium text-sky-300 hover:text-sky-200">${teamTableExpanded ? 'Show fewer' : `View all ${teamMembers.length} members`}</button>
+                <button type="button" class="text-xs font-medium text-sky-300 hover:text-sky-200">${teamTableExpanded ? 'Show fewer' : `View all ${teamMembers.length} members`}</button>
             </td>
         </tr>` : '');
 
