@@ -24,6 +24,7 @@ class ProjectTaskResource extends JsonResource
             'id' => $this->id,
             'moduleId' => $this->module_id,
             'mainTaskId' => $this->main_task_id,
+            'mainTaskStatus' => $this->whenLoaded('mainTask', fn (): ?string => $this->mainTask?->status->value),
             'name' => $this->name,
             'description' => $this->description ?? '',
             'priority' => $this->priority->value,

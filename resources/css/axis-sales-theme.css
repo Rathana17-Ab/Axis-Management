@@ -183,8 +183,6 @@ label.axis-topbar-pill:hover,
     color: var(--sales-text);
 }
 .axis-topbar-pill--status { border-color: rgba(16, 185, 129, 0.28); background: rgba(16, 185, 129, 0.08); }
-.axis-topbar-pill--timer { border-color: rgba(47, 111, 214, 0.4); background: rgba(47, 111, 214, 0.16); color: #BFDBFE; }
-.axis-topbar-pill--timer:hover { background: rgba(47, 111, 214, 0.26); border-color: rgba(47, 111, 214, 0.55); }
 
 /* Buttons */
 .btn-glass {
@@ -2499,3 +2497,11 @@ html[data-theme="midnight"] .axis-issue-filter.is-active { background: rgba(168,
 .axis-preview-icon > .fa-magnifying-glass { position: absolute; right: -4px; bottom: -3px; font-size: 8px; padding: 1px; border-radius: 999px; background: var(--axis-preview-icon-bg, #0b1220); }
 html[data-theme="midnight"] .axis-preview-icon { --axis-preview-icon-bg: #18181B; }
 html:not(.dark) .axis-preview-icon { --axis-preview-icon-bg: #ffffff; }
+
+/* Team on a project / product: one grey person icon, then "+N" for the others. */
+.axis-team-icon { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 999px; background: rgba(148, 163, 184, 0.18); color: #cbd5e1; font-size: 10px; }
+.axis-team-more { margin-left: 6px; font-size: 12px; font-weight: 600; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.axis-team-trigger:hover .axis-team-icon { background: rgba(148, 163, 184, 0.28); }
+html:not(.dark) .axis-team-icon { background: #e2e8f0; color: #475569; }
+html:not(.dark) .axis-team-more { color: #475569; }
+html[data-theme="midnight"] .axis-team-icon { background: rgba(161, 161, 170, 0.18); color: #D4D4D8; }

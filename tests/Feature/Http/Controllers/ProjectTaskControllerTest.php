@@ -451,6 +451,32 @@ describe('assignment', function () {
 });
 
 describe('update', function () {
+    it('finishes the main task when its last open task is finished', function () {
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id, 'status' => WorkStatus::Processing]);
+        ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Finished, 'progress' => 100]);
+        $last = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Processing, 'progress' => 50]);
+
+        $this->patchJson(route('admin.api.tasks.update', $last), ['progress' => 100])
+            ->assertOk()
+            ->assertJsonPath('data.mainTaskStatus', 'Finished');
+
+        expect($mainTask->fresh()->status)->toBe(WorkStatus::Finished);
+    });
+
+    it('leaves the main task alone while a task inside it is still open', function () {
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id, 'status' => WorkStatus::Processing]);
+        ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Processing, 'progress' => 10]);
+        $other = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Processing, 'progress' => 50]);
+
+        $this->patchJson(route('admin.api.tasks.update', $other), ['progress' => 100])
+            ->assertOk()
+            ->assertJsonPath('data.mainTaskStatus', 'Processing');
+
+        expect($mainTask->fresh()->status)->toBe(WorkStatus::Processing);
+    });
+
     it('completes the task when progress reaches 100%', function () {
         $task = ProjectTask::factory()->create();
 
@@ -802,6 +828,17 @@ describe('timer', function () {
 });
 
 describe('destroy', function () {
+    it('finishes the main task when deleting the only open task leaves every other task finished', function () {
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id, 'status' => WorkStatus::Processing]);
+        ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Finished, 'progress' => 100]);
+        $open = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Processing, 'progress' => 20]);
+
+        $this->deleteJson(route('admin.api.tasks.destroy', $open))->assertNoContent();
+
+        expect($mainTask->fresh()->status)->toBe(WorkStatus::Finished);
+    });
+
     it('deletes the task together with its issue notes', function () {
         $note = TaskIssueNote::factory()->create();
 

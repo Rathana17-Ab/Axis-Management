@@ -63,11 +63,11 @@
             </select>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="What went wrong?" for="did-input-enc" name="encountered" required span="full">
-            <input type="text" id="did-input-enc" placeholder="e.g. The sidebar flickers when switching stores" class="axis-input">
+            <textarea id="did-input-enc" rows="3" maxlength="10000" placeholder="e.g. The sidebar flickers when switching stores" class="axis-input resize-y"></textarea>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="How you fixed it" for="did-input-fix" name="resolution" span="full" hint="Leave blank if you're still on it — the note stays Open.">
-            <input type="text" id="did-input-fix" placeholder="e.g. Cached the store list and debounced the switch" class="axis-input"
-                   oninput="syncNewIssueStatusFromFix(this.value)">
+            <textarea id="did-input-fix" rows="3" maxlength="10000" placeholder="e.g. Cached the store list and debounced the switch" class="axis-input resize-y"
+                      oninput="syncNewIssueStatusFromFix(this.value)"></textarea>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Status" for="did-input-status" name="status">
             <select id="did-input-status" class="axis-input" onchange="this.dataset.touched = 'true'">

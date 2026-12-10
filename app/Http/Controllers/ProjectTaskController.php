@@ -27,7 +27,7 @@ class ProjectTaskController extends Controller
      *
      * @var list<string>
      */
-    private const RELATIONS = ['issueNotes', 'employee', 'assignedBy'];
+    private const RELATIONS = ['issueNotes', 'employee', 'assignedBy', 'mainTask'];
 
     /**
      * Create a feature task (with an optional initial developer issue note).
@@ -149,6 +149,9 @@ class ProjectTaskController extends Controller
 
         $task->save();
 
+        // Finishing the last open task finishes its main task too, without waiting for anyone to change it.
+        $task->mainTask?->finishWhenAllTasksFinished();
+
         return ProjectTaskResource::make($task->load(self::RELATIONS));
     }
 
@@ -191,7 +194,9 @@ class ProjectTaskController extends Controller
     {
         $this->authorizeWorkspaceRecord('update-record', $task);
 
+        $mainTask = $task->mainTask;
         $task->delete();
+        $mainTask?->finishWhenAllTasksFinished();
 
         return response()->noContent();
     }

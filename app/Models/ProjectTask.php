@@ -65,6 +65,16 @@ class ProjectTask extends Model
     }
 
     /**
+     * The main task this task sits in, if any.
+     *
+     * @return BelongsTo<MainTask, $this>
+     */
+    public function mainTask(): BelongsTo
+    {
+        return $this->belongsTo(MainTask::class);
+    }
+
+    /**
      * The employee the task is assigned to.
      *
      * @return BelongsTo<User, $this>

@@ -26,11 +26,14 @@ function setHeaderProductId(id) {
 }
 /** Set while the task page is showing one main task's own tasks (null = the whole product). */
 let activeMainTaskId = null;
+/** True only on the list of a product's tasks that belong to no main task. A product's whole task list is never shown. */
+let looseTaskView = false;
 
 /** The tasks the task page works on: the main task's own, or all of the product's. */
 function pageTasks(product) {
     const all = product.tasks || [];
-    return activeMainTaskId ? all.filter(t => t.mainTaskId === activeMainTaskId) : all;
+    if (activeMainTaskId) return all.filter(t => t.mainTaskId === activeMainTaskId);
+    return looseTaskView ? all.filter(t => !t.mainTaskId) : all;
 }
 
 /** Average completion of a task list (0 when empty), the same rule as a product's progress. */
@@ -788,7 +791,7 @@ const AxisSearch = (() => {
                 meta: `${Math.round(computeProjectCompletion(p))}%`,
                 haystack: [p.name, p.code, p.customer, p.customerSub, p.manager, p.product, ...(p.team || [])].join(' '),
                 team: (p.team || []).filter(m => m !== p.manager),
-                run: () => openProjectTaskList(p.id),
+                run: () => jumpToProduct(p.id),
             });
             (p.tasks || []).forEach(t => {
                 items.push({
@@ -802,7 +805,7 @@ const AxisSearch = (() => {
                     type: 'issue', key: i.id, title: i.encountered,
                     subtitle: `${t.name} · ${p.name} · ${i.status}`,
                     haystack: [i.encountered, i.resolution, i.type, i.author, t.name, p.name].join(' '),
-                    run: () => { openProjectTaskList(p.id); openDevIssueDrawer(t.id); },
+                    run: () => { openTaskContext(p.id, t.id); openDevIssueDrawer(t.id); },
                 }));
             });
         });
@@ -1057,9 +1060,9 @@ const AxisSearch = (() => {
 window.openCommandPalette = () => AxisSearch.open();
 window.closeCommandPalette = () => AxisSearch.close();
 
-/** Open a project's task list and draw attention to one task row. */
+/** Open a task in its main task's list and draw attention to its row. */
 function focusTaskRow(projectId, taskId) {
-    openProjectTaskList(projectId);
+    openTaskContext(projectId, taskId);
     const tableSearch = document.getElementById('task-inline-search');
     if (tableSearch && tableSearch.value) { tableSearch.value = ''; renderTasksTableRows(); }
     requestAnimationFrame(() => {
@@ -1179,7 +1182,10 @@ window.scrollWorkspaceMain = function(edge) {
 };
 
 window.switchPage = function(pageId, history = true) {
-    if (pageId !== 'task-detail') activeMainTaskId = null; // a main task's own task list only lives on the task page
+    if (pageId !== 'task-detail') { // a main task's own task list only lives on the task page
+        activeMainTaskId = null;
+        looseTaskView = false;
+    }
     // Server-rendered flags decide which pages this session may open.
     const guardedPages = {
         roles: canManageAdministration,
@@ -1348,20 +1354,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+/** Opening a product always lands on its Main Tasks. The flow is product, then main task, then that main task's tasks. */
 window.openProjectTaskList = function(projectId) {
-    const found = projects.find(p => p.id === projectId);
-    if (found) {
-        activeProjectId = found.id;
-    }
+    jumpToProduct(projectId);
+};
+
+/** The tasks of a product that sit in no main task (reached from the notice on the Main Task page). */
+window.openLooseTasks = function(productId) {
+    const found = projects.find(p => p.id === productId);
+    if (found) activeProjectId = found.id;
     activeMainTaskId = null;
+    looseTaskView = true;
+    pendingTaskMainFilter = null;
     switchPage('task-detail');
 };
 
-/** From the Main Task page: open the product's whole task list already filtered to the tasks outside every main task. */
-window.openLooseTasks = function(productId) {
-    pendingTaskMainFilter = 'none';
-    openProjectTaskList(productId);
-};
+/** Open one task in its own place: the list of its main task, or the tasks outside every main task. */
+function openTaskContext(projectId, taskId) {
+    const product = projects.find(p => p.id === projectId);
+    const task = product?.tasks?.find(t => t.id === taskId);
+    if (!product) return;
+    if (task?.mainTaskId && mainTasks.some(m => m.id === task.mainTaskId)) {
+        activeProjectId = product.id;
+        activeMainTaskId = task.mainTaskId;
+        looseTaskView = false;
+        switchPage('task-detail');
+        renderTaskDetailPage();
+        return;
+    }
+    openLooseTasks(product.id);
+}
+window.openTaskContext = openTaskContext;
 
 window.openModuleDetails = function(moduleId) {
     const found = projects.find(p => p.id === moduleId);
@@ -1521,7 +1544,7 @@ function renderSetupPage() {
         ? (setupExpanded.products ? projects : projects.slice(0, TEAM_PREVIEW_LIMIT)).map(product => `
             <tr class="transition-colors hover:bg-white/[0.03]">
                 <td class="py-3 px-4 truncate">
-                    <button type="button" onclick="openProjectTaskList(${product.id})" class="max-w-full truncate text-sm font-semibold text-sky-300 hover:text-sky-200 text-left">${escapeHtml(product.name)}</button>
+                    <button type="button" onclick="jumpToProduct(${product.id})" class="max-w-full truncate text-sm font-semibold text-sky-300 hover:text-sky-200 text-left">${escapeHtml(product.name)}</button>
                 </td>
                 <td class="py-3 px-3 text-sm text-slate-300 truncate">${escapeHtml(product.projectName || '—')}</td>
                 <td class="py-3 px-3">${readOnlyTaskStatusHtml(product.status, product.name)}</td>
@@ -1889,13 +1912,13 @@ function dailyPlanTaskCellHtml(product, task) {
     const summary = task.standalone ? '' : taskSummary(task);
     const otherToggle = others.length
         ? `<button type="button" class="mt-1 inline-flex text-[11px] font-medium text-sky-300 hover:text-sky-200"
-                onclick="openDailyPlanOtherTasks('${escapeHtml(String(task.id))}')"
+                onclick="event.stopPropagation(); openDailyPlanOtherTasks('${escapeHtml(String(task.id))}')"
                 title="Show ${others.length} other tasks" aria-label="Show other tasks for ${name}">Other task</button>`
         : '';
     // A stand-alone plan is not a task in any product, so its name is plain text and there is no page to open.
     const title = task.standalone
         ? `<span class="block w-full truncate text-left text-sm font-semibold text-slate-100" title="${name}">${name}</span>`
-        : `<button type="button" onclick="focusTaskRow(${product.id}, ${task.id})" class="block w-full truncate text-left text-sm font-semibold text-sky-300 hover:text-sky-200" title="${name}">${name}</button>`;
+        : `<button type="button" onclick="event.stopPropagation(); focusTaskRow(${product.id}, ${task.id})" class="block w-full truncate text-left text-sm font-semibold text-sky-300 hover:text-sky-200" title="${name}">${name}</button>`;
     const reference = task.standalone ? 'PLAN' : `TASK-${task.id}`;
     const issue = task.issueEncountered
         ? `<div class="mt-0.5 truncate text-[11px] text-slate-400" title="${escapeHtml(task.issueEncountered + (task.issueResolution ? ' → ' + task.issueResolution : ''))}"><span class="font-semibold text-amber-300">Issue:</span> ${escapeHtml(task.issueEncountered)}${task.issueResolution ? ` <span class="text-slate-500">→</span> ${escapeHtml(task.issueResolution)}` : ''}</div>`
@@ -2706,7 +2729,7 @@ let dailyPlanDetailKey = null;
 function fillDailyPlanDetail(row) {
     dailyPlanDetailKey = row.key;
     const drawer = document.getElementById('modal-daily-plan-detail');
-    const set = (name, value) => { const el = drawer.querySelector(`[data-dp-view="${name}"]`); if (el) el.textContent = value || '—'; };
+    const set = (name, value) => { const el = drawer.querySelector(`[data-dp-detail="${name}"]`); if (el) el.textContent = value || '—'; };
     const plan = row.item.plan || {};
     const subTasks = dailyPlanOtherTasks(row.task);
     set('title', row.task.name);
@@ -2714,11 +2737,8 @@ function fillDailyPlanDetail(row) {
     set('product', row.product?.name || row.task.productName);
     set('department', dailyPlanPlanDepartment(row.item));
     set('person', row.userId ? employeeName(row.userId) : '');
-    set('assignedBy', plan.assignedById ? employeeName(plan.assignedById) : '');
-    set('startDate', plan.startDate ? shortDate(plan.startDate) : '');
-    set('deadline', plan.deadline ? shortDate(plan.deadline) : '');
     set('subTaskCount', subTasks.length ? String(subTasks.length) : '');
-    const list = drawer.querySelector('[data-dp-view="subTasks"]');
+    const list = drawer.querySelector('[data-dp-detail="subTasks"]');
     list.innerHTML = subTasks.length
         ? subTasks.map(text => `<li class="flex gap-2"><span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true"></span><span class="min-w-0">${escapeHtml(text)}</span></li>`).join('')
         : '<li class="text-slate-500">No sub tasks</li>';
@@ -2980,6 +3000,20 @@ function dailyPlanMessageToSend() {
     return custom && custom.date === dailyPlanState.date && custom.base === generated ? custom.text : generated;
 }
 
+/** The shape of the Telegram report, hinted in the empty preview box while there is no plan or task to write it from. */
+function dailyPlanSampleMessage() {
+    return [
+        'Dear Bong please check activity plan:',
+        `Team on ${formatDailyPlanReportDate(dailyPlanState.date)}`,
+        '',
+        '1. Person name',
+        '• Product : Plan name',
+        '  - Sub task',
+        '',
+        'Thank you',
+    ].join('\n');
+}
+
 /** The message edited in the preview, if the plan is still the one it was edited for; otherwise nothing (the server writes the report). */
 function dailyPlanEditedMessage() {
     const custom = dailyPlanState.custom;
@@ -2992,6 +3026,8 @@ window.openDailyPlanPreview = async function(key = null) {
     dailyPlanState.previewKey = typeof key === 'string' ? key : null;
     const box = document.getElementById('dp-preview-text');
     box.value = dailyPlanState.previewKey !== null ? buildDailyPlanReportPreview(dailyPlanState.previewKey) : dailyPlanMessageToSend();
+    // Nothing planned yet: the box stays empty and only hints the layout (placeholder), so nothing can be sent by accident.
+    box.placeholder = box.value.trim() === '' ? dailyPlanSampleMessage() : '';
     AxisDrawer.open('modal-daily-plan-preview');
     requestAnimationFrame(fitDailyPlanPreview);
     setTimeout(fitDailyPlanPreview, 320);
@@ -4082,7 +4118,7 @@ function renderDashboardTaskCards() {
         const due = deadlineInfo({ status: t.status, deadline: t.endDate });
         const taskName = escapeHtml(t.name);
         const moduleName = escapeHtml(m.name);
-        const open = `openProjectTaskList(${m.id})`;
+        const open = `openTaskContext(${m.id}, ${t.id})`;
         return `
             <article class="axis-list-card min-w-0" role="button" tabindex="0"
                      onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}"
@@ -4149,7 +4185,7 @@ function renderDashboardTeam() {
             <td class="py-2.5 px-3 text-sm font-mono ${r.finished ? 'text-emerald-300' : 'text-slate-500'}">${r.finished}</td>
             <td class="py-2.5 px-3 text-sm font-mono ${r.seconds ? 'text-slate-200' : 'text-slate-500'}">${formatDuration(r.seconds)}</td>
             <td class="py-2.5 pl-3 pr-5">${r.running
-                ? `<button type="button" onclick="openProjectTaskList(${r.running.m.id})" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200 max-w-[220px]" title="Timer running on ${escapeHtml(r.running.t.name)}"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse shrink-0" aria-hidden="true"></span><span class="truncate">${escapeHtml(r.running.t.name)}</span></button>`
+                ? `<button type="button" onclick="jumpToProduct(${r.running.m.id})" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200 max-w-[220px]" title="Timer running on ${escapeHtml(r.running.t.name)}"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse shrink-0" aria-hidden="true"></span><span class="truncate">${escapeHtml(r.running.t.name)}</span></button>`
                 : `<span class="text-xs text-slate-500">${r.open ? 'Timer paused' : 'No open tasks'}</span>`}</td>
         </tr>`).join('');
 
@@ -4191,7 +4227,6 @@ function refreshWorkspaceAfterChange({ scrollModules = false, selectedProjectId 
     syncQuickModulePercentages();
     // Also repaints module details and quick-module percentages when a module is active.
     refreshDetailSummaryCards();
-    syncHeaderTimerPill();
     updateDynamicHeader(activePageId);
 }
 
@@ -4342,12 +4377,13 @@ function avatarTeamTriggerHtml(names, innerHtml) {
     return `<button type="button" class="axis-team-trigger flex items-center" data-team="${escapeHtml(JSON.stringify(names))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${names.length})">${innerHtml}</button>`;
 }
 
-function avatarStackHtml(names, max = TEAM_PREVIEW_LIMIT) {
+/** The team as one grey person icon with "+N" for everyone else; touching it shows the names. */
+function avatarStackHtml(names) {
     if (!names.length) return '<span class="text-xs text-slate-500 whitespace-nowrap">No one yet</span>';
-    const shown = names.slice(0, max);
+    const others = names.length - 1;
     return avatarTeamTriggerHtml(names, `
-        ${shown.map(n => `<span class="w-6 h-6 -ml-1.5 first:ml-0 rounded-full ring-2 ring-[#0D2650] ${avatarToneFor(n)} text-[10px] inline-flex items-center justify-center"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`).join('')}
-        ${names.length > max ? `<span class="w-6 h-6 -ml-1.5 rounded-full ring-2 ring-[#0D2650] bg-white/10 text-slate-300 text-[10px] font-semibold inline-flex items-center justify-center">+${names.length - max}</span>` : ''}`);
+        <span class="axis-team-icon" title="${names.length} ${names.length === 1 ? 'person' : 'people'}"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+        ${others > 0 ? `<span class="axis-team-more">+${others}</span>` : ''}`);
 }
 
 const shortDate = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -4849,7 +4885,7 @@ function populateModuleDropdowns() {
 /** Task page back link: a main task's tasks go back to the Main Task board, a product's go back to the products. */
 window.leaveTaskPage = function() {
     const p = projects.find(x => x.id === activeProjectId);
-    if (activeMainTaskId && p) {
+    if ((activeMainTaskId || looseTaskView) && p) {
         jumpToProduct(String(p.id));
         return;
     }
@@ -5864,7 +5900,7 @@ function productCardHtml(m) {
     return `
         <article class="axis-list-card dash-module-card dash-module-card--${statusKey} min-w-0" role="button" tabindex="0"
                  onclick="${open}" onkeydown="if (event.key === 'Enter' && event.target === this) ${open}"
-                 aria-label="Open the task list for ${name}">
+                 aria-label="Open the main tasks of ${name}">
             <div class="flex items-start justify-between gap-3 min-w-0">
                 <div class="min-w-0">
                     <h3 class="text-[15px] font-semibold text-white leading-snug truncate" title="${name}">${name}</h3>
@@ -5945,8 +5981,8 @@ function renderModuleCard(p, compact = false, showProject = false) {
     const people = [p.manager, ...(p.team || [])].filter((n, i, all) => n && all.indexOf(n) === i);
     const actions = `
         <div class="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-white/[0.06]" onclick="event.stopPropagation()">
-            <button type="button" onclick="openProjectTaskList(${p.id})" class="axis-row-btn axis-row-btn--label" aria-label="Open the tasks of ${name}">
-                <span>Tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+            <button type="button" onclick="jumpToProduct(${p.id})" class="axis-row-btn axis-row-btn--label" aria-label="Open the main tasks of ${name}">
+                <span>Main tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
             </button>
             <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
                 ${moduleAddTaskButtonHtml(p)}
@@ -6101,8 +6137,8 @@ function renderProjectRow(p, showProject = false) {
             </td>
             <td class="py-3 pl-3 pr-5 axis-sticky-right" onclick="event.stopPropagation()">
                 <div class="flex items-center justify-end gap-1.5">
-                    <button type="button" onclick="openProjectTaskList(${p.id})" class="axis-row-btn axis-row-btn--label" aria-label="Open the tasks of ${name}">
-                        <span>Tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                    <button type="button" onclick="jumpToProduct(${p.id})" class="axis-row-btn axis-row-btn--label" aria-label="Open the main tasks of ${name}">
+                        <span>Main tasks</span><i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
                     </button>
                     <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
                         ${moduleAddTaskButtonHtml(p)}
@@ -6759,7 +6795,7 @@ window.toggleModuleSwitcher = function(force) {
 window.chooseModuleFromSwitcher = function(moduleId) {
     toggleModuleSwitcher(false);
     document.getElementById('td-switch-btn')?.focus();
-    if (moduleId !== activeProjectId || activeMainTaskId) openProjectTaskList(moduleId);
+    if (moduleId !== activeProjectId || activeMainTaskId) jumpToProduct(moduleId);
 };
 
 /** Arrow keys move through the list, Escape closes and returns focus to the title. */
@@ -6985,12 +7021,21 @@ window.renderTaskDetailPage = function() {
     if (!p) return;
     activeProjectId = p.id;
 
+    // There is no whole-product task list: without a main task (or the "no main task" list) go to the product's Main Tasks.
+    if (!activeMainTaskId && !looseTaskView) {
+        // Wait for the page switch that called this to finish, then move on to the Main Tasks.
+        setTimeout(() => {
+            if (activePageId === 'task-detail' && !activeMainTaskId && !looseTaskView) jumpToProduct(p.id);
+        }, 0);
+        return;
+    }
+
     const titleEl = document.getElementById('td-title');
     const scopedMainTask = activeMainTaskId ? mainTasks.find(m => m.id === activeMainTaskId) : null;
     const backLabel = document.getElementById('td-back-label');
-    if (backLabel) backLabel.textContent = scopedMainTask ? 'Main Tasks' : 'All products';
+    if (backLabel) backLabel.textContent = 'Main Tasks';
     const scopedTasks = pageTasks(p);
-    if (titleEl) titleEl.textContent = scopedMainTask ? scopedMainTask.name : p.name;
+    if (titleEl) titleEl.textContent = scopedMainTask ? scopedMainTask.name : 'Tasks without a main task';
     const switchBtn = document.getElementById('td-switch-btn');
     if (switchBtn) switchBtn.title = scopedMainTask ? 'Switch main task' : 'Switch product';
     const statusBadge = document.getElementById('td-status-badge');
@@ -7019,7 +7064,7 @@ window.renderTaskDetailPage = function() {
     if (subline) {
         const taskCount = scopedTasks.length;
         const doneCount = scopedTasks.filter(t => t.status === 'Finished').length;
-        subline.textContent = [scopedMainTask ? `Main Task of ${p.name}` : p.projectName, plural(taskCount, 'task'), `${doneCount} done`].filter(Boolean).join(' · ');
+        subline.textContent = [scopedMainTask ? `Main Task of ${p.name}` : p.name, plural(taskCount, 'task'), `${doneCount} done`].filter(Boolean).join(' · ');
     }
     const progressTile = document.getElementById('td-progress-tile');
     if (progressTile) {
@@ -8547,9 +8592,29 @@ function persistTask(t, payload, rollback) {
         .then(res => {
             showToast(taskChangeMessage(res.data, payload));
             renderDailyPlanTable();
+            syncMainTaskStatusFromTask(res.data);
             return res.data;
         })
         .catch(err => { AxisAPI.fail(err, rollback); return null; });
+}
+
+/** The server finishes a main task when its last open task is finished: take its new status so the board shows it at once. */
+function syncMainTaskStatusFromTask(serverTask) {
+    const mainTask = serverTask?.mainTaskId ? mainTasks.find(m => m.id === serverTask.mainTaskId) : null;
+    if (!mainTask || !serverTask.mainTaskStatus || mainTask.status === serverTask.mainTaskStatus) return;
+    mainTask.status = serverTask.mainTaskStatus;
+    renderMainTasksBoard();
+    showToast(`${mainTask.name} is ${mainTask.status} · every task in it is finished`);
+}
+
+/** Same rule the server applies after a delete: when every remaining task of a main task is finished, it is finished. */
+function finishMainTaskLocally(mainTaskId) {
+    const mainTask = mainTaskId ? mainTasks.find(m => m.id === mainTaskId) : null;
+    if (!mainTask || mainTask.status === 'Finished') return;
+    const tasks = projects.flatMap(p => (p.tasks || []).filter(t => t.mainTaskId === mainTask.id));
+    if (!tasks.length || tasks.some(t => t.status !== 'Finished')) return;
+    mainTask.status = 'Finished';
+    renderMainTasksBoard();
 }
 
 /** "Status set to Finished · Fix TL 04 filter": what an inline edit changed, from the saved task. */
@@ -8611,7 +8676,6 @@ window.updateTaskStatus = function(taskId, newStatus) {
     renderTasksTableRows();
     renderDailyPlanTable();
     refreshDetailSummaryCards();
-    syncHeaderTimerPill();
 
     persistTask(t, { status: newStatus }, () => {
         if (timerSeq !== t._timerSeq) return;
@@ -8626,7 +8690,6 @@ window.updateTaskStatus = function(taskId, newStatus) {
         renderTasksTableRows();
         renderDailyPlanTable();
         refreshDetailSummaryCards();
-        syncHeaderTimerPill();
     });
 };
 
@@ -8813,7 +8876,6 @@ window.updateTaskProgress = function(taskId, val) {
             mergeServerTask(t, serverTask);
             if (statusChanged) {
                 renderTasksTableRows();
-                syncHeaderTimerPill();
             }
             renderDailyPlanTable();
             refreshDetailSummaryCards();
@@ -8853,7 +8915,6 @@ window.toggleTaskStopwatch = function(taskId) {
     }
     if (t.running && t.status === 'Not yet started') t.status = 'Processing';
     renderTasksTableRows();
-    syncHeaderTimerPill();
 
     // Server-accurate chronometer: the server banks elapsed seconds from `timer_started_at`
     AxisAPI.idOf(t)
@@ -8863,7 +8924,6 @@ window.toggleTaskStopwatch = function(taskId) {
             mergeServerTask(t, res.data);
             renderTasksTableRows();
             refreshDetailSummaryCards();
-            syncHeaderTimerPill();
             showToast(t.running ? `Timer started · ${t.name}` : `Timer paused at ${formatHMS(taskLiveSeconds(t))} · ${t.name}`);
         })
         .catch(err => {
@@ -8872,7 +8932,6 @@ window.toggleTaskStopwatch = function(taskId) {
                 Object.assign(t, snapshot);
                 t._timerClientStart = snapshot.timerClientStart;
                 renderTasksTableRows();
-                syncHeaderTimerPill();
             });
         });
 };
@@ -8895,7 +8954,6 @@ window.resetTaskStopwatch = function(taskId) {
     if (t.status === 'Processing' && (parseFloat(t.progress) || 0) <= 0) t.status = 'Not yet started';
     renderTasksTableRows();
     refreshDetailSummaryCards();
-    syncHeaderTimerPill();
 
     AxisAPI.idOf(t)
         .then(id => AxisAPI.request(AxisAPI.url('tasks.timer.reset', id), 'POST'))
@@ -8904,7 +8962,6 @@ window.resetTaskStopwatch = function(taskId) {
             mergeServerTask(t, res.data);
             renderTasksTableRows();
             refreshDetailSummaryCards();
-            syncHeaderTimerPill();
             showToast(`Logged time reset · ${t.name}`);
         })
         .catch(err => {
@@ -8914,7 +8971,6 @@ window.resetTaskStopwatch = function(taskId) {
                 t._timerClientStart = snapshot.timerClientStart;
                 renderTasksTableRows();
                 refreshDetailSummaryCards();
-                syncHeaderTimerPill();
             });
         });
 };
@@ -8944,6 +9000,7 @@ window.deleteTaskRow = async function(taskId) {
 
     AxisAPI.idOf(removed)
         .then(id => AxisAPI.request(AxisAPI.url('tasks.destroy', id), 'DELETE'))
+        .then(() => finishMainTaskLocally(removed.mainTaskId))
         .catch(err => AxisAPI.fail(err, () => {
             p.tasks.splice(idx, 0, removed);
             refreshWorkspaceAfterChange();
@@ -9084,6 +9141,7 @@ window.handleUpdateTask = function(e) {
             timerClientStart: t._timerClientStart || null,
         };
         Object.assign(t, updated);
+        syncMainTaskStatusFromTask(updated);
         if (timerSeqMatches) {
             setTaskTimerState(t, updated.actSeconds, updated.running);
         } else {
@@ -9146,7 +9204,7 @@ window.handleCreateTask = function(e) {
         });
         closeModal('modal-create-task');
         if (activePageId !== 'daily-plan' && (p.id !== activeProjectId || activePageId !== 'task-detail')) {
-            openProjectTaskList(p.id); // show the task in the module it was added to
+            openTaskContext(p.id, task.id); // show the task where it was added
         }
         refreshWorkspaceAfterChange();
         showToast(`Task created in ${p.name}`);
@@ -9199,31 +9257,8 @@ function startGlobalStopwatchLoop() {
         });
         if (anyRunning) {
             refreshDetailSummaryCards();
-            syncHeaderTimerPill();
         }
     }, 1000);
-}
-
-function syncHeaderTimerPill() {
-    const pill = document.getElementById('header-timer-pill');
-    const lbl = document.getElementById('header-timer-label');
-    if (!pill || !lbl) return;
-
-    let runningTask = null;
-    projects.forEach(p => {
-        p.tasks.forEach(t => {
-            if (t.running && !runningTask) runningTask = t;
-        });
-    });
-
-    if (runningTask) {
-        pill.classList.remove('hidden');
-        pill.classList.add('flex');
-        lbl.textContent = runningTask.name + ': ' + formatHMS(taskLiveSeconds(runningTask));
-    } else {
-        pill.classList.add('hidden');
-        pill.classList.remove('flex');
-    }
 }
 
 // =====================================================================
@@ -11712,7 +11747,6 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(refreshPresence, 30000);
     initTheme();
     syncQuickModulePercentages();
-    syncHeaderTimerPill();
     startGlobalStopwatchLoop();
 
     // Close the Slide-Over Issue Drawer on Escape key
@@ -11812,6 +11846,7 @@ function initRowSelections() {
             }));
             const done = found.filter((_, index) => results[index].status === 'fulfilled');
             done.forEach(({ p, t }) => { p.tasks = p.tasks.filter(x => x !== t); });
+            [...new Set(done.map(({ t }) => t.mainTaskId).filter(Boolean))].forEach(finishMainTaskLocally);
             refreshWorkspaceAfterChange();
             return done.map(item => item.id);
         },

@@ -306,7 +306,6 @@ html:not(.dark) .axis-topbar-pill--status[data-state="error"] {
     border-color: rgba(225, 29, 72, 0.28);
 }
 html:not(.dark) .axis-topbar-pill--status[data-state="error"] > i:first-child { color: var(--light-danger); }
-html:not(.dark) .axis-topbar-pill--timer { color: var(--light-primary-dark); }
 
 html:not(.dark) .sticky-filter-dock {
     border-color: var(--light-border-strong);

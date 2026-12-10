@@ -47,11 +47,6 @@
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                         </button>
 
-                        <div id="header-timer-pill" class="hidden axis-topbar-pill axis-topbar-pill--timer tb-show-xs cursor-pointer shrink-0" onclick="openProjectTaskList(activeProjectId)" title="Jump to the running task">
-                            <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.2)] shrink-0" aria-hidden="true"></span>
-                            <span id="header-timer-label" class="font-mono font-semibold truncate max-w-[110px]">Timer</span>
-                        </div>
-
                         <span id="header-sync-pill" class="axis-topbar-pill axis-topbar-pill--status tb-show-md shrink-0" data-state="idle" role="status" aria-live="polite" title="Up to date">
                             <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
                             <span id="header-sync-label" class="tb-show-xl">Up to date</span>

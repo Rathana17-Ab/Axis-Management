@@ -45,9 +45,9 @@
                                     <span>Add task</span>
                                 </button>
                             @endif
-                            <button type="button" onclick="openProjectTaskList(activeProjectId)" class="btn-primary-glass axis-hero-action">
+                            <button type="button" onclick="jumpToProduct(activeProjectId)" class="btn-primary-glass axis-hero-action">
                                 <i class="fa-solid fa-list-check text-xs" aria-hidden="true"></i>
-                                <span>Open task list</span>
+                                <span>Open main tasks</span>
                             </button>
                         </div>
                     </div>

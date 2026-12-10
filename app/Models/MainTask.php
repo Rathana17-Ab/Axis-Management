@@ -68,6 +68,27 @@ class MainTask extends Model
     }
 
     /**
+     * Mark the main task Finished once every task inside it is Finished. A main task with no tasks is left alone.
+     *
+     * @return bool Whether the status was changed
+     */
+    public function finishWhenAllTasksFinished(): bool
+    {
+        if ($this->status === WorkStatus::Finished || ! $this->tasks()->exists()) {
+            return false;
+        }
+
+        if ($this->tasks()->where('status', '!=', WorkStatus::Finished->value)->exists()) {
+            return false;
+        }
+
+        $this->status = WorkStatus::Finished;
+        $this->save();
+
+        return true;
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function assignedTo(): BelongsTo

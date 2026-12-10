@@ -63,8 +63,8 @@
 
     <x-axis.drawer.section title="Team">
         <div data-project-view="team" class="sm:col-span-2 flex flex-wrap gap-2"></div>
-        <button type="button" onclick="openProjectTaskList(viewingProjectId); AxisDrawer.close('drawer-project-view')" class="sm:col-span-2 justify-self-start text-sm text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5">
-            Open the task list <i class="fa-solid fa-arrow-right text-xs"></i>
+        <button type="button" onclick="jumpToProduct(viewingProjectId); AxisDrawer.close('drawer-project-view')" class="sm:col-span-2 justify-self-start text-sm text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5">
+            Open the main tasks <i class="fa-solid fa-arrow-right text-xs"></i>
         </button>
     </x-axis.drawer.section>
 </x-axis.drawer>

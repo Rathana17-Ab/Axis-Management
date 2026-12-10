@@ -1,10 +1,10 @@
-{{-- Read-only details of a plan in the Daily Plan. Filled by openDailyPlanRowDetail() in axis-workspace.js through the data-dp-view hooks. --}}
+{{-- Read-only details of a plan in the Daily Plan. Filled by openDailyPlanRowDetail() in axis-workspace.js through the data-dp-detail hooks. --}}
 <x-axis.drawer id="modal-daily-plan-detail" mode="view" icon="fa-list-check" size="sm" layer="220"
                breadcrumb="Daily Plan" title="Plan details" description=""
                :primary-action="$canManageTasks ? 'editDailyPlanFromDetail()' : null" submit-label="Edit">
     <section class="axis-drawer__section">
-        <h3 class="text-base font-semibold text-white" data-dp-view="title">—</h3>
-        <p class="mt-1 text-xs text-slate-400" data-dp-view="date">—</p>
+        <h3 class="text-base font-semibold text-white" data-dp-detail="title">—</h3>
+        <p class="mt-1 text-xs text-slate-400" data-dp-detail="date">—</p>
     </section>
 
     <section class="axis-drawer__section">
@@ -12,34 +12,22 @@
         <dl class="axis-person__rows">
             <div class="axis-person__row">
                 <dt>Product</dt>
-                <dd data-dp-view="product">—</dd>
+                <dd data-dp-detail="product">—</dd>
             </div>
             <div class="axis-person__row">
                 <dt>Department</dt>
-                <dd data-dp-view="department">—</dd>
+                <dd data-dp-detail="department">—</dd>
             </div>
             <div class="axis-person__row">
                 <dt>People</dt>
-                <dd data-dp-view="person">—</dd>
-            </div>
-            <div class="axis-person__row">
-                <dt>Assigned by</dt>
-                <dd data-dp-view="assignedBy">—</dd>
-            </div>
-            <div class="axis-person__row">
-                <dt>Start date</dt>
-                <dd data-dp-view="startDate">—</dd>
-            </div>
-            <div class="axis-person__row">
-                <dt>Deadline</dt>
-                <dd data-dp-view="deadline">—</dd>
+                <dd data-dp-detail="person">—</dd>
             </div>
         </dl>
     </section>
 
     <section class="axis-drawer__section">
-        <h3 class="text-sm font-semibold text-white mb-2">Sub tasks <span class="ml-1 text-xs font-normal text-slate-400" data-dp-view="subTaskCount"></span></h3>
-        <ul class="space-y-1.5 text-sm text-slate-200" data-dp-view="subTasks"></ul>
+        <h3 class="text-sm font-semibold text-white mb-2">Sub tasks <span class="ml-1 text-xs font-normal text-slate-400" data-dp-detail="subTaskCount"></span></h3>
+        <ul class="space-y-1.5 text-sm text-slate-200" data-dp-detail="subTasks"></ul>
     </section>
 
     <section class="axis-drawer__section">
