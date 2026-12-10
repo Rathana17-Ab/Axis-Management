@@ -2459,3 +2459,9 @@ html[data-theme="midnight"] .axis-view-switch--labeled .axis-view-switch__btn.is
 .ent-card.axis-maintask.is-select-open { border-color: color-mix(in srgb, var(--mt-accent) 55%, transparent); }
 .axis-maintask.is-select-open .axis-maintask__actions { opacity: 1; }
 .axis-list-card.is-select-open { border-color: rgba(46, 198, 232, 0.35); background: rgba(255, 255, 255, 0.06); }
+
+/* "View all" lists: the extra rows fade and slide in when opened, and out before closing. */
+@keyframes axis-row-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes axis-row-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+tr.axis-row-in > td { animation: axis-row-in .26s ease-out both; animation-delay: var(--row-delay, 0ms); }
+tr.axis-row-out > td { animation: axis-row-out .2s ease-in both; animation-delay: var(--row-delay, 0ms); }

@@ -1451,9 +1451,41 @@ function setupRowActionsHtml(name, buttonsHtml) {
 
 const setupExpanded = { projects: false, products: false };
 
+/**
+ * Open or close the rest of a list with motion: the extra rows (everything after the first few, before the
+ * "View all" row) fade and slide in when the list opens, and out before it closes.
+ */
+function toggleListRows(tbodyId, isOpen, setOpen, render) {
+    const extraRows = () => [...(document.getElementById(tbodyId)?.rows || [])].slice(TEAM_PREVIEW_LIMIT, -1);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isOpen) {
+        const rows = extraRows();
+        if (reduceMotion || !rows.length) {
+            setOpen(false);
+            render();
+            return;
+        }
+        rows.forEach((row, index) => {
+            row.style.setProperty('--row-delay', `${Math.min(index, 8) * 25}ms`);
+            row.classList.add('axis-row-out');
+        });
+        setTimeout(() => {
+            setOpen(false);
+            render();
+        }, 220 + Math.min(rows.length, 9) * 25);
+        return;
+    }
+    setOpen(true);
+    render();
+    if (reduceMotion) return;
+    extraRows().forEach((row, index) => {
+        row.style.setProperty('--row-delay', `${Math.min(index, 8) * 30}ms`);
+        row.classList.add('axis-row-in');
+    });
+}
+
 window.toggleSetupList = function(list) {
-    setupExpanded[list] = !setupExpanded[list];
-    renderSetupPage();
+    toggleListRows(`setup-${list}-tbody`, setupExpanded[list], value => { setupExpanded[list] = value; }, renderSetupPage);
 };
 
 /** The row under a Set Up list that opens or closes the rest of it. */
@@ -10564,8 +10596,7 @@ window.renderTeamTable = function() {
 let teamTableExpanded = false;
 
 window.toggleTeamTable = function() {
-    teamTableExpanded = !teamTableExpanded;
-    renderTeamTable();
+    toggleListRows('team-tbody', teamTableExpanded, value => { teamTableExpanded = value; }, renderTeamTable);
 };
 
 let viewingTeamMemberId = null;
