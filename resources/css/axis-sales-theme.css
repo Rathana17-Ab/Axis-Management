@@ -2310,13 +2310,13 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
 .axis-loose-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); border-radius: 12px; background: color-mix(in srgb, #f59e0b 9%, transparent); font-size: 12px; color: var(--sales-text); }
 .axis-loose-note[hidden] { display: none; }
 
-/* Overall for the Products list (renderProductsOverall): one panel of four equal figures, label over value, a short note and thin dividers. */
+/* Overall for the Products list (renderProductsOverall): four separate cards, label over value, a bar and a short note. */
 .axis-overall {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
     margin: 0;
     padding: 0;
-    overflow: hidden;
 }
 .axis-overall__item {
     display: flex;
@@ -2324,9 +2324,7 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
     gap: 0.25rem;
     min-width: 0;
     padding: 1.125rem 1.5rem;
-    border-left: 1px solid rgba(148, 163, 184, 0.16);
 }
-.axis-overall__item:first-child { border-left: 0; }
 .axis-overall__label { font-size: 0.75rem; font-weight: 500; color: #94a3b8; }
 .axis-overall__value { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; }
 .axis-overall__value--warn { color: #fcd34d; }
@@ -2352,8 +2350,6 @@ html:not(.dark) .axis-product-chip { color: #0369a1; background: rgba(14, 165, 2
 html[data-theme="midnight"] .axis-product-chip { border-color: rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.12); color: #D8B4FE; }
 @media (max-width: 720px) {
     .axis-overall { grid-template-columns: 1fr 1fr; }
-    .axis-overall__item:nth-child(odd) { border-left: 0; }
-    .axis-overall__item:nth-child(n + 3) { border-top: 1px solid rgba(148, 163, 184, 0.16); }
 }
 
 /* Team list opened from a card's Team (AxisTeamPopover): everyone on the team, one per line. */

@@ -5381,7 +5381,7 @@ function renderProductsOverall(mods) {
     };
     const legend = parts => '<div class="axis-overall__legend">' + parts.map(part =>
         '<span>' + (part.color ? '<i style="background:' + part.color + '" aria-hidden="true"></i>' : '') + part.text + '</span>').join('') + '</div>';
-    const item = (label, value, barParts, legendParts) => '<div class="axis-overall__item"><dt class="axis-overall__label">' + label + '</dt>'
+    const item = (label, value, barParts, legendParts) => '<div class="axis-overall__item ent-card"><dt class="axis-overall__label">' + label + '</dt>'
         + '<dd class="axis-overall__value">' + value + '</dd>' + bar(barParts) + legend(legendParts) + '</div>';
 
     const waitingProducts = mods.length - productsRunning - productsDone;
