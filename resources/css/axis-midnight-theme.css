@@ -384,6 +384,8 @@ html[data-theme="midnight"] .axis-date-pick__icon {
     transition: color 0.15s ease;
 }
 html[data-theme="midnight"] .axis-date-pick:focus-within .axis-date-pick__icon { color: #A855F7; }
+/* The themed .axis-input padding would otherwise put the text under the calendar icon. */
+html[data-theme="midnight"] .axis-date-pick input[type="date"] { padding-left: 40px; }
 html[data-theme="midnight"] .axis-priority--low { --axis-priority-color: #C084FC; }
 html[data-theme="midnight"] .axis-drawer__overlay {
     position: absolute;

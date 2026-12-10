@@ -68,6 +68,7 @@
                         @endif
                         </div>
                         <div id="reports-issues-body" class="mt-3 space-y-3" hidden>
+                            <div id="reports-issue-filters" class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter issues by status" hidden></div>
                             <div id="reports-dev-issues-feed" class="divide-y divide-white/[0.06]"></div>
                         </div>
                     </div>

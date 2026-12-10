@@ -2475,3 +2475,21 @@ html.dark[data-theme="midnight"] .axis-maintask__facts dt,
 html.dark[data-theme="midnight"] .axis-list-card .axis-card-sub,
 html.dark[data-theme="midnight"] .dash-module-card .dash-card-stat > div:first-child { color: #D4D4D8; }
 html.dark[data-theme="midnight"] .axis-maintask__desc--empty { color: #A1A1AA; }
+
+/* Status filter above the "Latest issues & fixes" list on Reports. */
+.axis-issue-filter {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 12px;
+    font-size: 12px; font-weight: 500; color: #cbd5e1;
+    border: 1px solid var(--sales-border); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    transition: border-color .15s, background-color .15s, color .15s;
+}
+.axis-issue-filter:hover { border-color: rgba(46, 198, 232, 0.35); }
+.axis-issue-filter.is-active { border-color: var(--sales-signal); background: rgba(46, 198, 232, 0.10); color: #f1f5f9; }
+.axis-issue-filter:focus-visible { outline: 2px solid var(--sales-signal); outline-offset: 2px; }
+.axis-issue-filter__count { font-size: 11px; font-variant-numeric: tabular-nums; color: #94a3b8; }
+html:not(.dark) .axis-issue-filter { color: #334155; background: #fff; }
+html:not(.dark) .axis-issue-filter.is-active { color: #0f172a; }
+html[data-theme="midnight"] .axis-issue-filter:hover { border-color: rgba(168, 85, 247, 0.35); }
+html[data-theme="midnight"] .axis-issue-filter.is-active { background: rgba(168, 85, 247, 0.10); }

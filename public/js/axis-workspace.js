@@ -1540,7 +1540,7 @@ function renderSetupPage() {
  * The saved plan for the selected date and the leader's working copy of its rows.
  * Until a plan is saved (or edited), the rows are the tasks scheduled on that date.
  */
-const dailyPlanState = { date: null, loading: false, saving: false, saved: null, items: [], dirty: false, pollTimer: null, polls: 0, view: 'tasks', custom: null };
+const dailyPlanState = { date: null, loading: false, saving: false, saved: null, items: [], dirty: false, pollTimer: null, polls: 0, view: 'tasks', custom: null, previewKey: null };
 const telegramConfigured = AXIS_BOOT.telegramConfigured === true;
 const DAILY_PLAN_MAX_POLLS = 20;
 
@@ -2692,11 +2692,48 @@ window.openDailyPlanRowDetail = function(key) {
     if (!row) return;
     if (row.standalone) {
         if (dailyPlanState.loading) return;
-        fillDailyPlanDrawer(row);
-        openModal('modal-daily-plan-add');
+        fillDailyPlanDetail(row);
+        AxisDrawer.open('modal-daily-plan-detail');
         return;
     }
     openTaskEdit(row.task.id);
+};
+
+/** The plan whose details are open, so Edit and Preview in the drawer know which one. */
+let dailyPlanDetailKey = null;
+
+/** Fill the read-only plan details drawer from a Daily Plan row. */
+function fillDailyPlanDetail(row) {
+    dailyPlanDetailKey = row.key;
+    const drawer = document.getElementById('modal-daily-plan-detail');
+    const set = (name, value) => { const el = drawer.querySelector(`[data-dp-view="${name}"]`); if (el) el.textContent = value || '—'; };
+    const plan = row.item.plan || {};
+    const subTasks = dailyPlanOtherTasks(row.task);
+    set('title', row.task.name);
+    set('date', formatDailyPlanReportDate(dailyPlanState.date) ? 'Plan for ' + formatDailyPlanReportDate(dailyPlanState.date) : '');
+    set('product', row.product?.name || row.task.productName);
+    set('department', dailyPlanPlanDepartment(row.item));
+    set('person', row.userId ? employeeName(row.userId) : '');
+    set('assignedBy', plan.assignedById ? employeeName(plan.assignedById) : '');
+    set('startDate', plan.startDate ? shortDate(plan.startDate) : '');
+    set('deadline', plan.deadline ? shortDate(plan.deadline) : '');
+    set('subTaskCount', subTasks.length ? String(subTasks.length) : '');
+    const list = drawer.querySelector('[data-dp-view="subTasks"]');
+    list.innerHTML = subTasks.length
+        ? subTasks.map(text => `<li class="flex gap-2"><span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true"></span><span class="min-w-0">${escapeHtml(text)}</span></li>`).join('')
+        : '<li class="text-slate-500">No sub tasks</li>';
+}
+
+/** Edit button of the details drawer: close it and open the plan in the edit drawer. */
+window.editDailyPlanFromDetail = function() {
+    const key = dailyPlanDetailKey;
+    AxisDrawer.close('modal-daily-plan-detail');
+    if (key !== null) editDailyPlanRow(key);
+};
+
+/** Preview button of the details drawer: the Telegram message of this plan, editable and sendable like the main preview. */
+window.openDailyPlanPreviewFromDetail = function() {
+    if (dailyPlanDetailKey !== null) openDailyPlanPreview(dailyPlanDetailKey);
 };
 
 /** Add Task: a separate drawer for putting tasks that already exist into the plan. */
@@ -2891,9 +2928,9 @@ async function fetchDailyPlanReportText(scope = dailyPlanState.view) {
  * The whole-day Telegram report written from the rows on screen (saved or not), in the same layout the server
  * posts: greeting, "Department team on date", numbered people, "• Product : name" and an indented "- sub task".
  */
-function buildDailyPlanReportPreview() {
-    // Only what the open list shows: the plans in Plans, the tasks in Tasks. Nothing listed means an empty preview.
-    const rows = dailyPlanRows().filter(row => (dailyPlanState.view === 'plans' ? row.standalone : !row.standalone));
+function buildDailyPlanReportPreview(onlyKey = null) {
+    // Only what the open list shows: the plans in Plans, the tasks in Tasks (or the one row given). Nothing listed means an empty preview.
+    const rows = dailyPlanRows().filter(row => (onlyKey !== null ? row.key === onlyKey : (dailyPlanState.view === 'plans' ? row.standalone : !row.standalone)));
     if (!rows.length) return '';
     let greeting = 'Dear bong please check activity plan:';
     const departments = new Map();
@@ -2950,9 +2987,11 @@ function dailyPlanEditedMessage() {
 }
 
 /** Show the Telegram message for the plan on screen. It does not need to be saved first. */
-window.openDailyPlanPreview = async function() {
+window.openDailyPlanPreview = async function(key = null) {
+    // A key previews that one row (from its details); no key previews the whole open list.
+    dailyPlanState.previewKey = typeof key === 'string' ? key : null;
     const box = document.getElementById('dp-preview-text');
-    box.value = dailyPlanMessageToSend();
+    box.value = dailyPlanState.previewKey !== null ? buildDailyPlanReportPreview(dailyPlanState.previewKey) : dailyPlanMessageToSend();
     AxisDrawer.open('modal-daily-plan-preview');
     requestAnimationFrame(fitDailyPlanPreview);
     setTimeout(fitDailyPlanPreview, 320);
@@ -2976,6 +3015,8 @@ window.sendDailyPlanFromPreview = function(e) {
         AxisDrawer.showErrors('modal-daily-plan-preview', { message: ['The message cannot be empty.'] });
         return;
     }
+    const previewKey = dailyPlanState.previewKey;
+    const rowIndex = previewKey !== null ? dailyPlanRows().findIndex(row => row.key === previewKey) : -1;
     const generated = buildDailyPlanReportPreview();
     AxisDrawer.submit('modal-daily-plan-preview', async () => {
         // The preview can be opened before the plan is saved, so save it (without sending) before posting the message.
@@ -2987,8 +3028,13 @@ window.sendDailyPlanFromPreview = function(e) {
             });
             if (dailyPlanState.date === date) applySavedDailyPlan(saved.data);
         }
-        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', message });
-        dailyPlanState.custom = { date, base: generated, text: message };
+        // One plan on its own: send the saved row that sits at the same place in the list.
+        const savedItem = previewKey !== null ? dailyPlanState.saved?.items[rowIndex] : null;
+        if (previewKey !== null && !savedItem) throw new Error('Could not find this plan to send.');
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', previewKey !== null
+            ? { item_id: savedItem.id, message }
+            : { scope: 'report', message });
+        if (previewKey === null) dailyPlanState.custom = { date, base: generated, text: message };
         if (dailyPlanState.date === date) {
             applySavedDailyPlan(body.data);
             renderDailyPlanTable();
@@ -9376,6 +9422,20 @@ window.toggleReportsIssues = function() {
     if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : '';
 };
 
+/** Which issues the Reports list shows: all, or one status. */
+let reportsIssueFilter = 'all';
+const REPORTS_ISSUE_FILTERS = [
+    { value: 'all', label: 'All' },
+    { value: 'Open', label: 'Open' },
+    { value: 'Investigating', label: 'Investigating' },
+    { value: 'Resolved', label: 'Fixed' },
+];
+
+window.setReportsIssueFilter = function(value) {
+    reportsIssueFilter = value;
+    renderReportsIssueFeed();
+};
+
 /** "Latest issues & fixes" on the Reports page: one compact row per issue, open ones first. */
 function renderReportsIssueFeed() {
     const feedBox = document.getElementById('reports-dev-issues-feed');
@@ -9396,15 +9456,34 @@ function renderReportsIssueFeed() {
     const summaryEl = document.getElementById('reports-dev-issues-summary');
     if (summaryEl) summaryEl.textContent = allIssues.length ? `${openCount} open · ${allIssues.length - openCount} fixed` : '';
 
+    const filterBar = document.getElementById('reports-issue-filters');
+    if (filterBar) {
+        filterBar.hidden = !allIssues.length;
+        filterBar.innerHTML = REPORTS_ISSUE_FILTERS.map(({ value, label }) => {
+            const count = value === 'all' ? allIssues.length : allIssues.filter(item => item.status === value).length;
+            const active = reportsIssueFilter === value;
+            return `<button type="button" onclick="setReportsIssueFilter('${value}')" class="axis-issue-filter${active ? ' is-active' : ''}" aria-pressed="${active}">${label} <span class="axis-issue-filter__count">${count}</span></button>`;
+        }).join('');
+    }
+
     if (!allIssues.length) {
         AxisPager.hide('report-issues');
         feedBox.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">No issues have been logged yet.</p>';
         return;
     }
 
-    const shown = AxisPager.page('report-issues', allIssues, { anchor: feedBox, rerender: renderReportsIssueFeed });
+    const visibleIssues = reportsIssueFilter === 'all' ? allIssues : allIssues.filter(item => item.status === reportsIssueFilter);
+    if (!visibleIssues.length) {
+        AxisPager.hide('report-issues');
+        const noun = REPORTS_ISSUE_FILTERS.find(f => f.value === reportsIssueFilter)?.label.toLowerCase();
+        feedBox.innerHTML = `<p class="py-6 text-center text-xs text-slate-400">No ${noun} issues.</p>`;
+        return;
+    }
+
+    const shown = AxisPager.page('report-issues', visibleIssues, { anchor: feedBox, rerender: renderReportsIssueFeed, signature: reportsIssueFilter });
     const rows = shown.map(item => {
         const fixed = isFixed(item);
+        const investigating = item.status === 'Investigating';
         return `
         <div role="button" tabindex="0" data-select-id="${escapeHtml(String(item.id))}"
             onclick="openDevIssueDrawer(${item.taskId}, ${item.projectId})"
@@ -9419,7 +9498,7 @@ function renderReportsIssueFeed() {
                 <span class="flex items-center gap-2" title="Fix"><i class="fa-solid fa-wrench w-3 shrink-0 text-[10px] ${item.resolution ? 'text-emerald-300/80' : 'text-slate-600'}" aria-hidden="true"></i><span class="sr-only">Fix: </span><span class="truncate ${item.resolution ? 'text-slate-300' : 'text-slate-500'}" title="${escapeHtml(item.resolution || '')}">${escapeHtml(item.resolution || 'Not fixed yet')}</span></span>
             </span>
             <span class="flex items-center gap-2 text-xs md:flex-col md:items-end md:gap-0.5">
-                <span class="inline-flex items-center gap-1.5 font-medium ${fixed ? 'text-emerald-300' : 'text-amber-300'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${fixed ? 'Fixed' : 'Open'}</span>
+                <span class="inline-flex items-center gap-1.5 font-medium ${fixed ? 'text-emerald-300' : (investigating ? 'text-sky-300' : 'text-amber-300')}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${fixed ? 'Fixed' : (investigating ? 'Investigating' : 'Open')}</span>
                 <span class="whitespace-nowrap text-slate-500">${escapeHtml(item.author)} · ${escapeHtml(item.timestamp)}</span>
             </span>
         </div>`;
