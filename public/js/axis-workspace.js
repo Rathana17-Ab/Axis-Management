@@ -5351,7 +5351,7 @@ function moduleMatchesModuleFilters(p) {
 }
 
 /**
- * The overall above the product list: four figures for the products the current filters leave in view. Every figure has
+ * The overall above the product list: four figures for every product in the selected project (all projects when none is selected); the status, product and search filters do not change them. Every figure has
  * the same three lines (value, a bar, a legend) so the cells line up, and the legend says where the number comes from.
  */
 function renderProductsOverall(mods) {
@@ -5370,9 +5370,8 @@ function renderProductsOverall(mods) {
     const productsDone = countOf(mods, 'Finished');
     const tasksDone = countOf(tasks, 'Finished');
     const tasksRunning = countOf(tasks, 'Processing');
-    const counted = tasks.filter(countsTowardProductProgress);
-    const progress = counted.length ? Math.round(counted.reduce((sum, t) => sum + (parseFloat(t.progress) || 0), 0) / counted.length) : 0;
-    const perProduct = mods.filter(p => (p.tasks || []).some(countsTowardProductProgress)).map(p => Math.round(computeProjectCompletion(p)));
+    const perProduct = mods.map(p => Math.round(computeProjectCompletion(p)));
+    const progress = perProduct.length ? Math.round(perProduct.reduce((sum, value) => sum + value, 0) / perProduct.length) : 0;
 
     const bar = parts => {
         const total = parts.reduce((sum, part) => sum + part.n, 0);
@@ -5386,16 +5385,21 @@ function renderProductsOverall(mods) {
 
     const waitingProducts = mods.length - productsRunning - productsDone;
     const waitingTasks = tasks.length - tasksDone - tasksRunning;
+    const productIds = mods.map(p => p.id);
+    const scopedMainTasks = mainTasks.filter(mt => (mt.productIds || []).some(id => productIds.includes(id)));
+    const mainDone = countOf(scopedMainTasks, 'Finished');
+    const mainRunning = countOf(scopedMainTasks, 'Processing');
+    const mainWaiting = scopedMainTasks.length - mainDone - mainRunning;
     box.innerHTML = [
         item('Products', mods.length,
             [{ n: productsRunning, color: BLUE }, { n: productsDone, color: GREEN }, { n: waitingProducts, color: AMBER }],
             [{ color: BLUE, text: productsRunning + ' processing' }, { color: GREEN, text: productsDone + ' finished' }, { color: AMBER, text: waitingProducts + ' not started' }]),
-        item('Tasks done', tasksDone + '<span class="axis-overall__total"> / ' + tasks.length + '</span>',
-            [{ n: tasksDone, color: GREEN }, { n: tasksRunning, color: BLUE }, { n: waitingTasks, color: AMBER }],
-            [{ color: GREEN, text: tasksDone + ' finished' }, { color: BLUE, text: tasksRunning + ' processing' }, { color: AMBER, text: waitingTasks + ' not started' }]),
+        item('Main tasks done', mainDone + '<span class="axis-overall__total"> / ' + scopedMainTasks.length + '</span>',
+            [{ n: mainDone, color: GREEN }, { n: mainRunning, color: BLUE }, { n: mainWaiting, color: AMBER }],
+            [{ color: GREEN, text: mainDone + ' finished' }, { color: BLUE, text: mainRunning + ' processing' }, { color: AMBER, text: mainWaiting + ' not started' }, { text: 'Tasks ' + tasksDone + ' / ' + tasks.length + ' done' }]),
         item('Progress', progress + '%',
             [{ n: progress, color: 'var(--axis-overall-accent, ' + BLUE + ')' }, { n: 100 - progress, color: TRACK }],
-            [{ text: 'Average of the tasks' }, { text: 'Lowest ' + (perProduct.length ? Math.min(...perProduct) : 0) + '%' }, { text: 'Highest ' + (perProduct.length ? Math.max(...perProduct) : 0) + '%' }]),
+            [{ text: 'Average of the products' }, { text: 'Lowest ' + (perProduct.length ? Math.min(...perProduct) : 0) + '%' }, { text: 'Highest ' + (perProduct.length ? Math.max(...perProduct) : 0) + '%' }]),
         item('Open issues', openIssues,
             [{ n: openIssues, color: AMBER }, { n: issues.length - openIssues, color: GREEN }],
             issues.length === 0
@@ -5413,7 +5417,7 @@ window.renderProjectsTable = function(shouldScroll = false) {
 
     const projVal = document.getElementById('flt-project')?.value || 'all';
     const filtered = projects.filter(moduleMatchesModuleFilters);
-    renderProductsOverall(filtered);
+    renderProductsOverall(projects.filter(p => projVal === "all" || Number(p.projectId) === parseInt(projVal, 10)));
 
     syncActiveFilterUI(filtered.length);
     renderContextBar();
