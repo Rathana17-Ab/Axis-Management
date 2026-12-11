@@ -344,12 +344,26 @@ window.AxisAPI = {
         };
         if (!isFormData) headers['Content-Type'] = 'application/json';
 
-        const res = await fetch(url, {
-            method,
-            credentials: 'same-origin',
-            headers,
-            body: method === 'GET' ? undefined : isFormData ? payload : JSON.stringify(payload)
-        });
+        // A request that never answers must not leave a save spinning (or the next save waiting) forever.
+        // Uploads get longer than ordinary requests.
+        const timeoutMs = isFormData ? 120000 : 30000;
+        let res;
+        try {
+            res = await fetch(url, {
+                method,
+                credentials: 'same-origin',
+                headers,
+                body: method === 'GET' ? undefined : isFormData ? payload : JSON.stringify(payload),
+                signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined
+            });
+        } catch (error) {
+            if (error && error.name === 'TimeoutError') {
+                const timeoutError = new Error('The server took too long to answer. Check your connection and try again.');
+                timeoutError.status = 0;
+                throw timeoutError;
+            }
+            throw error;
+        }
         if (res.status === 204) return null;
         const body = await res.json().catch(() => null);
         if (!res.ok) {
@@ -516,6 +530,21 @@ let drawerFilterMode = 'all';
 // =====================================================================
 // HELPER: FORMAT SECONDS TO HH:MM:SS
 // =====================================================================
+/** Whole seconds from "1:30:00", "1:30", "1h 30m", "45m" or a plain number of hours; null when it is not a time. */
+function parseTimeInput(raw) {
+    const text = String(raw ?? '').trim();
+    if (text === '') return 0;
+    if (/^\d+(\.\d+)?$/.test(text)) return Math.round(parseFloat(text) * 3600);
+    const clock = text.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (clock) {
+        if (Number(clock[2]) > 59 || Number(clock[3] || 0) > 59) return null;
+        return Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] || 0);
+    }
+    const words = text.match(/^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/i);
+    if (words && (words[1] || words[2])) return Math.round(Number(words[1] || 0) * 3600 + Number(words[2] || 0) * 60);
+    return null;
+}
+
 function formatHMS(totalSeconds) {
     const sec = Math.max(0, parseInt(totalSeconds, 10) || 0);
     const h = Math.floor(sec / 3600);
@@ -1848,6 +1877,18 @@ function dailyPlanOtherTasks(task) {
         .filter((line, index) => !(index === 0 && line === (task.name || '').trim()));
 }
 
+/** What a task adds under its name in the report: who assigned it, priority, due date, then its description (the first line labelled). */
+function dailyPlanTaskDetailLines(task) {
+    const lines = [`Assigned by: ${task.assignedBy || 'Not recorded'}`];
+    if (task.priority) lines.push(`Priority: ${task.priority}`);
+    if (task.endDate) lines.push(`Due: ${new Date(task.endDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
+    (task.description || '').split('\n')
+        .map(line => line.trim().replace(/^[*\-•]\s*/, ''))
+        .filter(Boolean)
+        .forEach((line, index) => lines.push(index === 0 ? `Description: ${line}` : line));
+    return lines;
+}
+
 /** Clicking the subtask link under a plan's name opens its list. */
 window.openDailyPlanOtherTasks = function(key) {
     const row = dailyPlanRows().find(r => r.key === key);
@@ -2970,9 +3011,10 @@ function buildDailyPlanReportPreview(onlyKey = null) {
             if (dear) greeting = dear[1].trim();
         }
         const productName = row.standalone ? (row.product?.name || row.task.productName || '') : (row.product?.name || '');
+        // A task carries the same details as when it is sent on its own; a plan lists its sub tasks.
         const subTasks = row.standalone
             ? dailyPlanOtherTasks(row.task)
-            : (row.task.description || '').split('\n').map(line => line.trim().replace(/^[*\-•]\s*/, '')).filter(Boolean);
+            : dailyPlanTaskDetailLines(row.task);
         if (!departments.has(departmentLabel)) departments.set(departmentLabel, new Map());
         const people = departments.get(departmentLabel);
         if (!people.has(person)) people.set(person, []);
@@ -9096,6 +9138,9 @@ window.openTaskEdit = function(taskId) {
     document.getElementById('edit-task-end').value = t.endDate || '';
     syncDateRangeField(document.getElementById('edit-task-schedule'));
     document.getElementById('edit-task-est').value = t.estHours ?? '';
+    const actualInput = document.getElementById('edit-task-actual');
+    actualInput.value = formatHMS(taskLiveSeconds(t));
+    actualInput.dataset.initial = actualInput.value;
 
     AxisDrawer.open('drawer-task-edit', { title: `Edit ${t.name}`, breadcrumb: `${p.code} · TASK-${t.id}` });
 };
@@ -9130,6 +9175,16 @@ window.handleUpdateTask = function(e) {
     }
     const progressRaw = document.getElementById('edit-task-progress').value;
     const estRaw = document.getElementById('edit-task-est').value;
+    // Only a time the person actually changed is sent, so a running timer's live value is not overwritten with a stale one.
+    const actualInput = document.getElementById('edit-task-actual');
+    let actualSeconds = null;
+    if (actualInput.value.trim() !== (actualInput.dataset.initial || '')) {
+        actualSeconds = parseTimeInput(actualInput.value);
+        if (actualSeconds === null) {
+            AxisDrawer.showErrors('drawer-task-edit', { act_seconds: ['Enter the time as HH:MM:SS, for example 01:30:00.'] });
+            return;
+        }
+    }
 
     AxisDrawer.submit('drawer-task-edit', async () => {
         const timerSeq = (t._timerSeq = (t._timerSeq || 0) + 1);
@@ -9146,10 +9201,11 @@ window.handleUpdateTask = function(e) {
             start_date: document.getElementById('edit-task-start').value || null,
             deadline: document.getElementById('edit-task-end').value || null,
             ...(estRaw === '' ? {} : { est_hours: Math.max(0, parseFloat(estRaw) || 0) }),
+            ...(actualSeconds === null ? {} : { act_seconds: actualSeconds }),
         });
         const updated = res.data;
         if (!Array.isArray(updated.issues)) updated.issues = t.issues || [];
-        const timerSeqMatches = timerSeq === t._timerSeq;
+        const timerSeqMatches = timerSeq === t._timerSeq || actualSeconds !== null;
         const currentTimer = timerSeqMatches ? null : {
             actSeconds: t.actSeconds,
             running: t.running,
@@ -9624,7 +9680,7 @@ window.openCreateReportDrawer = function(reportType = 'Weekly') {
         title: isDaily ? 'New daily report' : 'New weekly report',
         breadcrumb: 'Reports',
         description: 'Share structured progress, test cases, pages tested and blockers.',
-        submitLabel: 'Send report'
+        submitLabel: 'Save report'
     });
 
     // The report type follows the page's Daily / Weekly menu and is the only option offered.

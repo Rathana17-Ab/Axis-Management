@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\TelegramDeliveryStatus;
 use App\Models\DailyPlan;
+use App\Support\TelegramBot;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,7 +13,6 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -78,6 +78,13 @@ class SendDailyPlanToTelegram implements ShouldQueue
             return;
         }
 
+        // Saving a plan recreates its items, so a send queued for one item can outlive it: never post a stale or empty message.
+        if ($this->itemId !== null && ! $this->dailyPlan->items()->whereKey($this->itemId)->exists()) {
+            $this->fail(new RuntimeException('That plan was changed before it was sent. Send it again.'));
+
+            return;
+        }
+
         $payload = [
             'chat_id' => config('services.telegram.daily_plan_chat_id'),
             // A message edited in the preview is posted as typed (plain text, so it is escaped for HTML mode).
@@ -115,11 +122,7 @@ class SendDailyPlanToTelegram implements ShouldQueue
      */
     private function telegram(): PendingRequest
     {
-        return Http::baseUrl('https://api.telegram.org/bot'.config('services.telegram.bot_token').'/')
-            ->acceptJson()
-            ->asJson()
-            ->connectTimeout(5)
-            ->timeout(15);
+        return TelegramBot::client((string) config('services.telegram.bot_token'));
     }
 
     /**

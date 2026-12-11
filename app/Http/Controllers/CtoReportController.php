@@ -6,11 +6,11 @@ use App\Http\Requests\StoreCtoReportRequest;
 use App\Http\Requests\UpdateCtoReportRequest;
 use App\Http\Resources\CtoReportResource;
 use App\Models\CtoReport;
+use App\Support\TelegramBot;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Http;
 
 class CtoReportController extends Controller
 {
@@ -95,8 +95,7 @@ class CtoReportController extends Controller
         }
 
         try {
-            $response = Http::baseUrl('https://api.telegram.org/bot'.$token.'/')
-                ->acceptJson()->asJson()->connectTimeout(5)->timeout(15)
+            $response = TelegramBot::client($token)
                 ->post('sendMessage', [
                     'chat_id' => $chatId,
                     'text' => $report->toTelegramMessage(),

@@ -38,6 +38,7 @@ class UpdateProjectTaskRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(WorkStatus::class)],
             'progress' => ['sometimes', 'numeric', 'between:0,100'],
             'est_hours' => ['sometimes', 'numeric', 'min:0', 'max:999999'],
+            'act_seconds' => ['sometimes', 'integer', 'min:0', 'max:36000000'],
         ];
     }
 

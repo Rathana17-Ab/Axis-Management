@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Support\TelegramBot;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 
 class TelegramCheck extends Command
 {
@@ -129,10 +129,7 @@ class TelegramCheck extends Command
      */
     private function telegram(string $token): PendingRequest
     {
-        return Http::baseUrl('https://api.telegram.org/bot'.$token.'/')
-            ->acceptJson()
-            ->connectTimeout(5)
-            ->timeout(15);
+        return TelegramBot::client($token);
     }
 
     /**

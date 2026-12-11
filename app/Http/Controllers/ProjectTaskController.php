@@ -137,7 +137,11 @@ class ProjectTaskController extends Controller
 
         $validated = $request->validated();
 
-        $task->fill(collect($validated)->except(['status', 'progress'])->all());
+        $task->fill(collect($validated)->except(['status', 'progress', 'act_seconds'])->all());
+
+        if (array_key_exists('act_seconds', $validated)) {
+            $task->setLoggedSeconds((int) $validated['act_seconds']);
+        }
 
         if (array_key_exists('progress', $validated)) {
             $task->applyProgress((float) $validated['progress']);

@@ -1,6 +1,6 @@
 <x-axis.drawer id="drawer-task-edit" mode="edit" icon="fa-pen-to-square" size="lg"
                breadcrumb="Tasks" title="Edit task"
-               description="Change any detail of this task. The timer and issue notes stay as they are."
+               description="Change any detail of this task, including the time logged. Issue notes stay as they are."
                submit="handleUpdateTask(event)">
     <x-axis.drawer.section title="Task">
         <x-axis.drawer.field label="Task name" for="edit-task-name" name="name" required span="full">
@@ -46,6 +46,10 @@
         <x-axis.drawer.field label="Effort: estimated work hours" for="edit-task-est" name="est_hours" span="full"
                              hint="Hours of actual work, not calendar time. Compared with the task's timer.">
             <input type="number" id="edit-task-est" min="0" step="0.5" class="axis-input sm:max-w-[200px]">
+        </x-axis.drawer.field>
+        <x-axis.drawer.field label="Actual time" for="edit-task-actual" name="act_seconds" span="full"
+                             hint="Time logged so far as HH:MM:SS (or 1h 30m). A running timer carries on from the value you set.">
+            <input type="text" id="edit-task-actual" inputmode="numeric" autocomplete="off" placeholder="00:00:00" class="axis-input sm:max-w-[200px] font-mono">
         </x-axis.drawer.field>
     </x-axis.drawer.section>
 </x-axis.drawer>

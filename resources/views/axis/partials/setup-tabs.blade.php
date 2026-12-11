@@ -35,12 +35,12 @@
         @endif
     </div>
 
-    <nav class="flex items-center gap-6 border-b border-white/[0.08] overflow-x-auto" aria-label="Set Up sections">
+    <nav class="flex items-center gap-1 border-b border-white/[0.08] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Set Up sections">
         @foreach ($setupTabs as [$tabKey, $tabLabel, $tabPage])
             <button type="button" id="setup-tab-{{ $setupTab }}-{{ $tabKey }}" onclick="switchPage('{{ $tabPage }}')"
                 @if ($setupTab === $tabKey) aria-current="page" @endif
                 @class([
-                    '-mb-px border-b-2 px-0.5 pb-2.5 text-sm font-semibold whitespace-nowrap transition-colors',
+                    '-mb-px inline-flex min-h-[44px] items-center rounded-t-lg border-b-2 px-4 text-sm font-semibold whitespace-nowrap transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400',
                     'border-sky-400 text-white' => $setupTab === $tabKey,
                     'border-transparent text-slate-400 hover:text-slate-200 hover:border-white/20' => $setupTab !== $tabKey,
                 ])>{{ $tabLabel }}</button>

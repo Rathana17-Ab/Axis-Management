@@ -12,7 +12,7 @@
                     View all projects <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow" aria-hidden="true"></i>
                 </button>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto overflow-y-hidden">
                 <table class="w-full table-fixed ent-table text-left border-collapse">
                     <colgroup><col><col class="w-36"><col class="w-24"><col class="w-28"></colgroup>
                     <thead>
@@ -38,7 +38,7 @@
                     View all products <i class="fa-solid fa-arrow-right text-[10px] axis-link-arrow" aria-hidden="true"></i>
                 </button>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto overflow-y-hidden">
                 <table class="w-full table-fixed ent-table text-left border-collapse">
                     <colgroup><col><col class="w-32"><col class="w-36"><col class="w-28"></colgroup>
                     <thead>

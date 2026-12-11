@@ -904,3 +904,33 @@ describe('main task requirement', function () {
         expect($module->tasks()->count())->toBe(0);
     });
 });
+
+describe('actual time', function () {
+    it('lets the logged time be set by hand', function () {
+        $task = ProjectTask::factory()->create(['act_seconds' => 100]);
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['act_seconds' => 5400])
+            ->assertOk()
+            ->assertJsonPath('data.actSeconds', 5400);
+
+        expect($task->fresh()->act_seconds)->toBe(5400);
+    });
+
+    it('keeps a running timer going from the time that was set', function () {
+        $task = ProjectTask::factory()->create(['act_seconds' => 100, 'is_running' => true, 'timer_started_at' => now()->subHours(3)]);
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['act_seconds' => 7200])->assertOk();
+
+        $task->refresh();
+        expect($task->is_running)->toBeTrue()
+            ->and($task->liveActSeconds())->toBeBetween(7200, 7210);
+    });
+
+    it('rejects a negative actual time', function () {
+        $task = ProjectTask::factory()->create();
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['act_seconds' => -5])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('act_seconds');
+    });
+});

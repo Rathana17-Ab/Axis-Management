@@ -163,7 +163,14 @@ Assigned by')
 it('writes the report format grouped by department and person', function () {
     $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-09']);
     $module = Module::factory()->create(['name' => 'Axis Hotel PMS']);
-    $task = ProjectTask::factory()->for($module)->create(['name' => 'Production Testing', 'description' => "* Departure and checkout\n* Reporting"]);
+    $leader = User::factory()->leader()->create(['name' => 'Sopheak']);
+    $task = ProjectTask::factory()->for($module)->create([
+        'name' => 'Production Testing',
+        'description' => "* Departure and checkout\n* Reporting",
+        'priority' => TaskPriority::Medium,
+        'deadline' => '2026-12-12',
+        'assigned_by_id' => $leader->id,
+    ]);
     $thida = User::factory()->create(['name' => 'Thida', 'department' => 'ERP & Website']);
     $sales = User::factory()->create(['name' => 'Dara', 'department' => 'Sales']);
 
@@ -179,7 +186,7 @@ it('writes the report format grouped by department and person', function () {
     $text = $plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT);
 
     expect($text)->toStartWith("Dear Madam please check:\nERP & Website team on")
-        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n  - Departure and checkout\n  - Reporting")
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n  - Assigned by: Sopheak\n  - Priority: Medium\n  - Due: 12 Dec\n  - Description: Departure and checkout\n  - Reporting")
         ->toContain("Marketing team on 09-Dec-2026\n\n1. Dara\n• Follow up leads\n  - Call the hotels")
         ->toEndWith('Thank you');
 });
@@ -208,4 +215,18 @@ it('posts a message edited in the preview as typed, escaped for Telegram', funct
     SendDailyPlanToTelegram::dispatchSync($plan, DailyPlan::SCOPE_REPORT, null, "Dear bong\nR&D team <ok>");
 
     Http::assertSent(fn (Request $request): bool => $request['text'] === "Dear bong\nR&amp;D team &lt;ok&gt;");
+});
+
+it('does not post anything when the plan item it was queued for no longer exists', function () {
+    Http::fake();
+    $plan = plannedDay();
+    $staleItemId = $plan->items()->firstOrFail()->id;
+    $plan->items()->delete();
+
+    SendDailyPlanToTelegram::dispatchSync($plan, DailyPlan::SCOPE_ALL, $staleItemId);
+
+    Http::assertNothingSent();
+    expect($plan->fresh())
+        ->telegram_status->toBe(TelegramDeliveryStatus::Failed)
+        ->telegram_error->toBe('That plan was changed before it was sent. Send it again.');
 });

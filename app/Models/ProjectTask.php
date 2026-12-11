@@ -160,6 +160,18 @@ class ProjectTask extends Model
     }
 
     /**
+     * Replace the logged time with a hand-entered value. A running chronometer carries on counting from it.
+     */
+    public function setLoggedSeconds(int $seconds): void
+    {
+        $this->act_seconds = max(0, $seconds);
+
+        if ($this->is_running) {
+            $this->timer_started_at = now();
+        }
+    }
+
+    /**
      * Stop the chronometer and clear all logged time.
      */
     public function resetTimer(): void

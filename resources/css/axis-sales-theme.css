@@ -1873,6 +1873,24 @@ div.axis-selecting > [data-select-id][data-selected]::before {
     border-radius: 12px;
     background: var(--sales-glass2);
 }
+/* The same soft corner glow as the other figure cards, one accent colour per tile. */
+.axis-task-detail-meta > div { position: relative; overflow: hidden; }
+.axis-task-detail-meta > div:nth-child(1) { --kpi-rgb: 56, 189, 248; }
+.axis-task-detail-meta > div:nth-child(2) { --kpi-rgb: 52, 211, 153; }
+.axis-task-detail-meta > div:nth-child(3) { --kpi-rgb: 167, 139, 250; }
+.axis-task-detail-meta > div:nth-child(4) { --kpi-rgb: 251, 191, 36; }
+.axis-task-detail-meta > div:nth-child(5) { --kpi-rgb: 34, 211, 238; }
+.axis-task-detail-meta > div::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 70%;
+    height: 100%;
+    background: radial-gradient(ellipse at top right, rgba(var(--kpi-rgb), 0.24) 0%, rgba(var(--kpi-rgb), 0.07) 45%, transparent 72%);
+    pointer-events: none;
+}
+.axis-task-detail-meta > div > * { position: relative; z-index: 1; }
 .axis-task-detail-meta dt { display: flex; align-items: center; gap: 6px; }
 .axis-task-detail-meta dt i { width: 12px; font-size: 11px; text-align: center; color: #7dd3fc; }
 .axis-task-detail-meta dd { overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }

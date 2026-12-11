@@ -1,7 +1,7 @@
 <x-axis.drawer id="modal-report" mode="create" icon="fa-file-lines" size="lg"
                breadcrumb="Reports" title="New report"
                description="Share structured progress, test cases, pages tested and blockers."
-               submit="handleSaveReport(event)" submit-label="Send report" busy-label="Sending…">
+               submit="handleSaveReport(event)" submit-label="Save report" busy-label="Saving…">
     <input type="hidden" id="rep-modal-id" value="">
 
     <x-slot:toolbar>
@@ -137,8 +137,7 @@
                     <span>Save &amp; send to Telegram</span>
                 </button>
                 <button type="submit" class="btn-primary-glass px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5" data-drawer-submit>
-                    <i class="fa-solid fa-paper-plane text-[10px]"></i>
-                    <span data-drawer-submit-label>Send report</span>
+                    <span data-drawer-submit-label>Save report</span>
                 </button>
             </div>
         </div>

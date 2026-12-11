@@ -234,7 +234,8 @@ class DailyPlan extends Model
     }
 
     /**
-     * The report lines of one row: "• Product : name", then its sub tasks.
+     * The report lines of one row: "• Product : name", then its details. A task carries the same details as when it is sent on its own
+     * (who assigned it, priority, due date and description); a plan written in the Daily Plan lists its sub tasks.
      *
      * @return list<string>
      */
@@ -245,14 +246,27 @@ class DailyPlan extends Model
         $name = trim((string) ($task?->name ?? $item->title));
         $lines = ['• '.(filled($product) ? $product.' : ' : '').$name];
 
-        $subTasks = $task !== null
-            ? collect(preg_split('/\R/u', (string) $task->description) ?: [])
-                ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($line))))
-                ->filter()->values()->all()
-            : $this->otherTasks($item);
+        if ($task === null) {
+            foreach ($this->otherTasks($item) as $subTask) {
+                $lines[] = '  - '.$subTask;
+            }
 
-        foreach ($subTasks as $subTask) {
-            $lines[] = '  - '.$subTask;
+            return $lines;
+        }
+
+        $lines[] = '  - Assigned by: '.($task->assignedBy?->name ?? 'Not recorded');
+        $lines[] = '  - Priority: '.$task->priority->value;
+
+        if ($task->deadline !== null) {
+            $lines[] = '  - Due: '.$task->deadline->format('j M');
+        }
+
+        $descriptionLines = collect(preg_split('/\R/u', (string) $task->description) ?: [])
+            ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($line))))
+            ->filter()->values()->all();
+
+        foreach ($descriptionLines as $index => $descriptionLine) {
+            $lines[] = '  - '.($index === 0 ? 'Description: ' : '').$descriptionLine;
         }
 
         return $lines;
