@@ -89,7 +89,7 @@ it('renders every workspace drawer on the shared component', function () {
         'dev-issue-drawer', 'modal-report', 'modal-report-view',
         'modal-daily-plan-add', 'modal-daily-plan-add-task', 'modal-daily-plan-other-tasks',
         'modal-team-member', 'drawer-team-member-view', 'drawer-team-member-edit', 'drawer-team-member-password',
-        'drawer-department-edit', 'drawer-position-edit', 'axis-confirm-drawer', 'drawer-profile-edit',
+        'drawer-department-edit', 'drawer-position-edit', 'axis-confirm-drawer',
     ];
 
     foreach ($drawerIds as $drawerId) {

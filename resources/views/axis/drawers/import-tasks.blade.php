@@ -53,7 +53,7 @@
 
             <div class="max-w-full overflow-x-auto rounded-lg border border-slate-700/70" role="region"
                  aria-label="Editable task import preview" tabindex="0">
-                <table class="min-w-[1180px] w-full border-collapse text-left text-xs">
+                <table class="min-w-[1300px] w-full border-collapse text-left text-xs">
                     <thead class="bg-slate-800/80 text-slate-300">
                         <tr>
                             <th scope="col" class="px-3 py-2 font-semibold">Task name</th>
@@ -66,6 +66,7 @@
                             <th scope="col" class="px-3 py-2 font-semibold">Start date</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Deadline</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Hours</th>
+                            <th scope="col" class="px-3 py-2 font-semibold">Actual Time</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Issue note</th>
                             <th scope="col" class="px-3 py-2 font-semibold"><span class="sr-only">Remove</span></th>
                         </tr>

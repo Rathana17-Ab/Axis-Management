@@ -6,6 +6,10 @@
                     <!-- Page heading & metadata pills -->
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div class="space-y-3">
+                            <button type="button" onclick="switchPage('setup')" class="axis-hero-back">
+                                <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
+                                <span>Back to Set Up</span>
+                            </button>
                             <div>
                                 <div class="relative z-40 inline-block">
                                     <h1 class="text-3xl font-bold text-white tracking-tight">
@@ -43,9 +47,9 @@
                                     <span>New product</span>
                                 </button>
                             @endif
-                            <button type="button" id="products-back-to-overview" onclick="switchPage('setup')" class="btn-glass px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-arrow-left text-[10px]" aria-hidden="true"></i>
-                                <span>View Overview</span>
+                            <button type="button" id="products-back-to-overview" onclick="switchPage('projects')" class="btn-glass px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                <span>All projects</span>
                             </button>
                         </div>
                     </div>

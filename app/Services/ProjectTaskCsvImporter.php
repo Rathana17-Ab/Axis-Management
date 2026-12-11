@@ -36,8 +36,14 @@ class ProjectTaskCsvImporter
         'start_date',
         'deadline',
         'est_hours',
+        'actual_time',
         'issue_note',
     ];
+
+    /**
+     * Words that may surround a column's real name without changing its meaning ("Task Deadline Date").
+     */
+    private const FILLER_WORDS = ['task', 'tasks', 'the', 'of', 'date', 'dates', 'time', 'name', 'field', 'column', 'col', 'by', 'for', 'a', 'an', 'item'];
 
     private const MAX_ROWS = 5000;
 
@@ -49,8 +55,9 @@ class ProjectTaskCsvImporter
         'name' => [
             'name', 'task name', 'task title', 'title', 'task', 'tasks', 'activity', 'to do', 'todo',
             'subject', 'work item', 'work item name', 'action item', 'summary', 'item', 'story', 'ticket', 'feature', 'deliverable', 'work',
+            'job', 'job name', 'activity name', 'topic', 'objective',
         ],
-        'description' => ['description', 'task description', 'details', 'detail', 'task details', 'remark', 'remarks'],
+        'description' => ['description', 'task description', 'details', 'detail', 'task details', 'remark', 'remarks', 'desc', 'descriptions', 'information', 'info', 'explanation', 'scope', 'specification'],
         'issue_note' => [
             'issue_note', 'issue note', 'issue notes', 'issues', 'issue', 'dev note', 'dev notes', 'developer note', 'developer notes',
             'note', 'notes', 'comment', 'comments', 'problem', 'problems', 'bug', 'bugs', 'blocker', 'blockers', 'encountered',
@@ -58,20 +65,36 @@ class ProjectTaskCsvImporter
         'assignee_email' => [
             'assignee_email', 'assignee email', 'assignee', 'assignee name', 'employee', 'employee name',
             'handler', 'handler name', 'owner', 'assigned to', 'assigned to email', 'assigned employee',
-            'developer', 'resource',
+            'developer', 'resource', 'assigned', 'assign to', 'assigned person', 'responsible', 'person in charge', 'pic', 'staff', 'member',
+            'team member', 'engineer', 'programmer', 'worker', 'doer', 'dev',
         ],
         'assigned_by_email' => [
             'assigned_by_email', 'assigned by email', 'assigned by', 'assigned by name', 'assigner',
-            'leader', 'lead', 'created by', 'manager', 'requester', 'reporter', 'assigner name',
+            'leader', 'lead', 'created by', 'manager', 'requester', 'reporter', 'assigner name', 'assign by', 'assigned from', 'given by',
+            'delegated by', 'supervisor', 'requested by', 'task leader', 'team lead', 'team leader',
         ],
-        'priority' => ['priority', 'task priority', 'importance', 'urgency'],
-        'status' => ['status', 'task status', 'work status', 'state', 'stage'],
-        'progress' => ['progress', 'progress %', 'progress percent', 'completion', 'completion %', 'percent complete', 'percent', 'complete', 'done'],
-        'start_date' => ['start_date', 'start date', 'start', 'started on', 'begin date', 'begin', 'from'],
-        'deadline' => ['deadline', 'due date', 'due', 'end date', 'end', 'target date', 'finish date', 'finish'],
+        'priority' => ['priority', 'task priority', 'importance', 'urgency', 'prio', 'priority level'],
+        'status' => ['status', 'task status', 'work status', 'state', 'stage', 'task state', 'current status', 'progress status', 'condition', 'phase'],
+        'progress' => ['progress', 'progress %', 'progress percent', 'completion', 'completion %', 'percent complete', 'percent', 'complete', 'done',
+            'percentage', 'pct', 'percent done', 'progress percentage',
+        ],
+        'start_date' => [
+            'start_date', 'start date', 'start', 'started on', 'begin date', 'begin', 'from', 'start day', 'starting date', 'begin on',
+            'planned start', 'kick off', 'kickoff', 'commence', 'commencement date', 'date started',
+        ],
+        'deadline' => [
+            'deadline', 'due date', 'due', 'end date', 'end', 'target date', 'finish date', 'finish', 'dead line', 'due on', 'end day',
+            'ending date', 'planned end', 'completion date', 'delivery date', 'target', 'eta', 'expected date', 'finish on',
+        ],
         'est_hours' => [
             'est_hours', 'est hours', 'estimated hours', 'hours', 'hours estimate', 'time estimate',
-            'estimated time', 'estimate hours',
+            'estimated time', 'estimate hours', 'est', 'estimate', 'estimated', 'estimation', 'planned hours', 'plan hours',
+            'budget hours', 'allocated hours', 'man hours', 'manhours', 'est time', 'planned time',
+        ],
+        'actual_time' => [
+            'actual_time', 'actual time', 'actual', 'actual hours', 'act time', 'time spent', 'spent time', 'time logged', 'logged time',
+            'time tracked', 'tracked time', 'worked time', 'time worked', 'hours spent', 'spent hours', 'actual spent', 'actual duration',
+            'real time', 'time taken', 'taken time', 'timer', 'elapsed', 'elapsed time', 'working time',
         ],
     ];
 
@@ -192,23 +215,7 @@ class ProjectTaskCsvImporter
      */
     private function headerMatchCount(array $headers): int
     {
-        $aliases = $this->headerAliases();
-        $matches = [];
-
-        foreach ($headers as $index => $header) {
-            $header = trim((string) $header);
-            if ($index === 0) {
-                $header = preg_replace('/^\xEF\xBB\xBF/', '', $header) ?? $header;
-            }
-
-            $canonicalHeader = $aliases[$this->normalizeHeader($header)] ?? null;
-
-            if ($canonicalHeader !== null) {
-                $matches[$canonicalHeader] = true;
-            }
-        }
-
-        return count($matches);
+        return count(array_unique($this->mapHeaders($headers)));
     }
 
     /**
@@ -239,7 +246,14 @@ class ProjectTaskCsvImporter
             [$headerIndex, $headerMap] = $this->guessHeaderRow($sheetRows);
         }
 
-        $headerMap = $this->inferUnmappedColumns(array_slice($sheetRows, $headerIndex + 1), $headerMap);
+        $bodyRows = array_slice($sheetRows, $headerIndex + 1);
+
+        // With no readable headers the first column is assumed to be the name, unless it is only a row number.
+        if ($headerMap === [0 => 'name'] && $this->looksLikeRunningNumber(array_values(array_filter(array_column($bodyRows, 0), 'is_scalar')))) {
+            $headerMap = [];
+        }
+
+        $headerMap = $this->inferUnmappedColumns($bodyRows, $headerMap);
 
         $rows = [];
 
@@ -294,7 +308,7 @@ class ProjectTaskCsvImporter
         $columnCount = max(array_map('count', array_slice($bodyRows, 0, 200)));
         $people = $this->activePeopleKeys();
         $claimed = array_flip($headerMap);
-        $found = ['status' => [], 'priority' => [], 'progress' => [], 'date' => [], 'person' => [], 'hours' => [], 'text' => []];
+        $found = ['status' => [], 'priority' => [], 'progress' => [], 'date' => [], 'person' => [], 'hours' => [], 'clock' => [], 'number' => [], 'text' => []];
 
         for ($column = 0; $column < $columnCount; $column++) {
             if (isset($headerMap[$column])) {
@@ -324,12 +338,16 @@ class ProjectTaskCsvImporter
                 $found['priority'][] = $column;
             } elseif ($share(fn ($v): bool => preg_match('/^\d+(\.\d+)?\s*%$/', $text($v)) === 1) >= 0.6) {
                 $found['progress'][] = $column;
+            } elseif ($share(fn ($v): bool => preg_match('/^\d+:\d{2}(:\d{2})?$/', $text($v)) === 1) >= 0.6) {
+                $found['clock'][] = $column;
             } elseif ($share(fn ($v): bool => $this->looksLikeDate($v)) >= 0.6) {
                 $found['date'][] = $column;
-            } elseif ($share(fn ($v): bool => isset($people[$this->personKey($v)])) >= 0.5) {
+            } elseif ($share(fn ($v): bool => isset($people[$this->personKey($v)]) || filter_var($text($v), FILTER_VALIDATE_EMAIL) !== false) >= 0.5) {
                 $found['person'][] = $column;
             } elseif ($share(fn ($v): bool => preg_match('/^\d+(\.\d+)?\s*(hours?|hrs?|h)$/i', $text($v)) === 1) >= 0.8) {
                 $found['hours'][] = $column;
+            } elseif ($share(fn ($v): bool => is_numeric($text($v)) && (float) $text($v) >= 0 && (float) $text($v) <= 999) >= 0.8 && ! $this->looksLikeRunningNumber($values)) {
+                $found['number'][$column] = $values;
             } else {
                 $found['text'][$column] = array_sum(array_map(static fn ($v): int => mb_strlen((string) $v), $values)) / count($values);
             }
@@ -354,8 +372,27 @@ class ProjectTaskCsvImporter
             $assign('progress', $column);
         }
 
-        foreach ($found['hours'] as $column) {
-            $assign('est_hours', $column);
+        // Clock-style values (1:30:00) are logged time; "4h" style columns are the estimate first, then the actual time.
+        foreach ($found['clock'] as $column) {
+            $assign('actual_time', $column);
+        }
+
+        foreach ($found['hours'] as $position => $column) {
+            $assign($position === 0 && ! isset($claimed['est_hours']) ? 'est_hours' : 'actual_time', $column);
+        }
+
+        // A bare number column is a progress figure when it looks like percentages (steps of 5 reaching 0 or 100), otherwise hours.
+        foreach ($found['number'] as $column => $values) {
+            $numbers = array_map('floatval', $values);
+            $looksLikePercent = max($numbers) <= 100
+                && array_filter($numbers, static fn (float $n): bool => fmod($n, 5.0) !== 0.0) === []
+                && (in_array(100.0, $numbers, true) || in_array(0.0, $numbers, true));
+
+            if ($looksLikePercent && ! isset($claimed['progress'])) {
+                $assign('progress', $column);
+            } else {
+                $assign(isset($claimed['est_hours']) ? 'actual_time' : 'est_hours', $column);
+            }
         }
 
         foreach ($found['date'] as $position => $column) {
@@ -378,6 +415,29 @@ class ProjectTaskCsvImporter
         }
 
         return $headerMap;
+    }
+
+    /**
+     * A column of whole numbers that only counts up (1, 2, 3 …) is a row number or ID, not hours or progress.
+     *
+     * @param  list<mixed>  $values
+     */
+    private function looksLikeRunningNumber(array $values): bool
+    {
+        if (count($values) < 3) {
+            return false;
+        }
+
+        $numbers = array_map('floatval', $values);
+
+        return count(array_unique($numbers)) === count($numbers)
+            && array_filter($numbers, static fn (float $n): bool => floor($n) !== $n) === []
+            && $numbers === array_values(array_unique($numbers))
+            && $numbers === (static function (array $sorted): array {
+                sort($sorted);
+
+                return $sorted;
+            })($numbers);
     }
 
     /**
@@ -508,8 +568,7 @@ class ProjectTaskCsvImporter
     private function mapHeaders(array $headers): array
     {
         $aliases = $this->headerAliases();
-
-        $mappedHeaders = [];
+        $normalizedHeaders = [];
 
         foreach ($headers as $index => $header) {
             $header = trim((string) $header);
@@ -517,14 +576,128 @@ class ProjectTaskCsvImporter
                 $header = preg_replace('/^\xEF\xBB\xBF/', '', $header) ?? $header;
             }
 
-            $normalizedHeader = $this->normalizeHeader($header);
+            $normalizedHeaders[$index] = $this->normalizeHeader($header);
+        }
 
+        $mappedHeaders = [];
+
+        foreach ($normalizedHeaders as $index => $normalizedHeader) {
             if (isset($aliases[$normalizedHeader])) {
                 $mappedHeaders[$index] = $aliases[$normalizedHeader];
             }
         }
 
+        // Headers that are not an exact known name are matched by sound-alike: spacing, case, typos and extra words.
+        $claimed = array_flip($mappedHeaders);
+
+        foreach ($normalizedHeaders as $index => $normalizedHeader) {
+            if (isset($mappedHeaders[$index]) || $normalizedHeader === '') {
+                continue;
+            }
+
+            $field = $this->guessHeaderField($normalizedHeader);
+
+            if ($field !== null && ! isset($claimed[$field])) {
+                $mappedHeaders[$index] = $field;
+                $claimed[$field] = true;
+            }
+        }
+
+        ksort($mappedHeaders);
+
         return $mappedHeaders;
+    }
+
+    /**
+     * Best guess for a header that is not an exact alias: the same letters with different spacing ("Dead Line"),
+     * a small typo or swapped letters ("Prioirty"), or the known name plus harmless words ("Task Deadline Date").
+     * Returns null when nothing is close enough or two different columns are equally close.
+     */
+    private function guessHeaderField(string $normalizedHeader): ?string
+    {
+        $compact = str_replace('_', '', $normalizedHeader);
+
+        if (strlen($compact) < 4) {
+            return null;
+        }
+
+        $headerTokens = explode('_', $normalizedHeader);
+        $scores = [];
+
+        foreach (self::HEADER_ALIASES as $field => $names) {
+            foreach ($names as $name) {
+                $alias = $this->normalizeHeader($name);
+                $aliasCompact = str_replace('_', '', $alias);
+                $score = null;
+
+                if ($compact === $aliasCompact) {
+                    $score = 0.0;
+                } elseif (strlen($aliasCompact) >= 4 && abs(strlen($compact) - strlen($aliasCompact)) <= 2) {
+                    $distance = $this->editDistance($compact, $aliasCompact);
+
+                    if ($distance <= max(1, intdiv(strlen($aliasCompact), 5))) {
+                        $score = (float) $distance;
+                    }
+                }
+
+                if ($score === null && $field !== 'name' && strlen($aliasCompact) >= 5) {
+                    $aliasTokens = explode('_', $alias);
+
+                    if (array_diff($aliasTokens, $headerTokens) === [] && array_diff(array_diff($headerTokens, $aliasTokens), self::FILLER_WORDS) === []) {
+                        $score = 1.5;
+                    }
+                }
+
+                if ($score !== null && $score < ($scores[$field] ?? INF)) {
+                    $scores[$field] = $score;
+                }
+            }
+        }
+
+        if ($scores === []) {
+            return null;
+        }
+
+        asort($scores);
+        $fields = array_keys($scores);
+        $best = $scores[$fields[0]];
+
+        if (isset($fields[1]) && $scores[$fields[1]] === $best) {
+            return null;
+        }
+
+        return $fields[0];
+    }
+
+    /**
+     * Edit distance in which swapping two neighbouring letters counts as one change.
+     */
+    private function editDistance(string $a, string $b): int
+    {
+        $lengthA = strlen($a);
+        $lengthB = strlen($b);
+        $table = [];
+
+        for ($i = 0; $i <= $lengthA; $i++) {
+            $table[$i][0] = $i;
+        }
+
+        for ($j = 0; $j <= $lengthB; $j++) {
+            $table[0][$j] = $j;
+        }
+
+        for ($i = 1; $i <= $lengthA; $i++) {
+            for ($j = 1; $j <= $lengthB; $j++) {
+                $cost = $a[$i - 1] === $b[$j - 1] ? 0 : 1;
+                $table[$i][$j] = min($table[$i - 1][$j] + 1, $table[$i][$j - 1] + 1, $table[$i - 1][$j - 1] + $cost);
+
+                if ($i > 1 && $j > 1 && $a[$i - 1] === $b[$j - 2] && $a[$i - 2] === $b[$j - 1]) {
+                    $table[$i][$j] = min($table[$i][$j], $table[$i - 2][$j - 2] + 1);
+                }
+            }
+        }
+
+        return $table[$lengthA][$lengthB];
     }
 
     /**
@@ -686,6 +859,7 @@ class ProjectTaskCsvImporter
                     'emp_id' => $row['assignee']?->id,
                     'assigned_by_id' => $row['assignedBy']?->id,
                     'est_hours' => filled($data['est_hours'] ?? null) ? (float) $data['est_hours'] : 8,
+                    'act_seconds' => filled($data['actual_time'] ?? null) ? (int) $data['actual_time'] : 0,
                     'sort_order' => $nextSortOrder++,
                 ]);
 
@@ -767,6 +941,16 @@ class ProjectTaskCsvImporter
                 $data['est_hours'] = $this->parseHours((string) $data['est_hours']);
             }
 
+            if (filled($data['actual_time'] ?? null)) {
+                $seconds = $this->parseActualSeconds((string) $data['actual_time']);
+
+                if ($seconds === null) {
+                    $this->warnings[] = "Row {$row['line']}: actual time \"{$data['actual_time']}\" is not a time, so it was left empty.";
+                }
+
+                $data['actual_time'] = $seconds === null ? null : (string) $seconds;
+            }
+
             $cleanRows[] = ['line' => $row['line'], 'data' => $data];
         }
 
@@ -797,6 +981,28 @@ class ProjectTaskCsvImporter
 
         if (preg_match('/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/', $value, $parts) === 1) {
             return (string) round(((int) $parts[1]) + ((int) $parts[2]) / 60 + ((int) ($parts[3] ?? 0)) / 3600, 2);
+        }
+
+        return null;
+    }
+
+    /**
+     * Accepts "1:00:03" or "1:30" (hours:minutes), "2h", "45m", "1h 30m" or a plain number of hours and returns whole seconds, or null when unreadable.
+     */
+    private function parseActualSeconds(string $value): ?int
+    {
+        $value = trim($value);
+
+        if (is_numeric($value)) {
+            return (int) round(max(0, min(999999, (float) $value)) * 3600);
+        }
+
+        if (preg_match('/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/', $value, $parts) === 1) {
+            return ((int) $parts[1]) * 3600 + ((int) $parts[2]) * 60 + (int) ($parts[3] ?? 0);
+        }
+
+        if (preg_match('/^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/i', $value, $parts) === 1 && ($parts[1] ?? '').($parts[2] ?? '') !== '') {
+            return (int) round(((float) ($parts[1] ?? 0)) * 3600 + ((int) ($parts[2] ?? 0)) * 60);
         }
 
         return null;

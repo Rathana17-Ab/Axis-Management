@@ -1203,6 +1203,12 @@ window.switchPage = function(pageId, history = true) {
         if (typeof showToast === 'function') showToast('Create a project and a product first, then add tasks to it.');
         pageId = 'projects';
     }
+    // Coming into the products list with no project picked: start on the first project so the title names it.
+    // "All projects" stays one tap away in the title's switcher.
+    if (pageId === 'modules' && activePageId !== 'modules' && axisProjects.length > 0) {
+        const projectFilter = document.getElementById('flt-project');
+        if (projectFilter && (projectFilter.value || 'all') === 'all') projectFilter.value = String(axisProjects[0].id);
+    }
     const allPages = document.querySelectorAll('.app-page');
     allPages.forEach(p => p.classList.remove('active-page'));
 
@@ -1217,7 +1223,7 @@ window.switchPage = function(pageId, history = true) {
     });
     const reportType = document.getElementById('rep-type-filter')?.value;
     // Pages that have no menu item of their own keep their parent item lit: a main task's task list belongs to Main Task.
-    const NAV_PARENT = { team: 'setup', 'task-detail': 'dashboard' };
+    const NAV_PARENT = { team: 'setup', projects: 'setup', modules: 'setup', 'task-detail': 'dashboard' };
     const activeNavId = pageId === 'reports' && ['Daily', 'Weekly'].includes(reportType)
         ? `nav-${reportType.toLowerCase()}-report`
         : 'nav-' + (NAV_PARENT[pageId] || pageId);
@@ -4377,13 +4383,13 @@ function avatarTeamTriggerHtml(names, innerHtml) {
     return `<button type="button" class="axis-team-trigger flex items-center" data-team="${escapeHtml(JSON.stringify(names))}" onclick="event.stopPropagation(); toggleTeamPopover(this)" onkeydown="event.stopPropagation()" aria-haspopup="dialog" aria-expanded="false" aria-label="Show who is on the team (${names.length})">${innerHtml}</button>`;
 }
 
-/** The team as one grey person icon with "+N" for everyone else; touching it shows the names. */
-function avatarStackHtml(names) {
+/** The team as a stack of round avatars (photo or initials) with "+N" for the rest; touching it shows the names. */
+function avatarStackHtml(names, max = TEAM_PREVIEW_LIMIT) {
     if (!names.length) return '<span class="text-xs text-slate-500 whitespace-nowrap">No one yet</span>';
-    const others = names.length - 1;
+    const shown = names.slice(0, max);
     return avatarTeamTriggerHtml(names, `
-        <span class="axis-team-icon" title="${names.length} ${names.length === 1 ? 'person' : 'people'}"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
-        ${others > 0 ? `<span class="axis-team-more">+${others}</span>` : ''}`);
+        ${shown.map(n => `<span class="-ml-1.5 first:ml-0 inline-flex rounded-full ring-2 ring-[#0D2650]" title="${escapeHtml(n)}">${personAvatarHtml(n, null, 'w-6 h-6')}</span>`).join('')}
+        ${names.length > max ? `<span class="w-6 h-6 -ml-1.5 rounded-full ring-2 ring-[#0D2650] bg-white/10 text-slate-300 text-[10px] font-semibold inline-flex items-center justify-center">+${names.length - max}</span>` : ''}`);
 }
 
 const shortDate = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -5380,8 +5386,11 @@ function renderProductsOverall(mods) {
     };
     const legend = parts => '<div class="axis-overall__legend">' + parts.map(part =>
         '<span>' + (part.color ? '<i style="background:' + part.color + '" aria-hidden="true"></i>' : '') + part.text + '</span>').join('') + '</div>';
-    const item = (label, value, barParts, legendParts) => '<div class="axis-overall__item ent-card"><dt class="axis-overall__label">' + label + '</dt>'
-        + '<dd class="axis-overall__value">' + value + '</dd>' + bar(barParts) + legend(legendParts) + '</div>';
+    // Same card look and accent colours as the Projects page figures (axis-kpi): title with an icon tile, then the value.
+    const item = (accent, icon, label, value, barParts, legendParts) => '<div class="axis-overall__item axis-kpi axis-kpi--' + accent + '">'
+        + '<div class="flex items-start justify-between gap-3"><dt class="axis-kpi__title">' + label + '</dt>'
+        + '<span class="axis-kpi__icon" aria-hidden="true"><i class="fa-solid ' + icon + '"></i></span></div>'
+        + '<dd class="axis-overall__value axis-kpi__value">' + value + '</dd>' + bar(barParts) + legend(legendParts) + '</div>';
 
     const waitingProducts = mods.length - productsRunning - productsDone;
     const waitingTasks = tasks.length - tasksDone - tasksRunning;
@@ -5391,16 +5400,16 @@ function renderProductsOverall(mods) {
     const mainRunning = countOf(scopedMainTasks, 'Processing');
     const mainWaiting = scopedMainTasks.length - mainDone - mainRunning;
     box.innerHTML = [
-        item('Products', mods.length,
+        item('cyan', 'fa-cubes', 'Products', mods.length,
             [{ n: productsRunning, color: BLUE }, { n: productsDone, color: GREEN }, { n: waitingProducts, color: AMBER }],
             [{ color: BLUE, text: productsRunning + ' processing' }, { color: GREEN, text: productsDone + ' finished' }, { color: AMBER, text: waitingProducts + ' not started' }]),
-        item('Main tasks done', mainDone + '<span class="axis-overall__total"> / ' + scopedMainTasks.length + '</span>',
+        item('emerald', 'fa-list-check', 'Main tasks done', mainDone + '<span class="axis-overall__total"> / ' + scopedMainTasks.length + '</span>',
             [{ n: mainDone, color: GREEN }, { n: mainRunning, color: BLUE }, { n: mainWaiting, color: AMBER }],
             [{ color: GREEN, text: mainDone + ' finished' }, { color: BLUE, text: mainRunning + ' processing' }, { color: AMBER, text: mainWaiting + ' not started' }, { text: 'Tasks ' + tasksDone + ' / ' + tasks.length + ' done' }]),
-        item('Progress', progress + '%',
+        item('violet', 'fa-chart-line', 'Progress', progress + '%',
             [{ n: progress, color: 'var(--axis-overall-accent, ' + BLUE + ')' }, { n: 100 - progress, color: TRACK }],
             [{ text: 'Average of the products' }, { text: 'Lowest ' + (perProduct.length ? Math.min(...perProduct) : 0) + '%' }, { text: 'Highest ' + (perProduct.length ? Math.max(...perProduct) : 0) + '%' }]),
-        item('Open issues', openIssues,
+        item('amber', 'fa-bug', 'Open issues', openIssues,
             [{ n: openIssues, color: AMBER }, { n: issues.length - openIssues, color: GREEN }],
             issues.length === 0
                 ? [{ text: 'No issues logged' }]
@@ -6421,6 +6430,7 @@ const TASK_IMPORT_HEADERS = [
     'start_date',
     'deadline',
     'est_hours',
+    'actual_time',
     'issue_note'
 ];
 
@@ -6435,6 +6445,7 @@ const TASK_IMPORT_FIELDS = [
     { key: 'start_date', label: 'Start date', type: 'date', width: 'min-w-36' },
     { key: 'deadline', label: 'Deadline', type: 'date', width: 'min-w-36' },
     { key: 'est_hours', label: 'Hours', type: 'text', width: 'min-w-24', placeholder: 'Hours' },
+    { key: 'actual_time', label: 'Actual Time', type: 'text', width: 'min-w-28', placeholder: 'HH:MM:SS' },
     { key: 'issue_note', label: 'Issue note', type: 'text', width: 'min-w-56', placeholder: 'Bug, blocker or note' }
 ];
 
@@ -9294,22 +9305,22 @@ window.renderReportsPage = function() {
     const kpiGrid = document.getElementById('reports-kpi-grid');
     if (kpiGrid) {
         kpiGrid.innerHTML = `
-            <div class="p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
+            <div class="axis-report-kpi axis-report-kpi--slate p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
                 <div class="text-xs font-semibold text-slate-400">Total filed</div>
                 <div class="text-lg font-bold text-white mt-1">${totalReports} reports</div>
                 <div class="text-[11px] text-slate-500 mt-0.5">${weeklyCount} weekly · ${dailyCount} daily</div>
             </div>
-            <div class="p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
+            <div class="axis-report-kpi axis-report-kpi--emerald p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
                 <div class="text-xs font-semibold text-slate-400">Total hours logged</div>
                 <div class="text-lg font-bold text-emerald-400 mt-1 font-mono">${+totalHours.toFixed(1)}h</div>
                 <div class="text-[11px] text-emerald-400 mt-0.5">Verified standups</div>
             </div>
-            <div class="p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
+            <div class="axis-report-kpi axis-report-kpi--sky p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
                 <div class="text-xs font-semibold text-slate-400">Products covered</div>
                 <div class="text-lg font-bold text-sky-400 mt-1">${uniqueModules} products</div>
                 <div class="text-[11px] text-sky-400 mt-0.5">Tested across team</div>
             </div>
-            <div class="p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
+            <div class="axis-report-kpi axis-report-kpi--indigo p-4 rounded-xl border border-white/[0.08] bg-white/[0.02]">
                 <div class="text-xs font-semibold text-slate-400">Telegram format</div>
                 <div class="text-lg font-bold text-indigo-300 mt-1">100% Ready</div>
                 <div class="text-[11px] text-indigo-300 mt-0.5">1-click copy &amp; paste</div>

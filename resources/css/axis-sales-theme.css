@@ -2323,10 +2323,40 @@ html:not(.dark) .axis-maintask__pill--edit input { color-scheme: light; }
     flex-direction: column;
     gap: 0.25rem;
     min-width: 0;
-    padding: 1.125rem 1.5rem;
 }
+/* A soft glow of the card's accent colour in its top right corner, fading out diagonally. */
+.axis-overall__item::after,
+#axis-project-kpi-strip .axis-kpi::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 70%;
+    height: 85%;
+    background: radial-gradient(ellipse at top right, rgba(var(--kpi-rgb), 0.26) 0%, rgba(var(--kpi-rgb), 0.08) 45%, transparent 72%);
+    pointer-events: none;
+}
+.axis-overall__item > *,
+#axis-project-kpi-strip .axis-kpi > * { position: relative; z-index: 1; }
+/* Reports page figures: the same corner glow, one accent colour per card. */
+.axis-report-kpi { position: relative; overflow: hidden; }
+.axis-report-kpi--slate { --kpi-rgb: 148, 163, 184; }
+.axis-report-kpi--emerald { --kpi-rgb: 52, 211, 153; }
+.axis-report-kpi--sky { --kpi-rgb: 56, 189, 248; }
+.axis-report-kpi--indigo { --kpi-rgb: 167, 139, 250; }
+.axis-report-kpi::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 70%;
+    height: 85%;
+    background: radial-gradient(ellipse at top right, rgba(var(--kpi-rgb), 0.22) 0%, rgba(var(--kpi-rgb), 0.07) 45%, transparent 72%);
+    pointer-events: none;
+}
+.axis-report-kpi > * { position: relative; z-index: 1; }
 .axis-overall__label { font-size: 0.75rem; font-weight: 500; color: #94a3b8; }
-.axis-overall__value { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; }
+.axis-overall__value { margin: 0; font-variant-numeric: tabular-nums; }
 .axis-overall__value--warn { color: #fcd34d; }
 .axis-overall__total { font-size: 0.9375rem; font-weight: 500; color: #94a3b8; }
 .axis-overall__hint { font-size: 0.6875rem; color: #94a3b8; }

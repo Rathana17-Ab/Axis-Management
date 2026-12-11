@@ -5,6 +5,10 @@
 
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pt-1">
                         <div>
+                            <button type="button" onclick="switchPage('setup')" class="axis-hero-back mb-3">
+                                <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
+                                <span>Back to Set Up</span>
+                            </button>
                             <h1 class="text-xl font-bold text-white tracking-tight">Projects</h1>
                             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">Each project groups its products. Open one to see its products, then a product to see its tasks.</p>
                         </div>
