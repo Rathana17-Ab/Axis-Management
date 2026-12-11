@@ -181,6 +181,19 @@
                                 </div>
                             </form>
 
+                            <!-- Telegram notifications -->
+                            <section class="ent-card axis-profile-card px-6 py-5" aria-labelledby="profile-telegram-heading">
+                                <h3 id="profile-telegram-heading" class="text-sm font-bold text-white">Telegram notifications</h3>
+                                <p class="axis-field__hint !mt-1">Get task, deadline, issue and report alerts as a Telegram message. They always appear in the bell and by email too.</p>
+
+                                <div class="mt-4 flex flex-wrap items-center gap-3">
+                                    <span id="telegram-link-status" class="text-sm text-slate-300">Checking…</span>
+                                    <button type="button" id="telegram-link-connect" onclick="connectTelegram()" class="btn-primary-glass hidden h-10 shrink-0 px-4 text-xs font-semibold">Connect Telegram</button>
+                                    <button type="button" id="telegram-link-disconnect" onclick="disconnectTelegram()" class="hidden h-10 shrink-0 rounded-lg border border-white/10 px-4 text-xs font-semibold text-slate-200 hover:bg-white/10">Disconnect</button>
+                                </div>
+                                <p id="telegram-link-help" class="axis-field__hint hidden"></p>
+                            </section>
+
                             <!-- Change password -->
                             <form method="POST" action="{{ route('admin.profile.password.update') }}" class="ent-card axis-profile-card px-6 py-5">
                                 @csrf

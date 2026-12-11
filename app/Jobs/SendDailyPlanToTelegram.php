@@ -4,6 +4,8 @@ namespace App\Jobs;
 
 use App\Enums\TelegramDeliveryStatus;
 use App\Models\DailyPlan;
+use App\Models\User;
+use App\Notifications\DailyPlanPosted;
 use App\Support\TelegramBot;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -104,6 +106,23 @@ class SendDailyPlanToTelegram implements ShouldQueue
         }
 
         $this->markSent((int) $response->json('result.message_id'));
+
+        if ($this->itemId === null) {
+            $this->notifyAssignees();
+        }
+    }
+
+    /**
+     * Tell each person in the plan that it was posted.
+     */
+    private function notifyAssignees(): void
+    {
+        $items = $this->dailyPlan->items()->get();
+
+        User::query()->whereIn('id', $items->pluck('user_id')->filter()->unique())->get()
+            ->each(fn (User $person) => $person->notify(
+                new DailyPlanPosted($this->dailyPlan, $items->where('user_id', $person->id)->count())
+            ));
     }
 
     /**

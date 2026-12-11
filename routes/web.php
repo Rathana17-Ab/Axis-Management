@@ -9,6 +9,7 @@ use App\Http\Controllers\FeatureUpgradeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MainTaskController;
 use App\Http\Controllers\ModuleController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\ProfileNameController;
@@ -122,6 +123,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
         Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+        Route::get('/telegram-link', [NotificationController::class, 'telegramStatus'])->name('telegram-link.status');
+        Route::post('/telegram-link', [NotificationController::class, 'telegramCode'])->name('telegram-link.code');
+        Route::post('/telegram-link/check', [NotificationController::class, 'telegramCheck'])->name('telegram-link.check');
+        Route::delete('/telegram-link', [NotificationController::class, 'telegramUnlink'])->name('telegram-link.unlink');
         Route::get('/presence', [AxisWorkspaceController::class, 'presence'])->name('presence.index');
 
         Route::middleware('team.leader')->group(function () {

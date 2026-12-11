@@ -6,6 +6,8 @@ use App\Http\Requests\StoreCtoReportRequest;
 use App\Http\Requests\UpdateCtoReportRequest;
 use App\Http\Resources\CtoReportResource;
 use App\Models\CtoReport;
+use App\Models\User;
+use App\Notifications\ReportFiled;
 use App\Support\TelegramBot;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -36,6 +38,9 @@ class CtoReportController extends Controller
         $fields['user_id'] = $actingMember?->id;
 
         $report = CtoReport::create($fields);
+
+        User::query()->leaders()->whereKeyNot($actingMember?->id ?? 0)->get()
+            ->each(fn (User $leader) => $leader->notify(new ReportFiled($report)));
 
         return CtoReportResource::make($report)->response()->setStatusCode(201);
     }

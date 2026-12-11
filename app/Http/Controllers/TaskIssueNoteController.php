@@ -7,6 +7,8 @@ use App\Http\Requests\UpdateTaskIssueNoteRequest;
 use App\Http\Resources\TaskIssueNoteResource;
 use App\Models\ProjectTask;
 use App\Models\TaskIssueNote;
+use App\Models\User;
+use App\Notifications\IssueAdded;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
@@ -27,6 +29,15 @@ class TaskIssueNoteController extends Controller
             'resolution' => filled($validated['resolution'] ?? null) ? $validated['resolution'] : null,
             'author_name' => $this->actingMember()?->name ?? 'Unknown',
         ]);
+
+        $actor = $this->actingMember();
+        $task->loadMissing(['employee', 'assignedBy']);
+
+        collect([$task->employee, $task->assignedBy])
+            ->filter()
+            ->unique('id')
+            ->reject(fn (User $person): bool => $person->is($actor))
+            ->each(fn (User $person) => $person->notify(new IssueAdded($note)));
 
         return TaskIssueNoteResource::make($note)->response()->setStatusCode(201);
     }

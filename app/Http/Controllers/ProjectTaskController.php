@@ -13,6 +13,7 @@ use App\Http\Requests\UpdateProjectTaskRequest;
 use App\Http\Resources\ProjectTaskResource;
 use App\Models\Module;
 use App\Models\ProjectTask;
+use App\Notifications\TaskAssigned;
 use App\Services\ProjectTaskCsvImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -78,6 +79,8 @@ class ProjectTaskController extends Controller
             return $task;
         });
 
+        $this->notifyAssignee($task);
+
         return ProjectTaskResource::make($task->load(self::RELATIONS))
             ->response()
             ->setStatusCode(201);
@@ -121,6 +124,8 @@ class ProjectTaskController extends Controller
             $tasks = $importer->importRows($module, $rows, $validated['main_task_id'] ?? null);
         }
 
+        $tasks->each(fn (ProjectTask $task) => $this->notifyAssignee($task));
+
         return response()->json([
             'imported' => $tasks->count(),
             'warnings' => $importer->warnings(),
@@ -151,12 +156,32 @@ class ProjectTaskController extends Controller
             $task->applyStatus(WorkStatus::from($validated['status']));
         }
 
+        $assigneeChanged = $task->isDirty('emp_id');
         $task->save();
+
+        if ($assigneeChanged) {
+            $this->notifyAssignee($task);
+        }
 
         // Finishing the last open task finishes its main task too, without waiting for anyone to change it.
         $task->mainTask?->finishWhenAllTasksFinished();
 
         return ProjectTaskResource::make($task->load(self::RELATIONS));
+    }
+
+    /**
+     * Tell the assignee about a task, unless they assigned it to themselves.
+     */
+    private function notifyAssignee(ProjectTask $task): void
+    {
+        $assignee = $task->employee;
+        $actor = $this->actingMember();
+
+        if ($assignee === null || $assignee->is($actor)) {
+            return;
+        }
+
+        $assignee->notify(new TaskAssigned($task->loadMissing('module'), $actor?->name));
     }
 
     /**

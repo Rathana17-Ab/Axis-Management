@@ -95,6 +95,13 @@ class AxisWorkspaceController extends Controller
      * @var list<string>
      */
     private const API_ROUTES = [
+        'notifications.index',
+        'notifications.read',
+        'notifications.read-all',
+        'telegram-link.code',
+        'telegram-link.check',
+        'telegram-link.unlink',
+        'telegram-link.status',
         'main-tasks.store',
         'main-tasks.update',
         'main-tasks.destroy',

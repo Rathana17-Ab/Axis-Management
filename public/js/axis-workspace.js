@@ -6901,11 +6901,157 @@ function setAxisAccountMenu(buttonId, menuId, force) {
 const axisAccountMenus = [
     { button: 'header-profile-btn', menu: 'header-profile-menu' },
     { button: 'header-theme-toggle', menu: 'header-theme-menu' },
+    { button: 'header-notification-btn', menu: 'header-notification-menu' },
 ];
 
 window.toggleProfileMenu = function(force) {
     setAxisAccountMenu('header-profile-btn', 'header-profile-menu', force);
     if (force !== false) setAxisAccountMenu('header-theme-toggle', 'header-theme-menu', false);
+};
+
+window.toggleNotificationMenu = function(force) {
+    setAxisAccountMenu('header-notification-btn', 'header-notification-menu', force);
+    if (force !== false) {
+        setAxisAccountMenu('header-profile-btn', 'header-profile-menu', false);
+        setAxisAccountMenu('header-theme-toggle', 'header-theme-menu', false);
+        refreshNotifications();
+    }
+};
+
+let axisNotifications = [];
+
+function renderNotifications(unread) {
+    const badge = document.getElementById('header-notification-badge');
+    const list = document.getElementById('notification-list');
+    if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread < 1);
+    }
+    const button = document.getElementById('header-notification-btn');
+    if (button) button.setAttribute('aria-label', unread > 0 ? `Notifications, ${unread} unread` : 'Notifications');
+    document.getElementById('notification-read-all')?.classList.toggle('hidden', unread < 1);
+    if (!list) return;
+    if (axisNotifications.length === 0) {
+        list.innerHTML = '<li class="px-4 py-6 text-center text-sm text-slate-400">Nothing yet.</li>';
+        return;
+    }
+    list.innerHTML = axisNotifications.map(item => `<li>
+        <button type="button" data-notification-id="${escapeHtml(item.id)}" class="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-white/10">
+            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.read ? 'bg-transparent' : 'bg-sky-400'}" aria-hidden="true"></span>
+            <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm ${item.read ? 'text-slate-300' : 'font-semibold text-white'}">${escapeHtml(item.title)}</span>
+                <span class="mt-0.5 block text-xs text-slate-400 break-words">${escapeHtml(item.body)}</span>
+                <span class="mt-1 block text-[11px] text-slate-500">${escapeHtml(formatNotificationAge(item.created_at))}</span>
+            </span>
+        </button></li>`).join('');
+}
+
+function formatNotificationAge(iso) {
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (!Number.isFinite(minutes)) return '';
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 1440) return `${Math.round(minutes / 60)} h ago`;
+    return `${Math.round(minutes / 1440)} d ago`;
+}
+
+async function refreshNotifications() {
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('notifications.index'), 'GET');
+        axisNotifications = body?.data || [];
+        renderNotifications(body?.unread || 0);
+    } catch (_) {
+        // Keep the last list when the request fails.
+    }
+}
+
+window.markAllNotificationsRead = async function() {
+    try {
+        await AxisAPI.request(AxisAPI.url('notifications.read-all'), 'POST');
+        axisNotifications.forEach(item => { item.read = true; });
+        renderNotifications(0);
+    } catch (_) {
+        showToast?.('Could not mark notifications as read.', 'error');
+    }
+};
+
+async function openNotification(id) {
+    const item = axisNotifications.find(entry => entry.id === id);
+    if (!item) return;
+    toggleNotificationMenu(false);
+    if (!item.read) {
+        item.read = true;
+        renderNotifications(axisNotifications.filter(entry => !entry.read).length);
+        AxisAPI.request(AxisAPI.url('notifications.read', id), 'POST').catch(() => {});
+    }
+    if (item.page === 'task' && item.module_id) jumpToProduct(String(item.module_id));
+    else if (item.page === 'reports' || item.page === 'daily-plan') switchPage(item.page);
+}
+
+document.addEventListener('click', e => {
+    const row = e.target.closest('[data-notification-id]');
+    if (row) openNotification(row.dataset.notificationId);
+});
+
+let telegramLinkTimer = null;
+
+function renderTelegramLink(linked) {
+    const status = document.getElementById('telegram-link-status');
+    if (!status) return;
+    status.textContent = linked ? 'Connected. Alerts will arrive in Telegram.' : 'Not connected.';
+    document.getElementById('telegram-link-connect')?.classList.toggle('hidden', linked);
+    document.getElementById('telegram-link-disconnect')?.classList.toggle('hidden', !linked);
+    const help = document.getElementById('telegram-link-help');
+    if (linked && help) help.classList.add('hidden');
+    if (linked && telegramLinkTimer) {
+        clearInterval(telegramLinkTimer);
+        telegramLinkTimer = null;
+    }
+}
+
+async function loadTelegramLink() {
+    if (!document.getElementById('telegram-link-status')) return;
+    try {
+        renderTelegramLink(Boolean((await AxisAPI.request(AxisAPI.url('telegram-link.status'), 'GET'))?.linked));
+    } catch (_) {
+        document.getElementById('telegram-link-status').textContent = 'Could not check Telegram.';
+    }
+}
+
+window.connectTelegram = async function() {
+    const help = document.getElementById('telegram-link-help');
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('telegram-link.code'), 'POST');
+        help.classList.remove('hidden');
+        help.innerHTML = body.url
+            ? `Open <a class="text-sky-300 underline" href="${escapeHtml(body.url)}" target="_blank" rel="noopener">the bot in Telegram</a> and press Start. This code works for 15 minutes.`
+            : `Send <strong>/start ${escapeHtml(body.code)}</strong> to the AXIS bot in a private chat. This code works for 15 minutes.`;
+        if (telegramLinkTimer) clearInterval(telegramLinkTimer);
+        let checks = 0;
+        telegramLinkTimer = setInterval(async () => {
+            checks += 1;
+            try {
+                const result = await AxisAPI.request(AxisAPI.url('telegram-link.check'), 'POST');
+                if (result?.linked) renderTelegramLink(true);
+            } catch (_) { /* try again on the next tick */ }
+            if (checks >= 60 && telegramLinkTimer) {
+                clearInterval(telegramLinkTimer);
+                telegramLinkTimer = null;
+            }
+        }, 5000);
+    } catch (_) {
+        help.classList.remove('hidden');
+        help.textContent = 'Could not start linking. Try again.';
+    }
+};
+
+window.disconnectTelegram = async function() {
+    try {
+        await AxisAPI.request(AxisAPI.url('telegram-link.unlink'), 'DELETE');
+        renderTelegramLink(false);
+    } catch (_) {
+        document.getElementById('telegram-link-status').textContent = 'Could not disconnect. Try again.';
+    }
 };
 
 window.toggleThemeMenu = function(force) {
@@ -11816,6 +11962,9 @@ window.addEventListener('DOMContentLoaded', () => {
     renderTeamTable();
     refreshPresence();
     setInterval(refreshPresence, 30000);
+    refreshNotifications();
+    loadTelegramLink();
+    setInterval(refreshNotifications, 30000);
     initTheme();
     syncQuickModulePercentages();
     startGlobalStopwatchLoop();
