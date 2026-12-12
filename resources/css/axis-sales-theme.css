@@ -299,6 +299,24 @@ select.axis-input.is-open {
 .axis-select-menu__item.is-disabled { opacity: 0.45; cursor: not-allowed; }
 .axis-select-menu__check { display: inline-flex; width: 14px; flex: none; justify-content: center; }
 .axis-select-menu__label { min-width: 0; overflow-wrap: anywhere; }
+.axis-select-menu__search {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--sales-border);
+    border-radius: 10px;
+    background: var(--axis-menu-bg);
+    color: var(--sales-text);
+    font-size: 13px;
+    outline: none;
+}
+.axis-select-menu__search:focus { border-color: var(--sales-signal); }
+.axis-select-menu__empty { padding: 9px 12px; font-size: 13px; color: var(--sales-muted, #94a3b8); }
 
 /* Native dropdown menus ignore author colours on some macOS browsers, so opt the
    controls into dark UI chrome as well as explicit option colours. */

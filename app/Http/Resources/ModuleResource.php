@@ -41,6 +41,7 @@ class ModuleResource extends JsonResource
             'closedAt' => $this->closed_at_label,
             'status' => $this->status->value,
             'overdue' => $this->deadline ? Module::overdueLabel($this->deadline) : null,
+            'updatedAt' => collect([$this->updated_at, $this->relationLoaded('tasks') ? $this->tasks->max('updated_at') : null])->filter()->max()?->toIso8601String(),
             'tasks' => ProjectTaskResource::collection($this->whenLoaded('tasks')),
         ];
     }

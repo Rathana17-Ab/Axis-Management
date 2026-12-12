@@ -23,9 +23,6 @@
                 <button type="button" id="daily-plan-add-task-btn" data-dp-view="tasks" onclick="openDailyPlanAddTask()" class="btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add task
                 </button>
-                <button type="button" data-dp-view="tasks" onclick="openDailyPlanTaskCreate()" class="btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
-                    <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>New task
-                </button>
             @endif
         </div>
     </div>

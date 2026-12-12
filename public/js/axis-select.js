@@ -20,6 +20,8 @@
     let typed = '';
     let typedTimer = null;
     let watchTimer = null;
+    let searchInput = null;
+    let emptyNote = null;
 
     function isEligible(el) {
         return el instanceof HTMLSelectElement
@@ -43,6 +45,8 @@
         menu = null;
         owner = null;
         rows = [];
+        searchInput = null;
+        emptyNote = null;
         activeIndex = -1;
         hostCard?.classList.remove('is-select-open');
         hostCard = null;
@@ -65,7 +69,7 @@
         do {
             i += direction;
             if (i < 0 || i >= rows.length) return from;
-        } while (rows[i].disabled);
+        } while (rows[i].disabled || rows[i].hidden);
         return i;
     }
 
@@ -112,6 +116,19 @@
         menu.setAttribute('role', 'listbox');
         if (select.getAttribute('aria-label')) menu.setAttribute('aria-label', select.getAttribute('aria-label'));
 
+        searchInput = null;
+        emptyNote = null;
+        if (select.hasAttribute('data-searchable')) {
+            searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'axis-select-menu__search';
+            searchInput.placeholder = 'Search…';
+            searchInput.setAttribute('aria-label', 'Search the list');
+            searchInput.autocomplete = 'off';
+            searchInput.addEventListener('input', filterRows);
+            menu.appendChild(searchInput);
+        }
+
         rows = [];
         Array.from(select.options).forEach((option, optionIndex) => {
             if (option.hidden) return;
@@ -130,8 +147,16 @@
             label.textContent = option.textContent.trim() || ' ';
             el.append(check, label);
             menu.appendChild(el);
-            rows.push({ el, optionIndex, disabled, text: label.textContent.toLowerCase() });
+            rows.push({ el, optionIndex, disabled, hidden: false, text: label.textContent.toLowerCase() });
         });
+
+        if (searchInput) {
+            emptyNote = document.createElement('div');
+            emptyNote.className = 'axis-select-menu__empty';
+            emptyNote.textContent = 'Nothing matches';
+            emptyNote.hidden = true;
+            menu.appendChild(emptyNote);
+        }
 
         if (!rows.length) {
             menu = null;
@@ -155,13 +180,27 @@
 
         const selectedRow = rows.findIndex(row => row.optionIndex === select.selectedIndex);
         setActive(selectedRow >= 0 ? selectedRow : step(-1, 1), true);
+        searchInput?.focus({ preventScroll: true });
+    }
+
+    /** Searchable lists: keep the items that contain every typed word, and highlight the first. */
+    function filterRows() {
+        const words = searchInput.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        rows.forEach(row => {
+            row.hidden = !words.every(word => row.text.includes(word));
+            row.el.hidden = row.hidden;
+        });
+        const first = rows.findIndex(row => !row.hidden && !row.disabled);
+        if (emptyNote) emptyNote.hidden = first !== -1;
+        if (first !== -1) setActive(first, true);
+        position(owner);
     }
 
     // Capture phase so the browser's own list never opens.
     document.addEventListener('mousedown', event => {
         const target = event.target;
         if (menu && target instanceof Node && menu.contains(target)) {
-            event.preventDefault();
+            if (target !== searchInput) event.preventDefault();
             return;
         }
         if (isEligible(target) && event.button === 0) {
@@ -230,19 +269,19 @@
             } else if (key === 'ArrowUp') {
                 event.preventDefault();
                 setActive(step(activeIndex, -1), true);
-            } else if (key === 'Home') {
+            } else if (key === 'Home' && !searchInput) {
                 event.preventDefault();
                 setActive(step(-1, 1), true);
-            } else if (key === 'End') {
+            } else if (key === 'End' && !searchInput) {
                 event.preventDefault();
                 setActive(step(rows.length, -1), true);
-            } else if (key === 'Enter' || key === ' ') {
+            } else if (key === 'Enter' || (key === ' ' && !searchInput)) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 choose(activeIndex);
             } else if (key === 'Tab') {
                 close(false);
-            } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && !searchInput) {
                 typeAhead(key);
             }
             return;

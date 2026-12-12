@@ -5959,6 +5959,8 @@ function productCardHtml(m) {
     const name = escapeHtml(m.name);
     const status = m.status || 'Processing';
     const statusStyle = PROJECT_STATUS_STYLES[status] || PROJECT_STATUS_STYLES['Processing'];
+    // Latest change to the product itself, its tasks or any of its main tasks (ISO strings sort in time order)
+    const lastUpdate = [m.updatedAt, ...productMainTasks.map(mt => mt.updatedAt)].filter(Boolean).sort().pop() || null;
     const priorityCounts = tasks.reduce((counts, task) => {
         if (['High', 'Medium', 'Low'].includes(task.priority)) {
             counts[task.priority] += 1;
@@ -5990,6 +5992,7 @@ function productCardHtml(m) {
                     <p class="axis-card-sub"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">Priorities by ${PRIO_BY_NAMES}</span></p>
                     <span class="inline-flex mt-3 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle}" aria-label="Status: ${escapeHtml(status)}">${escapeHtml(status)}</span>
                 </div>
+                <div class="flex shrink-0 flex-col items-end gap-1.5">
                 ${isVideoProduct(m) ? '' : `<svg class="w-14 h-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete" title="${escapeHtml(moduleProgressExplain(m))}">
                     <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
                     <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4"
@@ -5997,6 +6000,8 @@ function productCardHtml(m) {
                             stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
                     <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
                 </svg>`}
+                    ${lastUpdate ? `<span class="whitespace-nowrap text-[10px] text-slate-400" title="Latest change to this product, its main tasks or any task in it">last update: ${escapeHtml(formatLastUpdate(lastUpdate))}</span>` : ''}
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 mt-4 text-xs">
@@ -7604,6 +7609,18 @@ window.setTaskIssueFilter = function(filterMode) {
 let lastAddedIssue = null;
 let lastAddedIssueTimer = null;
 
+/** The product the page behind the note drawer was showing; picking another product in the drawer must not move the page. */
+let issueDrawerOriginProjectId = null;
+document.addEventListener('axis-drawer:closed', event => {
+    if (event.target?.id !== 'dev-issue-drawer' || issueDrawerOriginProjectId === null) return;
+    const origin = issueDrawerOriginProjectId;
+    issueDrawerOriginProjectId = null;
+    if (activeProjectId !== origin && projects.some(product => product.id === origin)) {
+        activeProjectId = origin;
+        refreshWorkspaceAfterChange();
+    }
+});
+
 window.openDevIssueDrawer = function(taskId, projectId = null) {
     if (projectId !== null && projectId !== undefined) {
         const target = projects.find(x => String(x.id) === String(projectId));
@@ -7620,8 +7637,8 @@ window.openDevIssueDrawer = function(taskId, projectId = null) {
     }
 
     drawerFilterMode = 'all';
-    const picker = document.getElementById('did-picker');
-    if (picker) picker.hidden = true;
+    issueDrawerOriginProjectId = activeProjectId;
+    showIssuePicker(p);
     renderDevIssueDrawerContent();
     const openTask = p.tasks.find(t => t.id === activeDrawerTaskId);
     setIssueComposerOpen(!(openTask && openTask.issues && openTask.issues.length), { focus: false });
@@ -7640,15 +7657,26 @@ window.openAddIssue = function() {
     const current = withTasks.find(product => product.id === activeProjectId) || withTasks[0];
     activeProjectId = current.id;
     drawerFilterMode = 'all';
-    const productSelect = document.getElementById('did-pick-product');
-    productSelect.innerHTML = withTasks.map(product => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
-    productSelect.value = String(current.id);
-    fillIssueMainTaskPicker();
-    document.getElementById('did-picker').hidden = false;
+    showIssuePicker(current);
     renderDevIssueDrawerContent();
     setIssueComposerOpen(true, { focus: false });
     AxisDrawer.open('dev-issue-drawer');
 };
+
+/**
+ * Fill and show the Product / Main task / Task choices of the note form, starting on the product given and the
+ * task now open (activeDrawerTaskId), so the bug icon on a task lands on that task and it can still be switched.
+ */
+function showIssuePicker(current) {
+    const productSelect = document.getElementById('did-pick-product');
+    const picker = document.getElementById('did-picker');
+    if (!productSelect || !picker) return;
+    const withTasks = projects.filter(product => (product.tasks || []).length);
+    productSelect.innerHTML = withTasks.map(product => `<option value="${product.id}">${escapeHtml(product.name)}</option>`).join('');
+    productSelect.value = String(current.id);
+    fillIssueMainTaskPicker();
+    picker.hidden = false;
+}
 
 /**
  * The Main task choice of the Add issue form: the product's main tasks that have tasks, then "No main task"
@@ -7663,7 +7691,10 @@ function fillIssueMainTaskPicker() {
         .map(mt => ({ value: String(mt.id), name: mt.name }));
     if ((product.tasks || []).some(task => !task.mainTaskId)) groups.push({ value: 'none', name: 'No main task' });
     select.innerHTML = groups.map(group => `<option value="${group.value}">${escapeHtml(group.name)}</option>`).join('');
-    select.value = groups[0]?.value ?? '';
+    // Start on the main task of the task that is open, when it is in this product
+    const openTask = (product.tasks || []).find(task => task.id === activeDrawerTaskId);
+    const openGroup = openTask ? String(openTask.mainTaskId ?? 'none') : null;
+    select.value = groups.some(group => group.value === openGroup) ? openGroup : (groups[0]?.value ?? '');
     fillIssueTaskPicker();
 }
 
@@ -9551,6 +9582,8 @@ function startGlobalStopwatchLoop() {
 // =====================================================================
 let activeReportDetailId = null;
 let reportBuilderSections = [];
+/** The report item whose "Add page / reference" form is open: { sIdx, iIdx }, or null. */
+let reportSubItemDraft = null;
 
 window.openReportType = function(type) {
     document.getElementById('rep-type-filter').value = type;
@@ -9977,6 +10010,7 @@ window.openCreateReportDrawer = function(reportType = 'Weekly') {
     refreshReportDateRange();
 
     reportBuilderSections = [];
+    reportSubItemDraft = null;
     renderReportBuilderSections();
 
     const pasteText = document.getElementById('rep-telegram-paste-text');
@@ -10039,6 +10073,7 @@ window.loadSampleTelegramReport = function() {
 function parseReportSectionsFromText(text) {
     const lines = text.split('\n').map(l => l.trim());
     reportBuilderSections = [];
+    reportSubItemDraft = null;
     let currentSection = null;
     let currentItem = null;
 
@@ -10320,12 +10355,19 @@ window.renderReportBuilderSections = function() {
                             </div>
                         ` : ''}
 
+                        ${reportSubItemDraft && reportSubItemDraft.sIdx === sIdx && reportSubItemDraft.iIdx === iIdx ? `
+                        <form class="flex flex-wrap items-center gap-1.5 pl-4" onsubmit="submitReportSubItem(event, ${sIdx}, ${iIdx})" onkeydown="if (event.key === 'Escape') { event.stopPropagation(); cancelReportSubItem(); }">
+                            <input type="text" id="rep-sub-code" placeholder="P58" aria-label="Page code" class="axis-input text-xs font-mono w-20 py-1 text-center">
+                            <input type="text" id="rep-sub-title" placeholder="Team Sales Dashboard" aria-label="Page name" class="axis-input text-xs flex-1 min-w-[10rem] py-1">
+                            <button type="submit" class="btn-glass px-2.5 py-1 text-[11px] font-semibold">Add</button>
+                            <button type="button" onclick="cancelReportSubItem()" class="text-[11px] text-slate-400 hover:text-white px-1.5 py-1">Cancel</button>
+                        </form>` : `
                         <div class="flex items-center gap-2 pl-4">
                             <button type="button" onclick="promptAddSubItem(${sIdx}, ${iIdx})" class="text-[10px] text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1">
                                 <i class="fa-solid fa-plus text-[9px]"></i>
                                 <span>Add page / reference</span>
                             </button>
-                        </div>
+                        </div>`}
                     </div>
                 `).join('')}
 
@@ -10348,6 +10390,7 @@ window.addReportSection = function() {
 };
 
 window.removeReportSection = function(sIdx) {
+    reportSubItemDraft = null;
     reportBuilderSections.splice(sIdx, 1);
     renderReportBuilderSections();
     syncReportFromBuilder();
@@ -10367,23 +10410,45 @@ window.addReportItem = function(sIdx) {
 };
 
 window.removeReportItem = function(sIdx, iIdx) {
+    reportSubItemDraft = null;
     if (!reportBuilderSections[sIdx] || !reportBuilderSections[sIdx].items) return;
     reportBuilderSections[sIdx].items.splice(iIdx, 1);
     renderReportBuilderSections();
     syncReportFromBuilder();
 };
 
+/** Open the small page / reference form right under the item's button (no browser prompt box). */
 window.promptAddSubItem = function(sIdx, iIdx) {
-    const page = prompt('Enter page code & name (e.g. P58 · Team Sales Dashboard):', 'P01 · Dashboard');
-    if (!page) return;
-    const parts = page.split('·');
-    const code = (parts.length > 1 ? parts[0] : '').trim();
-    const title = (parts.length > 1 ? parts.slice(1).join('·') : page).trim();
+    reportSubItemDraft = { sIdx, iIdx };
+    renderReportBuilderSections();
+    document.getElementById('rep-sub-code')?.focus();
+};
 
-    if (!reportBuilderSections[sIdx].items[iIdx].sub_items) {
-        reportBuilderSections[sIdx].items[iIdx].sub_items = [];
+window.cancelReportSubItem = function() {
+    reportSubItemDraft = null;
+    renderReportBuilderSections();
+};
+
+window.submitReportSubItem = function(event, sIdx, iIdx) {
+    event.preventDefault();
+    const item = reportBuilderSections[sIdx]?.items[iIdx];
+    if (!item) return;
+    let code = document.getElementById('rep-sub-code')?.value.trim() || '';
+    let title = document.getElementById('rep-sub-title')?.value.trim() || '';
+
+    // Still accept the old "P58 · Team Sales Dashboard" typed into one box
+    if (!code && title.includes('·')) {
+        const parts = title.split('·');
+        code = parts[0].trim();
+        title = parts.slice(1).join('·').trim();
     }
-    reportBuilderSections[sIdx].items[iIdx].sub_items.push({ code, title });
+    if (!code && !title) {
+        document.getElementById('rep-sub-title')?.focus();
+        return;
+    }
+
+    (item.sub_items = item.sub_items || []).push({ code, title });
+    reportSubItemDraft = null;
     renderReportBuilderSections();
     syncReportFromBuilder();
 };
@@ -10865,6 +10930,7 @@ window.editReportById = function(id, e) {
     if (pasteText) pasteText.value = report.summary || '';
 
     reportBuilderSections = report.content_json?.sections || [];
+    reportSubItemDraft = null;
     renderReportBuilderSections();
 
     setReportDrawerMode('builder');
