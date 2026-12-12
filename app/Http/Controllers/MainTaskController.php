@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\WorkspacePermission;
 use App\Http\Requests\StoreMainTaskRequest;
 use App\Http\Requests\UpdateMainTaskRequest;
 use App\Http\Resources\MainTaskResource;
@@ -25,7 +24,7 @@ class MainTaskController extends Controller
      */
     public function store(StoreMainTaskRequest $request): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         $validated = $request->validated();
 
@@ -46,7 +45,7 @@ class MainTaskController extends Controller
      */
     public function update(UpdateMainTaskRequest $request, MainTask $mainTask): MainTaskResource
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         $validated = $request->validated();
 
@@ -72,7 +71,7 @@ class MainTaskController extends Controller
      */
     public function destroy(MainTask $mainTask): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         DB::transaction(function () use ($mainTask): void {
             $mainTask->tasks()->get()->each->delete();

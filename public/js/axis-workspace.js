@@ -62,11 +62,28 @@ const canManageP18 = () => workspaceCan('p18.manage');
 const canManageAdministration = () => workspaceCan('administration.access');
 const canManageTeam = AXIS_BOOT.canManageTeam === true;
 const canManageTasks = AXIS_BOOT.canManageTasks === true;
+// Every member can add, change, remove and post their own rows of the Daily Plan; planners manage everyone's.
+const canPlanOwn = AXIS_BOOT.canPlanOwn === true;
+
+/** Whether the signed-in member may change a Daily Plan row that belongs to this person. */
+function canEditPlanRowOf(userId) {
+    return canManageTasks || (canPlanOwn && userId === AXIS_BOOT.currentUserId);
+}
 const canEditTaskList = AXIS_BOOT.canEditTaskList === true;
 const canManageModules = AXIS_BOOT.canManageModules === true;
 const canAddModules = AXIS_BOOT.canAddModules === true;
 const canManageProjects = AXIS_BOOT.canManageProjects === true;
 const canAddMainTasks = AXIS_BOOT.canAddMainTasks === true;
+// Every member can add a task for themselves; only planners (canEditTaskList) can assign or re-plan.
+const canAddOwnTask = AXIS_BOOT.canAddOwnTask === true;
+const canCreateTask = canEditTaskList || canAddOwnTask;
+
+/** Planners can work on every task; other members only on the tasks assigned to them. */
+function canWorkOnTask(taskOrId) {
+    if (canEditTaskList) return true;
+    const task = typeof taskOrId === 'object' ? taskOrId : findTaskById(taskOrId);
+    return Boolean(task) && task.employeeId === AXIS_BOOT.currentUserId;
+}
 
 // Only active employees can be given work; `keepIds` keeps a currently assigned (now inactive) person selectable.
 const employees = (keepIds = []) => teamMembers
@@ -712,7 +729,7 @@ window.updateDynamicHeader = function(pageId) {
         if (canManageProjects) creatablePages.push('projects');
         if (canAddModules) creatablePages.push('modules');
         if (canAddMainTasks) creatablePages.push('dashboard');
-        if (canEditTaskList) creatablePages.push('task-detail');
+        if (canCreateTask) creatablePages.push('task-detail');
         if (activePageId === 'team' && canManageTeam) creatablePages.push('team');
         createBtn.classList.toggle('hidden', !creatablePages.includes(activePageId));
     }
@@ -792,7 +809,7 @@ const AxisSearch = (() => {
         if (canAddModules) {
             quickActions.push(['new-module', 'New product', 'Add a product to a project', () => openModal('modal-add-project')]);
         }
-        if (canEditTaskList) {
+        if (canCreateTask) {
             quickActions.push(['new-task', 'New task', activeProj ? `Add a task to ${activeProj.name}` : 'Add a task to the current project', () => {
                 if (activeProj) openProjectTaskList(activeProj.id);
                 openModal('modal-create-task');
@@ -1106,7 +1123,7 @@ function focusTaskRow(projectId, taskId) {
 
 window.triggerHeaderContextCreate = function() {
     if (activePageId === 'team' && !canManageTeam) return;
-    if (activePageId === 'task-detail' && !canEditTaskList) return;
+    if (activePageId === 'task-detail' && !canCreateTask) return;
     if (activePageId === 'modules' && !canAddModules) return;
     if (activePageId === 'dashboard' && !canAddMainTasks) return;
     if (activePageId === 'projects' && !canManageProjects) return;
@@ -1838,7 +1855,7 @@ function dailyPlanTelegramStatusHtml() {
         return `<span class="inline-flex items-center gap-1.5 text-sky-300"><i class="fa-brands fa-telegram" aria-hidden="true"></i>Sending to Telegram…</span>`
             + (stalled ? '<span class="block mt-0.5 text-slate-400">Still waiting. Check that the queue worker is running.</span>' : '');
     }
-    const retry = canManageTasks && !dailyPlanState.dirty && telegramConfigured
+    const retry = canPlanOwn && !dailyPlanState.dirty && telegramConfigured
         ? ' <button type="button" onclick="sendDailyPlanAgain()" class="ml-1 font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Retry</button>'
         : '';
     return `<span class="text-rose-300">Not sent to Telegram</span>${retry}`
@@ -1864,7 +1881,7 @@ function dailyPlanSummaryText(rows) {
     if (dailyPlanState.saved) {
         return `${totals}${dailyPlanState.saved.createdBy ? ` · saved by ${dailyPlanState.saved.createdBy}` : ''}`;
     }
-    return canManageTasks
+    return canPlanOwn
         ? `${totals} · not saved yet`
         : `${totals} · no plan saved yet`;
 }
@@ -1894,17 +1911,20 @@ window.openDailyPlanOtherTasks = function(key) {
     const row = dailyPlanRows().find(r => r.key === key);
     if (!row) return;
     dailyPlanOtherEditingKey = key;
-    AxisDrawer.configure('modal-daily-plan-other-tasks', { title: row.task.name || 'Other task', description: canManageTasks ? 'Edit, add or remove sub tasks.' : 'Sub tasks of this plan.' });
+    dailyPlanOtherEditable = canEditPlanRowOf(row.userId);
+    AxisDrawer.configure('modal-daily-plan-other-tasks', { title: row.task.name || 'Other task', description: dailyPlanOtherEditable ? 'Edit, add or remove sub tasks.' : 'Sub tasks of this plan.' });
     const list = document.getElementById('dp-other-list');
     list.innerHTML = '';
     dailyPlanOtherTasks(row.task).forEach(task => addDailyPlanOtherTaskRow(task));
-    document.getElementById('dp-other-add').classList.toggle('hidden', !canManageTasks);
-    document.querySelector('#modal-daily-plan-other-tasks [data-drawer-submit]')?.classList.toggle('hidden', !canManageTasks);
+    document.getElementById('dp-other-add').classList.toggle('hidden', !dailyPlanOtherEditable);
+    document.querySelector('#modal-daily-plan-other-tasks [data-drawer-submit]')?.classList.toggle('hidden', !dailyPlanOtherEditable);
     openModal('modal-daily-plan-other-tasks');
 };
 
 /** The plan whose sub tasks are open in the popup. */
 let dailyPlanOtherEditingKey = null;
+/** Whether the open sub task popup belongs to a plan the member may change. */
+let dailyPlanOtherEditable = false;
 
 /** One editable sub task row in the popup (empty unless given text). */
 window.addDailyPlanOtherTaskRow = function(text) {
@@ -1917,9 +1937,9 @@ window.addDailyPlanOtherTaskRow = function(text) {
         <button type="button" class="shrink-0 text-slate-500 hover:text-rose-300" title="Remove" aria-label="Remove this sub task"><i class="fa-solid fa-xmark"></i></button>`;
     const input = item.querySelector('input');
     input.value = typeof text === 'string' ? text : '';
-    input.readOnly = !canManageTasks;
+    input.readOnly = !dailyPlanOtherEditable;
     const remove = item.querySelector('button');
-    remove.classList.toggle('hidden', !canManageTasks);
+    remove.classList.toggle('hidden', !dailyPlanOtherEditable);
     remove.addEventListener('click', () => {
         item.remove();
         numberDailyPlanOtherRows();
@@ -1935,7 +1955,7 @@ function numberDailyPlanOtherRows() {
 
 /** Save the edited sub tasks into the plan (one "* task" line each) and save the Daily Plan. */
 window.submitDailyPlanOtherTasks = function(e) {
-    if (!canManageTasks) return;
+    if (!canPlanOwn) return;
     e?.preventDefault();
     const key = dailyPlanOtherEditingKey;
     const description = [...document.querySelectorAll('#dp-other-list input')]
@@ -1997,7 +2017,7 @@ function dailyPlanProgressHtml(task) {
                 <div class="flex-1 min-w-[70px] h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
                 </div>
-                ${canManageTasks
+                ${canWorkOnTask(task)
                     ? `<span class="flex shrink-0 items-center">
                         <input type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${formatProgressValue(pct)}"
                             aria-label="Progress percent of ${escapeHtml(task.name)}. Press Enter to save." title="Type a number from 0 to 100, then press Enter"
@@ -2053,8 +2073,10 @@ function dailyPlanAssignerHtml(key, name, assignerId, assignerName) {
 }
 
 /** Edit and Delete for a row. Deleting a task only takes it out of the plan; deleting a plan removes it. */
-function dailyPlanActionsHtml(key, task, name) {
-    if (!canManageTasks) return '';
+function dailyPlanActionsHtml(key, task, name, userId) {
+    if (!canPlanOwn) return '';
+    // Someone else's row: keep the cell so the table stays aligned, but offer no actions.
+    if (!canEditPlanRowOf(userId)) return '<td class="py-3 px-3 axis-sticky-right"></td>';
     const send = telegramConfigured
         ? `<button type="button" onclick="sendDailyPlanRow('${key}')" class="p-1.5 rounded-lg text-sky-400 hover:text-sky-200 text-xs transition-colors" title="Send to Telegram" aria-label="Send ${name} to Telegram">
                 <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
@@ -2106,7 +2128,7 @@ function dailyPlanDatesControlHtml(task) {
 
 /** A typed progress value from the Daily Plan: saved on the task, which also moves its status like the product list does. */
 window.commitDailyPlanProgress = function(taskId, input) {
-    if (!canManageTasks) return;
+    if (!canWorkOnTask(taskId)) return;
     const pct = parseProgressInput(input.value);
     if (pct === null) {
         showToast('Progress must be a number from 0 to 100');
@@ -2132,9 +2154,9 @@ function dailyPlanTaskRowHtml({ key, product, task, userId }) {
             <td class="py-3 px-3 text-sm text-slate-300">${dailyPlanAssignerHtml(key, name, task.assignedById, task.assignedBy)}</td>
             <td class="py-3 px-3 whitespace-nowrap">${dailyPlanPriorityControlHtml(task)}</td>
             <td class="py-3 px-3 w-[180px] min-w-[180px]">${dailyPlanProgressHtml(task)}</td>
-            <td class="py-3 px-3 whitespace-nowrap">${canManageTasks ? statusSelectHtml(`updateTaskStatus(${task.id}, this.value)`, task.status, name) : readOnlyTaskStatusHtml(task.status, task.name)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${canWorkOnTask(task) ? statusSelectHtml(`updateTaskStatus(${task.id}, this.value)`, task.status, name) : readOnlyTaskStatusHtml(task.status, task.name)}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${dailyPlanDatesControlHtml(task)}</td>
-            ${dailyPlanActionsHtml(key, task, name)}
+            ${dailyPlanActionsHtml(key, task, name, userId)}
         </tr>`;
 }
 
@@ -2164,7 +2186,7 @@ function dailyPlanPlanRowHtml({ key, product, task, userId, item }) {
             <td class="py-3 px-3 text-sm text-slate-300 w-[170px] max-w-[170px]">${person ? `<span class="block truncate" title="${escapeHtml(person)}">${escapeHtml(person)}</span>` : dash}</td>
             <td class="py-3 px-3 w-[220px] max-w-[220px]">${subTasksHtml}</td>
             <td class="py-3 px-3 text-sm text-slate-300 whitespace-nowrap">${task.startDate ? escapeHtml(shortDate(task.startDate)) : dash}</td>
-            ${dailyPlanActionsHtml(key, task, name)}
+            ${dailyPlanActionsHtml(key, task, name, userId)}
         </tr>`;
 }
 function renderDailyPlanTable() {
@@ -2203,7 +2225,7 @@ function renderDailyPlanTable() {
 
     renderDailyPlanFilterBar(rows);
     const shown = rows.filter(dailyPlanRowMatchesFilters);
-    const columns = (isPlans ? 6 : 8) + (canManageTasks ? 1 : 0);
+    const columns = (isPlans ? 6 : 8) + (canPlanOwn ? 1 : 0);
     summary.textContent = dailyPlanSummaryText(rows)
         + (shown.length !== rows.length ? ` · showing ${shown.length} of ${rows.length}` : '');
     const telegramStatus = document.getElementById('daily-plan-telegram-status');
@@ -2224,7 +2246,7 @@ function renderDailyPlanTable() {
             ? `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">No ${noun}s match the filters. <button type="button" onclick="clearDailyPlanFilters()" class="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2">Clear filters</button></td></tr>`
         : shown.length
             ? pagedRows.map(isPlans ? dailyPlanPlanRowHtml : dailyPlanTaskRowHtml).join('')
-            : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canManageTasks
+            : `<tr><td colspan="${columns}" class="py-6 px-3 text-center text-sm text-slate-400">${canPlanOwn
                 ? `No ${noun}s for ${date}. Use ${isPlans ? 'Add new plan' : 'Add task'} to add one.`
                 : `No ${noun}s for ${date}.`}</td></tr>`;
 
@@ -2381,9 +2403,9 @@ window.setDailyPlanAssigner = async function(key, value) {
  * (without posting to Telegram), so it stays gone after a refresh.
  */
 window.removeDailyPlanTask = async function(key) {
-    if (!canManageTasks || dailyPlanState.saving) return;
+    if (!canPlanOwn || dailyPlanState.saving) return;
     const row = dailyPlanRows().find(r => r.key === key);
-    if (!row) return;
+    if (!row || !canEditPlanRowOf(row.userId)) return;
     const name = row.task.name || 'the task';
 
     const confirmed = await AxisDrawer.confirm({
@@ -2493,6 +2515,8 @@ function fillDailyPlanDrawer(row) {
         peopleSelect.innerHTML = '<option value="">No one</option>'
             + teamMembers.filter(member => member.active !== false)
                 .map(member => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
+        // Members can only plan for themselves.
+        if (!canManageTasks) peopleSelect.innerHTML = `<option value="${AXIS_BOOT.currentUserId}">${escapeHtml(employeeName(AXIS_BOOT.currentUserId) || 'Me')}</option>`;
         const wantedUser = String(row ? (row.userId ?? '') : (AXIS_BOOT.currentUserId ?? ''));
         peopleSelect.value = wantedUser;
         if (peopleSelect.value !== wantedUser) peopleSelect.value = '';
@@ -2738,16 +2762,16 @@ window.fillDailyPlanFromPaste = function() {
 };
 
 window.openDailyPlanAdd = function() {
-    if (!canManageTasks || dailyPlanState.loading) return;
+    if (!canPlanOwn || dailyPlanState.loading) return;
     fillDailyPlanDrawer(null);
     openModal('modal-daily-plan-add');
 };
 
 /** Edit from the Actions column: a stand-alone plan opens here; a task opens its own edit drawer. */
 window.editDailyPlanRow = function(key) {
-    if (!canManageTasks || dailyPlanState.loading) return;
+    if (!canPlanOwn || dailyPlanState.loading) return;
     const row = dailyPlanRows().find(r => r.key === key);
-    if (!row) return;
+    if (!row || !canEditPlanRowOf(row.userId)) return;
     if (!row.standalone) {
         openTaskEdit(row.task.id);
         return;
@@ -2805,7 +2829,7 @@ window.openDailyPlanPreviewFromDetail = function() {
 
 /** Add Task: a separate drawer for putting tasks that already exist into the plan. */
 window.openDailyPlanAddTask = function() {
-    if (!canManageTasks || dailyPlanState.loading) return;
+    if (!canPlanOwn || dailyPlanState.loading) return;
     const search = document.getElementById('dp-add-search');
     if (search) search.value = '';
     const productFilter = document.getElementById('dp-add-product');
@@ -2880,7 +2904,7 @@ window.renderDailyPlanAddList = function() {
  * Nothing is sent to the server here; it is saved with the rest of the plan.
  */
 window.submitDailyPlanAdd = function(e) {
-    if (!canManageTasks) return;
+    if (!canPlanOwn) return;
     e?.preventDefault();
     const title = document.getElementById('dp-new-title').value.trim();
 
@@ -2929,7 +2953,7 @@ window.submitDailyPlanAdd = function(e) {
 
 /** Add Task: put the ticked existing tasks into the plan as they are. */
 window.submitDailyPlanAddTask = function(e) {
-    if (!canManageTasks) return;
+    if (!canPlanOwn) return;
     e?.preventDefault();
     const ids = [...document.querySelectorAll('#dp-add-list input[name="dp-add-task"]:checked')].map(box => Number(box.value));
     const tasks = ids.map(findTaskById).filter(Boolean);
@@ -2941,7 +2965,7 @@ window.submitDailyPlanAddTask = function(e) {
 
     AxisDrawer.submit('modal-daily-plan-add-task', async () => {
         await persistDailyPlanChange(items => tasks.forEach(task => {
-            if (!items.some(row => row.taskId === task.id)) items.push({ taskId: task.id, userId: task.employeeId ?? null });
+            if (!items.some(row => row.taskId === task.id)) items.push({ taskId: task.id, userId: canManageTasks ? (task.employeeId ?? null) : AXIS_BOOT.currentUserId });
         }));
         closeModal('modal-daily-plan-add-task');
         refreshWorkspaceAfterChange();
@@ -2950,7 +2974,7 @@ window.submitDailyPlanAddTask = function(e) {
 };
 
 window.saveDailyPlan = async function() {
-    if (!canManageTasks || dailyPlanState.saving) return;
+    if (!canPlanOwn || dailyPlanState.saving) return;
     const date = dailyPlanState.date;
     const rows = dailyPlanRows();
     if (!rows.length) {
@@ -3092,7 +3116,7 @@ window.copyDailyPlanPreview = function() {
 
 window.sendDailyPlanFromPreview = function(e) {
     e.preventDefault();
-    if (!canManageTasks) return;
+    if (!canPlanOwn) return;
     const date = dailyPlanState.date;
     const message = document.getElementById('dp-preview-text').value.trim();
     if (!message) {
@@ -3130,7 +3154,7 @@ window.sendDailyPlanFromPreview = function(e) {
 
 /** Send one row (a plan or a task) to Telegram on its own. The row has to be saved first. */
 window.sendDailyPlanRow = async function(key) {
-    if (!canManageTasks || !dailyPlanState.saved) return showToast('Save the plan first.');
+    if (!canPlanOwn || !dailyPlanState.saved) return showToast('Save the plan first.');
     const saved = dailyPlanState.saved.items.find(item => (item.taskId == null ? `plan-${item.id}` : String(item.taskId)) === key);
     if (dailyPlanState.dirty || !saved) return showToast('Save the plan first.');
     const date = dailyPlanState.date;
@@ -3173,7 +3197,7 @@ window.copyDailyPlanTelegram = async function(key = null) {
 };
 
 window.sendDailyPlanAgain = async function() {
-    if (!canManageTasks || !dailyPlanState.saved) return;
+    if (!canPlanOwn || !dailyPlanState.saved) return;
     const date = dailyPlanState.date;
     try {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', message: dailyPlanEditedMessage() });
@@ -3224,7 +3248,7 @@ window.duplicateTask = function(taskId) {
 };
 
 window.openDailyPlanTaskCreate = function() {
-    if (!canManageTasks) return;
+    if (!canCreateTask) return;
     const selectedDate = document.getElementById('daily-plan-date')?.value;
     if (selectedDate) {
         const startDate = document.getElementById('new-task-start');
@@ -3768,11 +3792,14 @@ function renderMainTasksBoard() {
                     <p class="axis-card-sub mt-1.5" title="Product"><i class="fa-solid fa-cube" aria-hidden="true"></i><span class="truncate">${mods.length ? mods.map(m => escapeHtml(m.name)).join(', ') : 'No product'}</span></p>
                     <p class="axis-card-sub"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span class="truncate">Priorities by ${PRIO_BY_NAMES}</span></p>
                 </div>
+                <div class="flex shrink-0 flex-col items-end gap-1.5">
                 ${progressEnabled ? `<svg class="h-14 w-14 shrink-0 ${ringTone}" viewBox="0 0 48 48" role="img" aria-label="${pct}% complete">
                         <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="4"></circle>
                         <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="${ringCircumference}" stroke-dashoffset="${ringOffset}" stroke-linecap="round" transform="rotate(-90 24 24)"></circle>
                         <text x="24" y="24" text-anchor="middle" dominant-baseline="central" fill="var(--sales-text)" font-size="10" font-weight="700">${pct}%</text>
                     </svg>` : ''}
+                    ${mt.updatedAt ? `<span class="whitespace-nowrap text-[10px] text-slate-400" title="Latest change to this main task or any task in it">last update: ${escapeHtml(formatLastUpdate(mt.updatedAt))}</span>` : ''}
+                </div>
             </div>
             <div class="mt-3 border-t border-white/[0.06] py-3">${canEditTaskList
                         ? `<select onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="updateMainTaskStatus(${mt.id}, this.value)" class="axis-maintask__status axis-maintask__status--select" title="Change status" aria-label="Status of ${name}">${workStatusOptions(mt.status)}</select>`
@@ -5874,7 +5901,7 @@ function moduleStats(p) {
 }
 
 function moduleAddTaskButtonHtml(p) {
-    if (!canEditTaskList) return '';
+    if (!canCreateTask) return '';
     const name = escapeHtml(p.name);
     return `<button type="button" onclick="openAddTaskFor(${p.id})" class="axis-row-btn" title="Add a task" aria-label="Add a task to ${name}"><i class="fa-solid fa-circle-plus text-xs" aria-hidden="true"></i></button>`;
 }
@@ -6076,7 +6103,7 @@ function renderModuleCard(p, compact = false, showProject = false) {
 
 /** Open a module's task list with the New task drawer ready. */
 window.openAddTaskFor = function(moduleId) {
-    if (!canEditTaskList) return;
+    if (!canCreateTask) return;
     openProjectTaskList(moduleId);
     openModal('modal-create-task');
 };
@@ -6410,6 +6437,7 @@ function persistNewTask(p, draft, initialIssue = null) {
         }))
         .then(res => {
             mergeServerTask(draft, res.data, true);
+            syncMainTaskStatusFromTask(res.data);
             delete draft._pending;
             if (activeDrawerTaskId === tempId) activeDrawerTaskId = draft.id;
             if (activeProjectId === p.id && activePageId === 'task-detail') {
@@ -6754,6 +6782,7 @@ window.importProjectTasks = function(event) {
             mergeServerTask(task, serverTask, true);
             project.tasks.push(task);
         });
+        [...new Set(response.data.map(serverTask => serverTask.mainTaskId).filter(Boolean))].forEach(syncMainTaskStatusLocally);
 
         renderTasksTableRows();
         refreshDetailSummaryCards();
@@ -7602,7 +7631,7 @@ window.openDevIssueDrawer = function(taskId, projectId = null) {
 
 /** Add issue from the Issues list: the note form opens with a product and task to choose, so nobody has to open a task first. */
 window.openAddIssue = function() {
-    if (!canEditTaskList) return;
+    if (!canAddOwnTask) return;
     const withTasks = projects.filter(product => (product.tasks || []).length);
     if (!withTasks.length) {
         showToast('Add a task first. An issue is written against a task.');
@@ -8144,8 +8173,8 @@ function renderTasksTableRows(flashCard = false) {
         const emptyHtml = pTasks.length === 0 ? `
             <div class="py-12 text-center space-y-2">
                 <div class="text-sm font-semibold text-white">No tasks yet</div>
-                <p class="text-xs text-slate-400">${canEditTaskList ? `Add the first task for ${escapeHtml(p.name)}.` : 'No tasks have been added yet.'}</p>
-                ${canEditTaskList ? '<button type="button" onclick="openModal(\'modal-create-task\')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold mt-1">New task</button>' : ''}
+                <p class="text-xs text-slate-400">${canCreateTask ? `Add the first task for ${escapeHtml(p.name)}.` : 'No tasks have been added yet.'}</p>
+                ${canCreateTask ? '<button type="button" onclick="openModal(\'modal-create-task\')" class="btn-primary-glass px-3.5 py-1.5 text-xs font-semibold mt-1">New task</button>' : ''}
             </div>
         ` : `
             <div class="py-12 text-center space-y-2">
@@ -8280,6 +8309,12 @@ function syncDateRangeField(btn) {
         const days = start && end ? Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) : null;
         spanEl.textContent = days === null ? '' : `${days} day${days === 1 ? '' : 's'}`;
     }
+}
+
+/** Show the report drawer's period on its range button after the hidden From / To inputs were set by code. */
+function refreshReportDateRange() {
+    const field = document.getElementById('rep-modal-schedule');
+    if (field) syncDateRangeField(field);
 }
 
 window.openDateRangeField = function(btn) {
@@ -8543,9 +8578,24 @@ function taskTimerStartDisabled(t) {
 
 /** Action buttons for a task, shared by the table and card views so both offer the same actions. */
 function taskActionsHtml(t) {
-    if (!canEditTaskList) return '';
+    if (!canWorkOnTask(t)) return '';
 
     const name = escapeHtml(t.name);
+    // Members only work on their own tasks: edit, issue notes and delete. Duplicate and reset stay with planners.
+    if (!canEditTaskList) {
+        return `
+        <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
+            <button type="button" onclick="openTaskEdit(${t.id})" class="axis-row-btn" title="Edit task" aria-label="Edit ${name}">
+                <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
+            </button>
+            <button type="button" onclick="openDevIssueDrawer(${t.id})" class="axis-row-btn" title="Issue notes" aria-label="Issue notes for ${name}">
+                <i class="fa-regular fa-note-sticky text-xs" aria-hidden="true"></i>
+            </button>
+            <button type="button" onclick="deleteTaskRow(${t.id})" class="axis-row-btn axis-row-btn--danger" title="Delete task" aria-label="Delete ${name}">
+                <i class="fa-regular fa-trash-can text-xs" aria-hidden="true"></i>
+            </button>
+        </div>`;
+    }
     return `
         <div class="axis-row-actions" role="group" aria-label="Actions for ${name}">
             <button type="button" onclick="openTaskEdit(${t.id})" class="axis-row-btn" title="Edit task" aria-label="Edit ${name}">
@@ -8655,12 +8705,12 @@ function renderTaskRow(t) {
                 </div>
             </td>
             <td class="py-3 px-3">
-                ${canEditTaskList
+                ${canWorkOnTask(t)
                     ? statusSelectHtml(`updateTaskStatus(${t.id}, this.value)`, t.status, name, `task-status-${t.id}`)
                     : readOnlyTaskStatusHtml(t.status, name)}
             </td>
             <td class="py-3 px-3">
-                ${canEditTaskList ? `
+                ${canWorkOnTask(t) ? `
                 <div class="flex items-center gap-2 w-[150px]">
                     <div class="axis-progress-track" id="task-track-${t.id}" role="slider" tabindex="0"
                         aria-label="Progress of ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${formatProgressValue(prog)}" aria-valuetext="${formatProgressValue(prog)}%"
@@ -8714,7 +8764,7 @@ function renderTaskRow(t) {
             </td>
             <td class="py-3 px-3">
                 <div class="flex items-center gap-2.5 w-[200px]">
-                    ${canEditTaskList ? `
+                    ${canWorkOnTask(t) ? `
                     <button type="button" onclick="toggleTaskStopwatch(${t.id})" aria-label="${t.running ? 'Pause timer' : 'Start timer'}" title="${timerDisabled ? 'Finished tasks cannot be timed' : (t.running ? 'Pause timer' : 'Start timer')}" ${timerDisabled ? 'disabled aria-disabled="true"' : ''}
                         class="w-8 h-8 rounded-full shrink-0 inline-flex items-center justify-center transition-colors ${timerDisabled ? 'bg-white/5 text-slate-500 cursor-not-allowed opacity-50' : (t.running ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30' : 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25')}">
                         <i class="fa-solid ${t.running ? 'fa-pause' : 'fa-play'} text-[10px]" aria-hidden="true"></i>
@@ -8736,15 +8786,15 @@ function renderTaskRow(t) {
                 </div>
             </td>
             <td class="py-3 px-3">
-                <button type="button" class="axis-deadline-cell" onclick="openTaskSchedulePicker(${t.id}, this)" aria-haspopup="dialog"
+                <button type="button" class="axis-deadline-cell" ${canEditTaskList ? '' : 'disabled'} onclick="openTaskSchedulePicker(${t.id}, this)" aria-haspopup="dialog"
                     title="When the work should be finished.${t.startDate ? ` Starts ${escapeHtml(shortDate(t.startDate))}.` : ''} Click to change the dates."
                     aria-label="Deadline ${t.endDate ? escapeHtml(shortDate(t.endDate)) : 'not set'}${t.endDate ? `, ${escapeHtml(due.text)}` : ''}. Click to change the dates.">
                     <span class="block text-sm ${t.endDate ? 'text-slate-100' : 'text-slate-500'} whitespace-nowrap">${t.endDate ? escapeHtml(shortDate(t.endDate)) : 'Set deadline'}</span>
                     ${t.endDate ? `<span class="block text-xs ${due.cls} whitespace-nowrap">${escapeHtml(due.text)}</span>` : ''}
                 </button>
             </td>
-            <td class="py-3 pl-3 ${canEditTaskList ? 'pr-8' : 'pr-5'}">${notesHtml}</td>
-            ${canEditTaskList ? `
+            <td class="py-3 pl-3 ${canCreateTask ? 'pr-8' : 'pr-5'}">${notesHtml}</td>
+            ${canCreateTask ? `
             <td class="py-3 pl-3 pr-5 axis-sticky-right">
                 <div class="flex items-center justify-end">
                     ${taskActionsHtml(t)}
@@ -8801,22 +8851,32 @@ function persistTask(t, payload, rollback) {
         .catch(err => { AxisAPI.fail(err, rollback); return null; });
 }
 
-/** The server finishes a main task when its last open task is finished: take its new status so the board shows it at once. */
+/** The server keeps a main task's status in step with its tasks: take the new status so the board shows it at once. */
 function syncMainTaskStatusFromTask(serverTask) {
     const mainTask = serverTask?.mainTaskId ? mainTasks.find(m => m.id === serverTask.mainTaskId) : null;
+    if (mainTask) {
+        mainTask.updatedAt = new Date().toISOString();
+        renderMainTasksBoard();
+    }
     if (!mainTask || !serverTask.mainTaskStatus || mainTask.status === serverTask.mainTaskStatus) return;
     mainTask.status = serverTask.mainTaskStatus;
     renderMainTasksBoard();
-    showToast(`${mainTask.name} is ${mainTask.status} · every task in it is finished`);
+    showToast(`${mainTask.name} is now ${mainTask.status}`);
 }
 
-/** Same rule the server applies after a delete: when every remaining task of a main task is finished, it is finished. */
-function finishMainTaskLocally(mainTaskId) {
+/** Same rule the server applies: Finished when every task is Finished, Not yet started when none has started, otherwise Processing. */
+function syncMainTaskStatusLocally(mainTaskId) {
     const mainTask = mainTaskId ? mainTasks.find(m => m.id === mainTaskId) : null;
-    if (!mainTask || mainTask.status === 'Finished') return;
+    if (!mainTask) return;
+    mainTask.updatedAt = new Date().toISOString();
+    renderMainTasksBoard();
     const tasks = projects.flatMap(p => (p.tasks || []).filter(t => t.mainTaskId === mainTask.id));
-    if (!tasks.length || tasks.some(t => t.status !== 'Finished')) return;
-    mainTask.status = 'Finished';
+    if (!tasks.length) return;
+    const status = tasks.every(t => t.status === 'Finished') ? 'Finished'
+        : tasks.every(t => t.status === 'Not yet started') ? 'Not yet started'
+        : 'Processing';
+    if (mainTask.status === status) return;
+    mainTask.status = status;
     renderMainTasksBoard();
 }
 
@@ -8852,7 +8912,7 @@ window.updateTaskField = function(taskId, field, value) {
 };
 
 window.updateTaskStatus = function(taskId, newStatus) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const snapshot = {
@@ -8927,7 +8987,7 @@ function paintTaskProgressBar(taskId, pct) {
 
 /** Set the progress number then apply it once (same path as typing + Enter). */
 function setTaskProgressFromSlider(taskId, pct) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const input = document.getElementById('task-pct-input-' + taskId);
     if (!input) return;
     input.value = Math.min(100, Math.max(0, pct));
@@ -8939,7 +8999,7 @@ function setTaskProgressFromSlider(taskId, pct) {
  * releasing applies the value once. Values snap to 5% steps, like the arrow keys.
  */
 window.startTaskProgressDrag = function(e, taskId, track) {
-    if (!canEditTaskList || e.button !== 0) return;
+    if (!canWorkOnTask(taskId) || e.button !== 0) return;
     e.preventDefault();
     track.focus({ preventScroll: true });
     const input = document.getElementById('task-pct-input-' + taskId);
@@ -8977,7 +9037,7 @@ window.startTaskProgressDrag = function(e, taskId, track) {
 
 /** Keyboard on the focused bar: ←/→ or ↑/↓ change by 5%, Home = 0%, End = 100%. */
 window.handleTaskProgressSliderKey = function(e, taskId) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const input = document.getElementById('task-pct-input-' + taskId);
     if (!input) return;
     const current = Number(input.dataset.committed) || 0;
@@ -8993,14 +9053,14 @@ window.handleTaskProgressSliderKey = function(e, taskId) {
 
 /** While typing: only the bar previews the value — status and saving wait for the commit. */
 window.previewTaskProgress = function(taskId, raw) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const pct = parseProgressInput(raw);
     if (pct !== null) paintTaskProgressBar(taskId, pct);
 };
 
 /** Enter / Tab / click away: apply the value once (invalid or blank input reverts). */
 window.commitTaskProgressInput = function(taskId, input) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const committed = Number(input.dataset.committed) || 0;
     const pct = parseProgressInput(input.value);
     if (pct === null) {
@@ -9023,7 +9083,7 @@ window.commitTaskProgressInput = function(taskId, input) {
 };
 
 window.handleTaskProgressKey = function(e, taskId, input) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     if (e.key === 'Enter') {
         e.preventDefault();
         input.blur(); // fires "change" → commit
@@ -9043,7 +9103,7 @@ window.handleTaskProgressKey = function(e, taskId, input) {
 };
 
 window.updateTaskProgress = function(taskId, val) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const { t } = findTaskWithModule(taskId);
     if (!t) return;
     const prev = t.progress;
@@ -9098,7 +9158,7 @@ window.updateTaskEst = function(taskId, val) {
 };
 
 window.toggleTaskStopwatch = function(taskId) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const p = projects.find(x => x.id === activeProjectId);
     if (!p) return;
     const t = p.tasks.find(x => x.id === taskId);
@@ -9125,6 +9185,7 @@ window.toggleTaskStopwatch = function(taskId) {
         .then(res => {
             if (timerSeq !== t._timerSeq) return;
             mergeServerTask(t, res.data);
+            syncMainTaskStatusFromTask(res.data);
             renderTasksTableRows();
             refreshDetailSummaryCards();
             showToast(t.running ? `Timer started · ${t.name}` : `Timer paused at ${formatHMS(taskLiveSeconds(t))} · ${t.name}`);
@@ -9140,7 +9201,7 @@ window.toggleTaskStopwatch = function(taskId) {
 };
 
 window.resetTaskStopwatch = function(taskId) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const p = projects.find(x => x.id === activeProjectId);
     if (!p) return;
     const t = p.tasks.find(x => x.id === taskId);
@@ -9203,7 +9264,7 @@ window.deleteTaskRow = async function(taskId) {
 
     AxisAPI.idOf(removed)
         .then(id => AxisAPI.request(AxisAPI.url('tasks.destroy', id), 'DELETE'))
-        .then(() => finishMainTaskLocally(removed.mainTaskId))
+        .then(() => syncMainTaskStatusLocally(removed.mainTaskId))
         .catch(err => AxisAPI.fail(err, () => {
             p.tasks.splice(idx, 0, removed);
             refreshWorkspaceAfterChange();
@@ -9264,7 +9325,7 @@ function syncNewTaskModuleSelect() {
 let editingTaskId = null;
 
 window.openTaskEdit = function(taskId) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(taskId)) return;
     const { p, t } = findTaskWithModule(taskId);
     if (!t) return;
     editingTaskId = t.id;
@@ -9283,6 +9344,12 @@ window.openTaskEdit = function(taskId) {
     document.getElementById('edit-task-start').value = t.startDate || '';
     document.getElementById('edit-task-end').value = t.endDate || '';
     syncDateRangeField(document.getElementById('edit-task-schedule'));
+    // Members work on their task but cannot re-plan it: assignee, assigner and dates stay with planners.
+    const planningLocked = !canEditTaskList;
+    ['edit-task-handler', 'edit-task-assigned-by'].forEach(id => { document.getElementById(id).disabled = planningLocked; });
+    const scheduleField = document.getElementById('edit-task-schedule');
+    scheduleField.classList.toggle('pointer-events-none', planningLocked);
+    scheduleField.classList.toggle('opacity-60', planningLocked);
     document.getElementById('edit-task-est').value = t.estHours ?? '';
     const actualInput = document.getElementById('edit-task-actual');
     actualInput.value = formatHMS(taskLiveSeconds(t));
@@ -9309,7 +9376,7 @@ window.syncTaskEditStatusFromProgress = function(raw) {
 };
 
 window.handleUpdateTask = function(e) {
-    if (!canEditTaskList) return;
+    if (!canWorkOnTask(editingTaskId)) return;
     e.preventDefault();
     const t = findTaskById(editingTaskId);
     if (!t) return;
@@ -9375,7 +9442,7 @@ window.handleUpdateTask = function(e) {
 };
 
 window.handleCreateTask = function(e) {
-    if (!canEditTaskList) return;
+    if (!canCreateTask) return;
     e.preventDefault();
     const moduleId = Number(document.getElementById('new-task-module')?.value) || activeProjectId;
     const p = projects.find(x => x.id === moduleId);
@@ -9413,6 +9480,7 @@ window.handleCreateTask = function(e) {
         const task = res.data;
         if (!Array.isArray(task.issues)) task.issues = [];
         p.tasks.push(task);
+        syncMainTaskStatusFromTask(task);
         if (initEnc) activeDrawerTaskId = task.id;
 
         ['new-task-name', 'new-task-desc', 'new-task-issue-enc', 'new-task-issue-fix'].forEach(id => {
@@ -9539,11 +9607,7 @@ window.renderReportsPage = function() {
     const filtered = ctoReports.filter(r => {
         const matchesType = (tFilter === 'all' || r.type === tFilter);
         const matchesHandler = (hFilter === 'all' || r.handler === hFilter);
-        const matchesSearch = !sFilter ||
-            (r.module && r.module.toLowerCase().includes(sFilter)) ||
-            (r.handler && r.handler.toLowerCase().includes(sFilter)) ||
-            (r.summary && r.summary.toLowerCase().includes(sFilter)) ||
-            (r.blocker && r.blocker.toLowerCase().includes(sFilter));
+        const matchesSearch = reportMatchesSearch(r, sFilter);
         return matchesType && matchesHandler && matchesSearch;
     });
 
@@ -9617,7 +9681,7 @@ window.renderReportsPage = function() {
                                 <button type="button" onclick="copyReportTelegramById(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Copy for Telegram">
                                     <i class="fa-solid fa-copy"></i>
                                 </button>
-                                ${telegramConfigured ? `
+                                ${telegramConfigured && r.canEdit ? `
                                 <button type="button" onclick="sendReportToTelegram(${r.id}, event)" class="p-1.5 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 text-xs transition-colors" title="Send to Telegram" aria-label="Send report to Telegram">
                                     <i class="fa-solid fa-paper-plane"></i>
                                 </button>` : ''}
@@ -9789,6 +9853,42 @@ function renderReportsIssueFeed() {
     feedBox.innerHTML = rows;
 }
 
+/** "11 Dec 2026 5:00PM", in the viewer's own time zone. */
+function formatLastUpdate(iso) {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return '';
+    const date = at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '');
+    return `${date} ${time}`;
+}
+
+/** Every piece of text a report holds (including its sections, test cases and dates), lower-cased, for the search box. */
+function reportSearchText(report) {
+    const parts = [report.type, report.recipient, report.handler, report.module, report.summary, report.blocker, report.hours, report.hours != null ? report.hours + ' hours' : ''];
+    [report.date, report.date_from, report.date_to].filter(Boolean).forEach(iso => {
+        const d = new Date(iso + 'T00:00:00');
+        parts.push(iso, formatShortDate(iso));
+        if (!Number.isNaN(d.getTime())) {
+            parts.push(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), d.toLocaleDateString('en-GB', { weekday: 'long' }));
+        }
+    });
+    const collect = value => {
+        if (value == null) return;
+        if (Array.isArray(value)) value.forEach(collect);
+        else if (typeof value === 'object') Object.values(value).forEach(collect);
+        else parts.push(value);
+    };
+    collect(report.content_json);
+    return parts.filter(part => part != null && part !== '').join(' ').toLowerCase();
+}
+
+/** Every word typed must appear somewhere in the report, in any order. */
+function reportMatchesSearch(report, query) {
+    if (!query) return true;
+    const text = reportSearchText(report);
+    return query.split(/\s+/).every(word => text.includes(word));
+}
+
 function formatShortDate(dateStr) {
     if (!dateStr) return '';
     const parts = dateStr.split('-');
@@ -9874,6 +9974,7 @@ window.openCreateReportDrawer = function(reportType = 'Weekly') {
     if (fromInput) fromInput.value = isDaily ? todayIsoDate() : mon.toISOString().split('T')[0];
     const toInput = document.getElementById('rep-modal-date-to');
     if (toInput) toInput.value = isDaily ? todayIsoDate() : fri.toISOString().split('T')[0];
+    refreshReportDateRange();
 
     reportBuilderSections = [];
     renderReportBuilderSections();
@@ -10080,6 +10181,7 @@ window.parseTelegramText = function() {
         const toInput = document.getElementById('rep-modal-date-to');
         if (toInput) toInput.value = dateTo;
     }
+    refreshReportDateRange();
 
     // 4. Project / Module
     const moduleCandidate = reportDetailValue(text, 'project(?:\\s*\\/\\s*system)?|system|module')
@@ -10538,7 +10640,7 @@ window.openReportDetail = function(id) {
     });
 
     const sendButton = document.getElementById('repview-send-telegram');
-    if (sendButton) sendButton.style.display = telegramConfigured ? '' : 'none';
+    if (sendButton) sendButton.style.display = telegramConfigured && canEdit ? '' : 'none';
 
     const typeBadge = document.getElementById('repview-type-badge');
     if (typeBadge) {
@@ -10754,6 +10856,7 @@ window.editReportById = function(id, e) {
 
     const toInput = document.getElementById('rep-modal-date-to');
     if (toInput) toInput.value = report.date_to || '';
+    refreshReportDateRange();
 
     const summaryText = document.getElementById('rep-modal-summary');
     if (summaryText) summaryText.value = report.summary || '';
@@ -11381,6 +11484,12 @@ window.openModal = function(id) {
     }
     if (id === 'modal-create-task') {
         syncNewTaskModuleSelect();
+        // Members can only create tasks for themselves.
+        const newHandler = document.getElementById('new-task-handler');
+        if (newHandler) {
+            if (!canEditTaskList && AXIS_BOOT.currentUserId) newHandler.value = String(AXIS_BOOT.currentUserId);
+            newHandler.disabled = !canEditTaskList;
+        }
         duplicateSourceTaskId = null; // a plain "New task" is not a duplicate; duplicateTask sets it after opening
     }
     // Universal drawers manage their own transitions, focus, scroll lock and validation reset
@@ -12066,7 +12175,7 @@ function initRowSelections() {
             }));
             const done = found.filter((_, index) => results[index].status === 'fulfilled');
             done.forEach(({ p, t }) => { p.tasks = p.tasks.filter(x => x !== t); });
-            [...new Set(done.map(({ t }) => t.mainTaskId).filter(Boolean))].forEach(finishMainTaskLocally);
+            [...new Set(done.map(({ t }) => t.mainTaskId).filter(Boolean))].forEach(syncMainTaskStatusLocally);
             refreshWorkspaceAfterChange();
             return done.map(item => item.id);
         },

@@ -4,6 +4,7 @@ use App\Enums\RecordShareAbility;
 use App\Enums\WorkspaceRole;
 use App\Enums\WorkStatus;
 use App\Models\Module;
+use App\Models\Permission;
 use App\Models\Project;
 use App\Models\ProjectTask;
 use App\Models\RecordShare;
@@ -121,8 +122,20 @@ describe('store', function () {
         expect(Module::count())->toBe(0);
     });
 
-    it('lets a non-leader create a module and puts them on its team', function () {
+    it('forbids a plain member from creating a module', function () {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson(route('admin.api.modules.store'), ['project_id' => Project::factory()->create()->id, 'name' => 'Axis Payroll', 'customer_name' => 'Ms. Dara', 'manager_name' => 'Ti Tong', 'deadline' => now()->addDays(10)->toDateString()])
+            ->assertForbidden();
+
+        expect(Module::count())->toBe(0);
+    });
+
+    it('lets a non-leader planner create a module and puts them on its team', function () {
         $member = User::factory()->create(['name' => 'Sok Dev']);
+        $role = Role::factory()->create();
+        $role->permissions()->attach(Permission::query()->firstOrCreate(['key' => 'tasks.assign'], ['label' => 'Assign']));
+        $member->roles()->attach($role);
         $this->actingAs($member);
         $project = Project::factory()->create();
 

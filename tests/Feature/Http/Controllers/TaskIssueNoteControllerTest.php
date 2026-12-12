@@ -6,7 +6,8 @@ use App\Models\TaskIssueNote;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    // Leaders can change any issue note; members only those on their own tasks (see the last test).
+    $this->actingAs(User::factory()->leader()->create());
 });
 
 describe('store', function () {
@@ -85,4 +86,17 @@ it('deletes the note', function () {
     $this->deleteJson(route('admin.api.issues.destroy', $note))->assertNoContent();
 
     $this->assertModelMissing($note);
+});
+
+it('lets any member add, resolve, re-status and delete an issue', function () {
+    $assignee = User::factory()->create();
+    $other = User::factory()->create();
+    $task = ProjectTask::factory()->create(['emp_id' => $assignee->id]);
+    $payload = ['category' => 'Bug / Blocker', 'severity' => 'High', 'status' => 'Open', 'encountered' => 'Breaks on save'];
+
+    $id = $this->actingAs($other)->postJson(route('admin.api.issues.store', $task), $payload)->assertCreated()->json('data.id');
+
+    $this->actingAs($other)->patchJson(route('admin.api.issues.update', $id), ['resolution' => 'Fixed together'])->assertOk();
+    $this->actingAs($other)->postJson(route('admin.api.issues.cycle', $id))->assertOk();
+    $this->actingAs($other)->deleteJson(route('admin.api.issues.destroy', $id))->assertNoContent();
 });

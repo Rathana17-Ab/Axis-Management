@@ -11,6 +11,8 @@
     'endId',
     'start' => null,
     'end' => null,
+    'startLabel' => 'Start',
+    'endLabel' => 'Deadline',
 ])
 
 @php
@@ -25,12 +27,12 @@
     <i class="fa-regular fa-calendar text-sm text-slate-400" aria-hidden="true"></i>
     <span class="flex items-center gap-2 min-w-0">
         <span class="axis-date-range-field__part">
-            <span class="axis-date-range-field__label">Start</span>
+            <span class="axis-date-range-field__label">{{ $startLabel }}</span>
             <span data-range-start class="axis-date-range-field__value">{{ $format($start) }}</span>
         </span>
         <span class="text-slate-500" aria-hidden="true">→</span>
         <span class="axis-date-range-field__part">
-            <span class="axis-date-range-field__label">Deadline</span>
+            <span class="axis-date-range-field__label">{{ $endLabel }}</span>
             <span data-range-end class="axis-date-range-field__value">{{ $format($end) }}</span>
         </span>
     </span>

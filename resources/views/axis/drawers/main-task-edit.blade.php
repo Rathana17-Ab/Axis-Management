@@ -14,7 +14,7 @@
                 @endforeach
             </select>
         </x-axis.drawer.field>
-        <x-axis.drawer.field label="Team" for="edit-main-task-assigned-to" name="assigned_to_id" span="full">
+        <x-axis.drawer.field label="Assignee" for="edit-main-task-assigned-to" name="assigned_to_id" span="full">
             <select id="edit-main-task-assigned-to" class="axis-input">
                 <option value="">Nobody yet</option>
                 @foreach ($assignees as $employee)
@@ -22,7 +22,7 @@
                 @endforeach
             </select>
         </x-axis.drawer.field>
-        <x-axis.drawer.field label="Lead" for="edit-main-task-assigned-by" name="assigned_by_id" span="full" hint="Only leaders can be the lead.">
+        <x-axis.drawer.field label="Assigned by" for="edit-main-task-assigned-by" name="assigned_by_id" span="full" hint="Only leaders can assign.">
             <select id="edit-main-task-assigned-by" class="axis-input">
                 <option value="">Not recorded</option>
                 @foreach ($leaders as $leader)

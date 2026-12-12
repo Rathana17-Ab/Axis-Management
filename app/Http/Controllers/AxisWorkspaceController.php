@@ -176,14 +176,18 @@ class AxisWorkspaceController extends Controller
         $currentUser?->loadMissing('roles.permissions');
         $isSignedIn = Auth::check();
         $canManageTeam = $currentUser?->isLeader() ?? false;
-        $canEditTaskList = $isSignedIn && (! ($currentUser?->hasWorkspaceRole() ?? false) || $currentUser->hasWorkspacePermission(WorkspacePermission::RecordsManageAll));
-        // The Daily Plan is built by anyone who can edit the task list.
-        $canManageTasks = $canEditTaskList;
+        $canPlan = $isSignedIn && ($currentUser?->canAssignTasks() ?? false);
+        // Every member without a restricting role creates, imports, assigns, edits and deletes tasks and main tasks.
+        $canEditTaskList = $isSignedIn && ($currentUser !== null) && (! $currentUser->hasWorkspaceRole() || $canPlan);
+        $canAddOwnTask = $isSignedIn && $currentUser !== null;
+        // Every member can post and manage their own rows of the Daily Plan.
+        $canPlanOwn = $canAddOwnTask;
+        // Planning other people's Daily Plan rows is for planners (leaders, Manage all records, Assign tasks).
+        $canManageTasks = $canPlan;
         $canManageModules = $canManageTeam;
-        // Anyone who can edit the task list may add main tasks and tasks; editing and deleting main tasks stays with leaders.
         $canAddMainTasks = $canEditTaskList;
-        // Likewise anyone who can edit the task list may create products; editing, deleting and reordering them stays with leaders.
-        $canAddModules = $canEditTaskList;
+        // Products are added by planners; editing, deleting and reordering them stays with leaders.
+        $canAddModules = $canPlan;
         $canManageProjects = $canManageTeam;
         $hasWorkspaceRole = $currentUser?->hasWorkspaceRole() ?? false;
         $restrictRecords = $hasWorkspaceRole
@@ -303,6 +307,8 @@ class AxisWorkspaceController extends Controller
             'canManageTeam' => $canManageTeam,
             'canManageTasks' => $canManageTasks,
             'canEditTaskList' => $canEditTaskList,
+            'canAddOwnTask' => $canAddOwnTask,
+            'canPlanOwn' => $canPlanOwn,
             'canManageModules' => $canManageModules,
             'canManageProjects' => $canManageProjects,
             'canAddMainTasks' => $canAddMainTasks,
@@ -324,6 +330,8 @@ class AxisWorkspaceController extends Controller
                 'canManageTeam' => $canManageTeam,
                 'canManageTasks' => $canManageTasks,
                 'canEditTaskList' => $canEditTaskList,
+                'canAddOwnTask' => $canAddOwnTask,
+                'canPlanOwn' => $canPlanOwn,
                 'canManageModules' => $canManageModules,
                 'canManageProjects' => $canManageProjects,
                 'canAddMainTasks' => $canAddMainTasks,
@@ -370,7 +378,7 @@ class AxisWorkspaceController extends Controller
                 ],
                 'projects' => ModuleResource::collection($projects)->resolve($request),
                 'axisProjects' => ProjectResource::collection($axisProjects)->resolve($request),
-                'mainTasks' => MainTaskResource::collection(MainTask::query()->with(['assignedTo', 'assignedBy'])->orderBy('name')->get())->resolve($request),
+                'mainTasks' => MainTaskResource::collection(MainTask::query()->with(['assignedTo', 'assignedBy'])->withMax('tasks', 'updated_at')->orderBy('name')->get())->resolve($request),
                 'ctoReports' => CtoReportResource::collection($ctoReports)->resolve($request),
                 'teamMembers' => TeamMemberResource::collection($teamMembers)->resolve($request),
                 'departments' => DepartmentResource::collection($departments)->resolve($request),

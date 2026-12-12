@@ -43,23 +43,37 @@ class DailyPlanController extends Controller
     }
 
     /**
-     * Save the day's assignments (replacing the earlier ones) and post or update the plan in Telegram.
+     * Save the day's assignments and post or update the plan in Telegram.
+     * Planners replace the whole plan; other members add, change and remove only their own rows.
      */
     public function update(SaveDailyPlanRequest $request, string $date): DailyPlanResource
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $actor = $this->actingMember() ?? abort(403);
+        $planner = $actor->canAssignTasks();
 
         $planDate = $this->planDate($date);
         $items = $request->validated('items');
 
-        $plan = DB::transaction(function () use ($planDate, $items): DailyPlan {
+        if (! $planner) {
+            $items = collect($items)->filter(fn (array $item): bool => (int) ($item['user_id'] ?? 0) === $actor->id)->all();
+        }
+
+        $plan = DB::transaction(function () use ($planDate, $items, $actor, $planner): DailyPlan {
             $plan = DailyPlan::query()->whereDate('plan_date', $planDate)->lockForUpdate()->first()
                 ?? new DailyPlan(['plan_date' => $planDate]);
 
-            $plan->created_by_id = $this->actingMember()?->id;
+            if ($planner || ! $plan->exists) {
+                $plan->created_by_id = $actor->id;
+            }
             $plan->save();
 
-            $plan->items()->delete();
+            $offset = 0;
+            if ($planner) {
+                $plan->items()->delete();
+            } else {
+                $plan->items()->where('user_id', $actor->id)->delete();
+                $offset = (int) $plan->items()->max('sort_order');
+            }
             $plan->items()->createMany(collect($items)->values()->map(fn (array $item, int $index): array => [
                 'project_task_id' => $item['task_id'] ?? null,
                 'product_id' => isset($item['task_id']) ? null : ($item['product_id'] ?? null),
@@ -71,7 +85,7 @@ class DailyPlanController extends Controller
                 'start_date' => isset($item['task_id']) ? null : ($item['start_date'] ?? null),
                 'deadline' => isset($item['task_id']) ? null : ($item['deadline'] ?? null),
                 'est_hours' => isset($item['task_id']) ? null : ($item['est_hours'] ?? null),
-                'sort_order' => $index + 1,
+                'sort_order' => $offset + $index + 1,
             ])->all());
 
             return $plan;
@@ -89,7 +103,7 @@ class DailyPlanController extends Controller
      */
     public function send(Request $request, string $date): DailyPlanResource
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $actor = $this->actingMember() ?? abort(403);
 
         $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
 
@@ -99,6 +113,8 @@ class DailyPlanController extends Controller
         ]);
         $itemId = $validated['item_id'] ?? null;
         abort_if($itemId !== null && ! $plan->items()->whereKey($itemId)->exists(), 404);
+        // Members can post a whole day, or one of their own rows.
+        abort_if($itemId !== null && ! $actor->canAssignTasks() && ! $plan->items()->whereKey($itemId)->where('user_id', $actor->id)->exists(), 403);
 
         $this->queueTelegramDelivery($plan, $this->telegramScope($request), $itemId, $validated['message'] ?? null);
 

@@ -61,7 +61,7 @@
                             </span>
                             <i id="reports-issues-chevron" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" aria-hidden="true"></i>
                         </button>
-                        @if ($canEditTaskList)
+                        @if ($canAddOwnTask)
                             <button type="button" onclick="openAddIssue()" class="btn-primary-glass h-8 shrink-0 px-3 text-xs font-semibold inline-flex items-center gap-1.5">
                                 <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>Add issue
                             </button>

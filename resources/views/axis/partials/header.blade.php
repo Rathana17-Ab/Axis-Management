@@ -79,10 +79,10 @@
                         </button>
 
                         <div class="relative shrink-0">
-                            <button type="button" id="header-notification-btn" onclick="toggleNotificationMenu()" class="axis-topbar-icon-btn relative" aria-label="Notifications" title="Notifications" aria-haspopup="menu" aria-expanded="false" aria-controls="header-notification-menu">
+                            <button type="button" id="header-notification-btn" onclick="toggleNotificationMenu()" class="axis-topbar-icon-btn" aria-label="Notifications" title="Notifications" aria-haspopup="menu" aria-expanded="false" aria-controls="header-notification-menu">
                                 <i class="fa-regular fa-bell" aria-hidden="true"></i>
-                                <span id="header-notification-badge" class="hidden absolute -right-1 -top-1 min-w-[16px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white" aria-hidden="true"></span>
                             </button>
+                            <span id="header-notification-badge" class="axis-notification-badge hidden" aria-hidden="true"></span>
 
                             <div id="header-notification-menu" class="hidden ent-card axis-account-menu absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-24px)] overflow-hidden" role="dialog" aria-label="Notifications">
                                 <div class="flex items-center justify-between gap-3 px-4 py-3">

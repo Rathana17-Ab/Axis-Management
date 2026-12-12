@@ -1,7 +1,7 @@
 {{-- Read-only details of a plan in the Daily Plan. Filled by openDailyPlanRowDetail() in axis-workspace.js through the data-dp-detail hooks. --}}
 <x-axis.drawer id="modal-daily-plan-detail" mode="view" icon="fa-list-check" size="sm" layer="220"
                breadcrumb="Daily Plan" title="Plan details" description=""
-               :primary-action="$canManageTasks ? 'editDailyPlanFromDetail()' : null" submit-label="Edit">
+               :primary-action="$canPlanOwn ? 'editDailyPlanFromDetail()' : null" submit-label="Edit">
     <section class="axis-drawer__section">
         <h3 class="text-base font-semibold text-white" data-dp-detail="title">—</h3>
         <p class="mt-1 text-xs text-slate-400" data-dp-detail="date">—</p>

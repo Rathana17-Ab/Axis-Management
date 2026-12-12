@@ -313,14 +313,26 @@ describe('update', function () {
         Queue::assertNothingPushed();
     });
 
-    it('lets a member who is not a leader save a plan', function () {
+    it('lets a member who is not a leader save their own rows without touching anyone else’s', function () {
+        $member = User::factory()->create();
+        $colleague = User::factory()->create();
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $colleagueItem = DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Colleague plan', 'user_id' => $colleague->id]);
+        DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Old own plan', 'user_id' => $member->id]);
         $task = ProjectTask::factory()->create();
 
-        $this->actingAs(User::factory()->create())
-            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['save_only' => true, 'items' => [['task_id' => $task->id]]])
+        $this->actingAs($member)
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-02'), ['save_only' => true, 'items' => [
+                ['title' => 'Colleague plan changed', 'user_id' => $colleague->id],
+                ['task_id' => $task->id, 'user_id' => $member->id],
+                ['title' => 'Sneaky unassigned', 'user_id' => null],
+            ]])
             ->assertOk();
 
-        expect(DailyPlanItem::query()->count())->toBe(1);
+        $items = DailyPlanItem::query()->orderBy('id')->get();
+        expect($items)->toHaveCount(2)
+            ->and($items->firstWhere('id', $colleagueItem->id)->title)->toBe('Colleague plan')
+            ->and($items->where('user_id', $member->id)->pluck('project_task_id')->all())->toBe([$task->id]);
     });
 
     it('rejects an invalid list of assignments', function (Closure $items, string $errorKey) {
@@ -396,12 +408,15 @@ describe('send', function () {
             ->assertNotFound();
     });
 
-    it('lets a member who is not a leader send the plan', function () {
-        DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+    it('lets a member who is not a leader send the plan or one of their own rows, but not a colleague’s row', function () {
+        $member = User::factory()->create();
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
+        $own = DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Mine', 'user_id' => $member->id]);
+        $other = DailyPlanItem::factory()->for($plan)->create(['project_task_id' => null, 'title' => 'Theirs', 'user_id' => User::factory()->create()->id]);
 
-        $this->actingAs(User::factory()->create())
-            ->postJson(route('admin.api.daily-plans.send', '2026-12-02'))
-            ->assertOk();
+        $this->actingAs($member)->postJson(route('admin.api.daily-plans.send', '2026-12-02'))->assertOk();
+        $this->actingAs($member)->postJson(route('admin.api.daily-plans.send', '2026-12-02'), ['item_id' => $own->id])->assertOk();
+        $this->actingAs($member)->postJson(route('admin.api.daily-plans.send', '2026-12-02'), ['item_id' => $other->id])->assertForbidden();
     });
 });
 

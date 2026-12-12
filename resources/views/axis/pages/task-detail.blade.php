@@ -60,7 +60,7 @@
                                 <i class="fa-solid fa-bug text-xs" aria-hidden="true"></i>
                                 <span>Issues</span>
                             </button>
-                            @if ($canEditTaskList)
+                            @if ($canAddOwnTask)
                                 <button type="button" onclick="openModal('modal-create-task')" class="btn-primary-glass axis-hero-action">
                                     <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                                     <span>New task</span>
@@ -191,8 +191,8 @@
                                                 <i class="fa-solid fa-sort" aria-hidden="true"></i>
                                             </button>
                                         </th>
-                                        <th class="py-3 pl-3 {{ $canEditTaskList ? 'pr-8' : 'pr-5' }}">Notes</th>
-                                        @if ($canEditTaskList)
+                                        <th class="py-3 pl-3 {{ $canAddOwnTask ? 'pr-8' : 'pr-5' }}">Notes</th>
+                                        @if ($canAddOwnTask)
                                             <th id="td-actions-header" class="py-3 pl-3 pr-5 axis-sticky-right text-right">Actions</th>
                                         @endif
                                     </tr>

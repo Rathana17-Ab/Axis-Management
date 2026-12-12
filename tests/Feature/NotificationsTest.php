@@ -1,12 +1,15 @@
 <?php
 
+use App\Enums\IssueStatus;
 use App\Models\CtoReport;
 use App\Models\MainTask;
 use App\Models\Module;
 use App\Models\ProjectTask;
+use App\Models\TaskIssueNote;
 use App\Models\User;
 use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\IssueAdded;
+use App\Notifications\IssueFixed;
 use App\Notifications\ReportFiled;
 use App\Notifications\TaskAssigned;
 use App\Notifications\TaskDeadlineReminder;
@@ -165,4 +168,27 @@ it('creates a link code and unlinks through the API', function () {
     $this->leader->forceFill(['telegram_chat_id' => '1'])->save();
     $this->deleteJson(route('admin.api.telegram-link.unlink'))->assertNoContent();
     expect($this->leader->fresh()->telegram_chat_id)->toBeNull();
+});
+
+it('tells the person who logged an issue when someone else fixes it, but not when they fix it themselves', function () {
+    Notification::fake();
+    $author = User::factory()->create(['name' => 'Issue Author']);
+    $task = ProjectTask::factory()->create();
+    $note = TaskIssueNote::factory()->for($task, 'task')->create(['author_name' => 'Issue Author', 'author_id' => $author->id, 'resolution' => null]);
+
+    $this->patchJson(route('admin.api.issues.update', $note), ['resolution' => 'Cleared the cache'])->assertOk();
+    Notification::assertSentToTimes($author, IssueFixed::class, 1);
+
+    $this->actingAs($author)->patchJson(route('admin.api.issues.update', $note), ['resolution' => 'My own change'])->assertOk();
+    Notification::assertSentToTimes($author, IssueFixed::class, 1);
+});
+
+it('also tells the issue author when the status reaches Resolved', function () {
+    Notification::fake();
+    $author = User::factory()->create(['name' => 'Legacy Author']);
+    $note = TaskIssueNote::factory()->create(['author_name' => 'Legacy Author', 'status' => IssueStatus::Investigating]);
+
+    $this->postJson(route('admin.api.issues.cycle', $note))->assertOk();
+
+    Notification::assertSentTo($author, IssueFixed::class);
 });

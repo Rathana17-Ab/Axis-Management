@@ -20,7 +20,7 @@ class TaskIssueNote extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'project_task_id', 'category', 'severity', 'git_branch', 'status', 'encountered', 'resolution', 'author_name',
+        'project_task_id', 'category', 'severity', 'git_branch', 'status', 'encountered', 'resolution', 'author_name', 'author_id',
     ];
 
     /**
@@ -32,6 +32,15 @@ class TaskIssueNote extends Model
         'severity' => IssueSeverity::class,
         'status' => IssueStatus::class,
     ];
+
+    /**
+     * The member who logged the issue. Older notes only have the name, so fall back to it.
+     */
+    public function authorUser(): ?User
+    {
+        return ($this->author_id ? User::query()->find($this->author_id) : null)
+            ?? User::query()->where('name', $this->author_name)->first();
+    }
 
     /**
      * @return BelongsTo<ProjectTask, $this>

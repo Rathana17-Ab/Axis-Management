@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\IssueStatus;
 use App\Http\Requests\StoreTaskIssueNoteRequest;
 use App\Http\Requests\UpdateTaskIssueNoteRequest;
 use App\Http\Resources\TaskIssueNoteResource;
@@ -9,6 +10,7 @@ use App\Models\ProjectTask;
 use App\Models\TaskIssueNote;
 use App\Models\User;
 use App\Notifications\IssueAdded;
+use App\Notifications\IssueFixed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
@@ -19,7 +21,7 @@ class TaskIssueNoteController extends Controller
      */
     public function store(StoreTaskIssueNoteRequest $request, ProjectTask $task): JsonResponse
     {
-        $this->authorizeWorkspaceRecord('update-record', $task);
+        $this->authorizeWorkspaceRecord('view-record', $task);
 
         $validated = $request->validated();
 
@@ -28,6 +30,7 @@ class TaskIssueNoteController extends Controller
             // Blank means "not fixed yet": store nothing rather than placeholder text
             'resolution' => filled($validated['resolution'] ?? null) ? $validated['resolution'] : null,
             'author_name' => $this->actingMember()?->name ?? 'Unknown',
+            'author_id' => $this->actingMember()?->id,
         ]);
 
         $actor = $this->actingMember();
@@ -47,10 +50,17 @@ class TaskIssueNoteController extends Controller
      */
     public function update(UpdateTaskIssueNoteRequest $request, TaskIssueNote $issue): TaskIssueNoteResource
     {
-        $this->authorizeWorkspaceRecord('update-record', $issue->task);
+        // Everyone who can see the task can check and fix its issues together.
+        $this->authorizeWorkspaceRecord('view-record', $issue->task);
 
         $resolution = $request->validated('resolution');
-        $issue->update(['resolution' => filled($resolution) ? $resolution : null]);
+        $newResolution = filled($resolution) ? $resolution : null;
+        $changed = $newResolution !== null && $newResolution !== $issue->resolution;
+        $issue->update(['resolution' => $newResolution]);
+
+        if ($changed) {
+            $this->notifyAuthor($issue);
+        }
 
         return TaskIssueNoteResource::make($issue);
     }
@@ -60,11 +70,28 @@ class TaskIssueNoteController extends Controller
      */
     public function cycleStatus(TaskIssueNote $issue): TaskIssueNoteResource
     {
-        $this->authorizeWorkspaceRecord('update-record', $issue->task);
+        $this->authorizeWorkspaceRecord('view-record', $issue->task);
 
         $issue->update(['status' => $issue->status->next()]);
 
+        if ($issue->status === IssueStatus::Resolved) {
+            $this->notifyAuthor($issue);
+        }
+
         return TaskIssueNoteResource::make($issue);
+    }
+
+    /**
+     * Tell the person who logged the issue that someone else has fixed it.
+     */
+    private function notifyAuthor(TaskIssueNote $issue): void
+    {
+        $actor = $this->actingMember();
+        $author = $issue->authorUser();
+
+        if ($author !== null && ! $author->is($actor)) {
+            $author->notify(new IssueFixed($issue, $actor?->name));
+        }
     }
 
     /**

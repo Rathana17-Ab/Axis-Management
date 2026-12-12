@@ -81,12 +81,8 @@
             <input type="text" id="rep-modal-recipient" value="Dear Bong and team" class="axis-input">
         </x-axis.drawer.field>
 
-        <x-axis.drawer.field label="Date From" for="rep-modal-date-from" name="date_from">
-            <input type="date" id="rep-modal-date-from" class="axis-input">
-        </x-axis.drawer.field>
-
-        <x-axis.drawer.field label="Date To" for="rep-modal-date-to" name="date_to">
-            <input type="date" id="rep-modal-date-to" class="axis-input">
+        <x-axis.drawer.field label="Report period" for="rep-modal-schedule" name="date_from" span="full">
+            <x-axis.date-range-field id="rep-modal-schedule" start-id="rep-modal-date-from" end-id="rep-modal-date-to" start-label="From" end-label="To" />
         </x-axis.drawer.field>
 
         <x-axis.drawer.field label="Total Hours" for="rep-modal-hours" name="hours_logged">

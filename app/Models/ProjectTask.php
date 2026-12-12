@@ -27,6 +27,18 @@ class ProjectTask extends Model
                 throw new InvalidArgumentException('A task must belong to a main task.');
             }
         });
+
+        static::saved(function (self $task): void {
+            MainTask::query()->find($task->main_task_id)?->syncStatusFromTasks();
+
+            if ($task->wasChanged('main_task_id') && $task->getOriginal('main_task_id') !== null) {
+                MainTask::query()->find($task->getOriginal('main_task_id'))?->syncStatusFromTasks();
+            }
+        });
+
+        static::deleted(function (self $task): void {
+            MainTask::query()->find($task->main_task_id)?->syncStatusFromTasks();
+        });
     }
 
     /**

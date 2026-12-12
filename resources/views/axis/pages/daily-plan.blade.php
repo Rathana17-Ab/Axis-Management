@@ -3,8 +3,8 @@
         <div>
             <h1 class="text-xl font-bold text-white tracking-tight">Daily Plan</h1>
             <p class="text-xs text-slate-300/90 mt-1 max-w-3xl">
-                @if ($canManageTasks)
-                    Assign tasks for a day, then save to post the plan to the team's Telegram group.
+                @if ($canPlanOwn)
+                    Plan the day, then save to post the plan to the team's Telegram group.
                 @else
                     The tasks planned for a selected date.
                 @endif
@@ -16,7 +16,7 @@
                 <i class="fa-regular fa-calendar axis-date-pick__icon" aria-hidden="true"></i>
                 <input type="date" id="daily-plan-date" oninput="dailyPlanDateInput(this)" onchange="dailyPlanDateInput(this)" onblur="dailyPlanDateBlur(this)" aria-label="Plan date" class="ent-input h-11 w-48 pr-3 rounded-xl">
             </span>
-            @if ($canManageTasks)
+            @if ($canPlanOwn)
                 <button type="button" id="daily-plan-add-btn" data-dp-view="plans" onclick="openDailyPlanAdd()" class="axis-view-off btn-primary-glass h-11 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
                     <i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>Add new plan
                 </button>
@@ -89,7 +89,7 @@
                         <th class="py-3 px-3">Progress</th>
                         <th class="py-3 px-3">Status</th>
                         <th class="py-3 px-3">Task dates</th>
-                        @if ($canManageTasks)
+                        @if ($canPlanOwn)
                             <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>
                         @endif
                     </tr>
@@ -107,7 +107,7 @@
                         <th class="py-3 px-3">People</th>
                         <th class="py-3 px-3">Sub tasks</th>
                         <th class="py-3 px-3">Plan date</th>
-                        @if ($canManageTasks)
+                        @if ($canPlanOwn)
                             <th class="py-3 px-3 text-right axis-sticky-right">Actions</th>
                         @endif
                     </tr>
@@ -116,7 +116,7 @@
             </table>
         </div>
 
-        @if ($canManageTasks)
+        @if ($canPlanOwn)
             <div class="px-5 py-4 border-t border-white/[0.06] flex flex-wrap items-center justify-end gap-3">
                 <span id="daily-plan-save-hint" class="text-xs text-slate-400"></span>
                 <button type="button" onclick="copyDailyPlanTelegram()" class="btn-glass px-4 py-2 text-xs font-semibold inline-flex items-center gap-2" title="Copy the plan as text to paste into any Telegram chat">

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\WorkspacePermission;
 use App\Enums\WorkStatus;
 use App\Http\Requests\ReorderModulesRequest;
 use App\Http\Requests\StoreModuleRequest;
@@ -29,7 +28,7 @@ class ModuleController extends Controller
      */
     public function store(StoreModuleRequest $request): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskAssigning();
 
         $validated = $request->validated();
         $deadline = Carbon::parse($validated['deadline']);

@@ -2549,3 +2549,25 @@ html:not(.dark) .axis-preview-icon { --axis-preview-icon-bg: #ffffff; }
 html:not(.dark) .axis-team-icon { background: #e2e8f0; color: #475569; }
 html:not(.dark) .axis-team-more { color: #475569; }
 html[data-theme="midnight"] .axis-team-icon { background: rgba(161, 161, 170, 0.18); color: #D4D4D8; }
+
+/* Unread count on the notification bell: fixed colours so every theme (the light ones recolour .text-white) keeps it readable. */
+.axis-topbar .axis-notification-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    z-index: 2;
+    pointer-events: none;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid var(--axis-topbar-bg, #0b1220);
+    border-radius: 9999px;
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+}
+.axis-topbar .axis-notification-badge.hidden { display: none; }
+html:not(.dark) .axis-topbar .axis-notification-badge { border-color: #ffffff; }

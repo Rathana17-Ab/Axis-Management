@@ -5,6 +5,7 @@ use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
 use App\Models\MainTask;
 use App\Models\Module;
+use App\Models\Permission;
 use App\Models\ProjectTask;
 use App\Models\Role;
 use App\Models\TaskIssueNote;
@@ -96,16 +97,41 @@ describe('store', function () {
             ->assertJsonValidationErrors(['name', 'emp_id']);
     });
 
-    it('lets a non-leader add a task', function () {
+    it('lets a member add a task for themselves', function () {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
+
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Mine', 'emp_id' => $member->id])
+            ->assertCreated();
+
+        expect($module->tasks()->count())->toBe(1);
+    });
+
+    it('lets a member create a task for someone else', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
         $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create();
 
-        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Allowed', 'emp_id' => $employee->id])
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'For a colleague', 'emp_id' => $employee->id])
             ->assertCreated();
 
         expect($module->tasks()->count())->toBe(1);
+    });
+
+    it('lets a member with the assign tasks permission create a task for someone else', function () {
+        $planner = User::factory()->create();
+        $role = Role::factory()->create();
+        $role->permissions()->attach(Permission::query()->firstOrCreate(['key' => 'tasks.assign'], ['label' => 'Assign']));
+        $planner->roles()->attach($role);
+        $this->actingAs($planner);
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
+
+        $this->postJson(route('admin.api.tasks.store', $module), ['main_task_id' => $mainTask->id, 'name' => 'Planned', 'emp_id' => User::factory()->create()->id])
+            ->assertCreated();
     });
 });
 
@@ -221,7 +247,7 @@ describe('import', function () {
         expect($module->tasks()->count())->toBe(0);
     });
 
-    it('lets non-leaders preview task lists', function () {
+    it('lets members preview task lists', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
         $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
@@ -292,7 +318,7 @@ describe('import', function () {
 
         expect($module->tasks()->count())->toBe(1);
     });
-    it('lets a non-leader import task CSV files', function () {
+    it('lets a member import task CSV files', function () {
         $this->actingAs(User::factory()->create());
         $module = Module::factory()->create();
         $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
@@ -310,10 +336,10 @@ describe('import', function () {
         expect($module->tasks()->count())->toBe(1);
     });
 
-    it('forbids a leader whose role lacks record management permission from importing', function () {
-        $leader = User::factory()->leader()->create();
-        $leader->roles()->attach(Role::factory()->create());
-        $this->actingAs($leader);
+    it('forbids a member whose role lacks record management permission from importing', function () {
+        $member = User::factory()->create();
+        $member->roles()->attach(Role::factory()->create());
+        $this->actingAs($member);
         $module = Module::factory()->create();
         $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
         $employee = User::factory()->create(['email' => 'developer@example.com']);
@@ -477,6 +503,29 @@ describe('update', function () {
         expect($mainTask->fresh()->status)->toBe(WorkStatus::Processing);
     });
 
+    it('moves the main task to Processing when its first task starts', function () {
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id, 'status' => WorkStatus::NotStarted]);
+        $task = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::NotStarted, 'progress' => 0]);
+        ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::NotStarted, 'progress' => 0]);
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['status' => 'Processing'])
+            ->assertOk()
+            ->assertJsonPath('data.mainTaskStatus', 'Processing');
+
+        expect($mainTask->fresh()->status)->toBe(WorkStatus::Processing);
+    });
+
+    it('returns the main task to Not yet started when every task is reset', function () {
+        $module = Module::factory()->create();
+        $mainTask = MainTask::factory()->create(['module_id' => $module->id, 'status' => WorkStatus::Processing]);
+        $task = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id, 'status' => WorkStatus::Processing, 'progress' => 30]);
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['status' => 'Not yet started'])
+            ->assertOk()
+            ->assertJsonPath('data.mainTaskStatus', 'Not yet started');
+    });
+
     it('completes the task when progress reaches 100%', function () {
         $task = ProjectTask::factory()->create();
 
@@ -622,9 +671,10 @@ describe('update', function () {
 });
 
 describe('non-leader task controls', function () {
-    it('lets a non-leader edit a field that is not leader-only', function () {
-        $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create(['description' => 'Original details']);
+    it('lets the assignee edit their own task', function () {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $task = ProjectTask::factory()->create(['description' => 'Original details', 'emp_id' => $member->id]);
 
         $this->patchJson(route('admin.api.tasks.update', $task), ['description' => 'Developer edit'])
             ->assertOk()
@@ -633,15 +683,29 @@ describe('non-leader task controls', function () {
         expect($task->fresh()->description)->toBe('Developer edit');
     });
 
-    it('lets a non-leader change any task field', function () {
-        $this->actingAs(User::factory()->create());
-        $task = ProjectTask::factory()->create();
+    it('lets a member re-plan a task: assignee, assigner and deadline', function () {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $task = ProjectTask::factory()->create(['emp_id' => $member->id, 'deadline' => '2026-12-20']);
         $leader = User::factory()->leader()->create();
 
-        $this->patchJson(route('admin.api.tasks.update', $task), ['name' => 'Dev edit', 'priority' => 'Low', 'status' => 'Finished', 'progress' => 100, 'emp_id' => $leader->id])
+        $this->patchJson(route('admin.api.tasks.update', $task), ['name' => 'Dev edit', 'status' => 'Finished', 'progress' => 100, 'deadline' => '2026-12-20'])
             ->assertOk()
             ->assertJsonPath('data.name', 'Dev edit')
             ->assertJsonPath('data.status', 'Finished');
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['emp_id' => $leader->id, 'deadline' => '2026-12-31'])->assertOk();
+        expect($task->fresh()->emp_id)->toBe($leader->id)
+            ->and($task->fresh()->deadline->toDateString())->toBe('2026-12-31');
+    });
+
+    it("lets a member edit someone else's task", function () {
+        $this->actingAs(User::factory()->create());
+        $task = ProjectTask::factory()->create(['description' => 'Original details']);
+
+        $this->patchJson(route('admin.api.tasks.update', $task), ['description' => 'Updated'])->assertOk();
+
+        expect($task->fresh()->description)->toBe('Updated');
     });
 
     it('lets a leader change leader-only task fields', function () {
@@ -666,9 +730,22 @@ describe('non-leader task controls', function () {
             ->assertJsonPath('data.assignedBy', 'Lead One');
     });
 
-    it('lets a non-leader delete a task and control its timer', function () {
-        $this->actingAs(User::factory()->create());
+    it('forbids a member whose role is limited from controlling or deleting a task that is not theirs', function () {
+        $member = User::factory()->create();
+        $member->roles()->attach(Role::factory()->create());
+        $this->actingAs($member);
         $task = ProjectTask::factory()->create(['is_running' => false]);
+
+        $this->postJson(route('admin.api.tasks.timer.toggle', $task))->assertForbidden();
+        $this->deleteJson(route('admin.api.tasks.destroy', $task))->assertForbidden();
+
+        $this->assertModelExists($task);
+    });
+
+    it('lets the assignee delete their task and control its timer', function () {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $task = ProjectTask::factory()->create(['is_running' => false, 'emp_id' => $member->id]);
 
         $this->postJson(route('admin.api.tasks.timer.toggle', $task))->assertOk();
         $this->postJson(route('admin.api.tasks.timer.reset', $task))->assertOk();

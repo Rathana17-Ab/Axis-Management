@@ -11,6 +11,7 @@ enum WorkspacePermission: string
     case WorkQueuesManage = 'work_queues.manage';
     case P18View = 'p18.view';
     case P18Manage = 'p18.manage';
+    case TasksAssign = 'tasks.assign';
     case RecordsViewAll = 'records.view_all';
     case RecordsManageAll = 'records.manage_all';
     case RecordsViewShared = 'records.view_shared';
@@ -30,6 +31,7 @@ enum WorkspacePermission: string
             self::WorkQueuesManage => 'Manage work queues',
             self::P18View => 'View access & upgrade states',
             self::P18Manage => 'Change upgrade states',
+            self::TasksAssign => 'Assign tasks and manage planning',
             self::RecordsViewAll => 'View all records',
             self::RecordsManageAll => 'Manage all records',
             self::RecordsViewShared => 'View shared records',

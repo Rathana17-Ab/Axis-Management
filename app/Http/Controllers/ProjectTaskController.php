@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\IssueSeverity;
 use App\Enums\IssueStatus;
 use App\Enums\TaskPriority;
-use App\Enums\WorkspacePermission;
 use App\Enums\WorkStatus;
 use App\Http\Requests\ImportProjectTasksRequest;
 use App\Http\Requests\StoreProjectTaskRequest;
@@ -35,7 +34,7 @@ class ProjectTaskController extends Controller
      */
     public function store(StoreProjectTaskRequest $request, Module $module): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         $validated = $request->validated();
 
@@ -91,7 +90,7 @@ class ProjectTaskController extends Controller
      */
     public function previewImport(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         $file = $request->file('file');
 
@@ -107,7 +106,7 @@ class ProjectTaskController extends Controller
      */
     public function import(ImportProjectTasksRequest $request, Module $module, ProjectTaskCsvImporter $importer): JsonResponse
     {
-        $this->authorizeWorkspacePermission(WorkspacePermission::RecordsManageAll);
+        $this->authorizeTaskEditing();
 
         $validated = $request->validated();
         $file = $request->file('file');
@@ -162,9 +161,6 @@ class ProjectTaskController extends Controller
         if ($assigneeChanged) {
             $this->notifyAssignee($task);
         }
-
-        // Finishing the last open task finishes its main task too, without waiting for anyone to change it.
-        $task->mainTask?->finishWhenAllTasksFinished();
 
         return ProjectTaskResource::make($task->load(self::RELATIONS));
     }
@@ -223,9 +219,7 @@ class ProjectTaskController extends Controller
     {
         $this->authorizeWorkspaceRecord('update-record', $task);
 
-        $mainTask = $task->mainTask;
         $task->delete();
-        $mainTask?->finishWhenAllTasksFinished();
 
         return response()->noContent();
     }

@@ -186,6 +186,17 @@ class User extends Authenticatable
     }
 
     /**
+     * Whether this person may plan the work: assign tasks to others, import, add products and main tasks, and build the Daily Plan.
+     * Everyone else is a member: they create tasks for themselves and work on tasks assigned to them.
+     */
+    public function canAssignTasks(): bool
+    {
+        return $this->isLeader()
+            || $this->hasWorkspacePermission(WorkspacePermission::RecordsManageAll)
+            || $this->hasWorkspacePermission(WorkspacePermission::TasksAssign);
+    }
+
+    /**
      * Whether one of this user's roles grants the given permission.
      */
     public function hasWorkspacePermission(WorkspacePermission $permission): bool

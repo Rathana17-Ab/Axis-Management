@@ -2,7 +2,9 @@
 
 use App\Models\MainTask;
 use App\Models\Module;
+use App\Models\Permission;
 use App\Models\ProjectTask;
+use App\Models\Role;
 use App\Models\TaskIssueNote;
 use App\Models\User;
 
@@ -72,7 +74,7 @@ describe('store', function () {
             ->assertJsonValidationErrors(['name']);
     });
 
-    it('lets a non-leader add a main task', function () {
+    it('lets a member add a main task', function () {
         $this->actingAs(User::factory()->create());
         $product = Module::factory()->create();
 
@@ -133,7 +135,7 @@ describe('update', function () {
             ->assertUnprocessable()->assertJsonValidationErrors(['product_ids']);
     });
 
-    it('lets a non-leader edit a main task', function () {
+    it('lets a member edit a main task', function () {
         $this->actingAs(User::factory()->create());
 
         $this->patchJson(route('admin.api.main-tasks.update', MainTask::factory()->create()), ['name' => 'X'])
@@ -154,7 +156,7 @@ describe('destroy', function () {
             ->and($product->fresh())->not->toBeNull();
     });
 
-    it('lets a non-leader delete a main task', function () {
+    it('lets a member delete a main task', function () {
         $this->actingAs(User::factory()->create());
         $mainTask = MainTask::factory()->create();
 
@@ -302,8 +304,12 @@ describe('import into a main task', function () {
     });
 });
 
-it('lets a non-leader change any field of a main task', function () {
-    $this->actingAs(User::factory()->create());
+it('lets a member with the assign tasks permission change any field of a main task', function () {
+    $planner = User::factory()->create();
+    $role = Role::factory()->create();
+    $role->permissions()->attach(Permission::query()->firstOrCreate(['key' => 'tasks.assign'], ['label' => 'Assign']));
+    $planner->roles()->attach($role);
+    $this->actingAs($planner);
     $mainTask = MainTask::factory()->create();
 
     $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['status' => 'Finished', 'priority' => 'Low', 'deadline' => '2027-03-01'])
@@ -313,4 +319,16 @@ it('lets a non-leader change any field of a main task', function () {
     $this->patchJson(route('admin.api.main-tasks.update', $mainTask), ['name' => 'Renamed'])
         ->assertOk()
         ->assertJsonPath('data.name', 'Renamed');
+});
+
+it('reports the latest change of a main task or any task in it as its last update', function () {
+    $this->actingAs(User::factory()->leader()->create());
+    $module = Module::factory()->create();
+    $mainTask = MainTask::factory()->create(['module_id' => $module->id]);
+    $task = ProjectTask::factory()->for($module)->create(['main_task_id' => $mainTask->id]);
+    MainTask::query()->whereKey($mainTask->id)->update(['updated_at' => '2026-12-01 09:00:00']);
+    ProjectTask::query()->whereKey($task->id)->update(['updated_at' => '2026-12-11 17:00:00']);
+
+    expect(MainTask::query()->withMax('tasks', 'updated_at')->find($mainTask->id)->lastActivityAt()->toDateTimeString())->toBe('2026-12-11 17:00:00')
+        ->and(MainTask::find($mainTask->id)->lastActivityAt()->toDateTimeString())->toBe('2026-12-11 17:00:00');
 });

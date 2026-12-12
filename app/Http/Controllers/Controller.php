@@ -65,6 +65,30 @@ abstract class Controller
     }
 
     /**
+     * Tasks and main tasks are open to every member. Only a member whose assigned role lacks the right to manage records is held back.
+     */
+    protected function authorizeTaskEditing(): void
+    {
+        $user = $this->actingMember();
+
+        if ($user !== null && $user->hasWorkspaceRole() && ! $user->canAssignTasks()) {
+            abort(403, 'Your role does not allow editing tasks.');
+        }
+    }
+
+    /**
+     * Require the right to plan the work (leaders, or a role with Manage all records / Assign tasks).
+     */
+    protected function authorizeTaskAssigning(string $message = 'Only leaders, or members allowed to assign tasks, can do this.'): void
+    {
+        $user = $this->actingMember();
+
+        if ($user === null || ! $user->canAssignTasks()) {
+            abort(403, $message);
+        }
+    }
+
+    /**
      * Require a team-leader position for a privileged workspace action.
      */
     protected function authorizeTeamLeader(string $message = 'Only team leaders can perform this action.'): void
@@ -77,17 +101,17 @@ abstract class Controller
     }
 
     /**
-     * Apply a workspace record gate only to members who have an assigned role.
-     * Role-less members keep the original open-console behavior.
+     * Apply a workspace record gate (see AuthServiceProvider).
      */
     protected function authorizeWorkspaceRecord(string $ability, object $record): void
     {
         $user = $this->actingMember();
 
-        if ($user === null || ! $user->hasWorkspaceRole()) {
+        if ($user === null) {
             return;
         }
 
+        // The gates decide for role-less members too: they may view everything but only work on their own tasks.
         Gate::forUser($user)->authorize($ability, $record);
     }
 }

@@ -30,6 +30,7 @@ class MainTaskResource extends JsonResource
             'assignedTo' => $this->assignedTo?->name,
             'assignedById' => $this->assigned_by_id,
             'assignedBy' => $this->assignedBy?->name,
+            'updatedAt' => $this->lastActivityAt()?->toIso8601String(),
             'productIds' => $this->module_id ? [$this->module_id] : [],
         ];
     }

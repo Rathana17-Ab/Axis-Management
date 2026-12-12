@@ -123,7 +123,7 @@ it('splits the Daily Plan into a Plans list and a Tasks list with a switch', fun
         ->assertSee('Assigned by');
 });
 
-it('gives leaders and non-leaders the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
+it('gives leaders and members the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {
     config(['services.telegram.bot_token' => 'token', 'services.telegram.daily_plan_chat_id' => '-100123']);
     $member = $isLeader ? User::factory()->leader()->create() : User::factory()->create();
 
@@ -144,13 +144,13 @@ it('shows setup create actions only to leaders', function () {
         ->assertDontSee('id="setup-create-task"', false);
 });
 
-it('hides the project create action from non-leaders but offers them product creation', function () {
+it('hides project and product creation from plain members', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.setup.index'))
         ->assertOk()
         ->assertDontSee('id="setup-create-project"', false)
-        ->assertSee('id="setup-create-product"', false)
+        ->assertDontSee('id="setup-create-product"', false)
         ->assertDontSee('id="setup-create-task"', false);
 });
 
@@ -194,15 +194,15 @@ it('exposes module management to a leader', function () {
         ->assertSee('openProjectEdit(viewingProjectId)', false);
 });
 
-it('lets a non-leader add a product but not edit or manage them', function () {
+it('does not let a plain member add, edit or manage products', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.modules.index'))
         ->assertOk()
         ->assertViewHas('canManageModules', false)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canManageModules'] === false)
-        ->assertViewHas('canAddModules', true)
-        ->assertSee("openModal('modal-add-project')", false)
+        ->assertViewHas('canAddModules', false)
+        ->assertDontSee("openModal('modal-add-project')", false)
         ->assertDontSee('openProjectEdit(viewingProjectId)', false);
 });
 
@@ -244,13 +244,13 @@ it('hides module edit controls from a non-leader on the details page', function 
 
     $this->get(route('admin.modules.details', $module))
         ->assertOk()
-        ->assertViewHas('canManageTasks', true)
+        ->assertViewHas('canManageTasks', false)
         ->assertViewHas('canManageModules', false)
         ->assertSee('openAddTaskFor(activeProjectId)', false)
         ->assertDontSee('openProjectEdit(activeProjectId)', false);
 });
 
-it('marks every report as editable in the report list for a member', function () {
+it('marks only their own reports as editable in the report list for a member', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $ownReport = CtoReport::factory()->authoredBy($member)->create();
@@ -259,7 +259,7 @@ it('marks every report as editable in the report list for a member', function ()
     $flags = fn (array $bootstrap): bool => collect($bootstrap['ctoReports'])
         ->firstWhere('id', $ownReport->id)['canEdit'] === true
         && collect($bootstrap['ctoReports'])
-            ->firstWhere('id', $otherReport->id)['canEdit'] === true;
+            ->firstWhere('id', $otherReport->id)['canEdit'] === false;
 
     $this->actingAs($member)
         ->get(route('admin.reports.index'))
@@ -336,14 +336,14 @@ it('shows task management controls to a leader', function () {
         ->assertSee("openModal('modal-create-task')", false);
 });
 
-it('gives a non-leader the task list and Daily Plan controls but keeps team management leader-only', function () {
+it('gives a plain member the full task list but keeps Daily Plan planning and team management with planners', function () {
     $this->actingAs(User::factory()->create());
     $module = Module::factory()->create();
 
     $this->get(route('admin.projects.tasks', $module))
         ->assertOk()
         ->assertViewHas('canEditTaskList', true)
-        ->assertViewHas('canManageTasks', true)
+        ->assertViewHas('canManageTasks', false)
         ->assertViewHas('bootstrap', fn (array $bootstrap): bool => $bootstrap['canEditTaskList'] === true && $bootstrap['canManageTeam'] === false)
         ->assertSee("openModal('modal-create-task')", false)
         ->assertSee('Click any field to change it.', false);
@@ -656,7 +656,7 @@ it('lets the new task drawer pick any module, labelled with its project', functi
         ->assertSeeInOrder(['PROJ-1888 — Axis Sales (EOT Axis)', 'PROJ-1889 — Axis Hotel Commerce (EOT Axis)']);
 });
 
-it('shows the Add new Main Task button to leaders and non-leaders alike', function () {
+it('shows the Add new Main Task button to leaders and members alike', function () {
     $this->actingAs(User::factory()->leader()->create());
     $this->get(route('admin.dashboard'))->assertOk()->assertSee('Add new Main Task');
 

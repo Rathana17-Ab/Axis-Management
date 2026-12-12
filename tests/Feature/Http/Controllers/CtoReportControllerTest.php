@@ -165,7 +165,7 @@ it('returns 422 when the summary is missing', function () {
         ->assertJsonValidationErrors('summary');
 });
 
-it('lets a non-leader change and delete any report', function () {
+it('lets a non-leader change and delete only their own report', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $this->actingAs($member);
@@ -174,9 +174,9 @@ it('lets a non-leader change and delete any report', function () {
     $otherReport = CtoReport::factory()->authoredBy($other)->create(['summary' => 'Other summary']);
 
     $this->patchJson(route('admin.api.reports.update', $otherReport), ['summary' => 'Changed by someone else'])
-        ->assertOk();
+        ->assertForbidden();
     $this->deleteJson(route('admin.api.reports.destroy', $otherReport))
-        ->assertOk();
+        ->assertForbidden();
 
     $this->patchJson(route('admin.api.reports.update', $ownReport), ['summary' => 'Updated own summary'])
         ->assertOk()
@@ -185,7 +185,8 @@ it('lets a non-leader change and delete any report', function () {
         ->assertOk()
         ->assertJsonPath('success', true);
 
-    expect(CtoReport::find($otherReport->id))->toBeNull()
+    expect(CtoReport::find($otherReport->id))->not->toBeNull()
+        ->and($otherReport->fresh()->summary)->toBe('Other summary')
         ->and(CtoReport::find($ownReport->id))->toBeNull();
 });
 
@@ -256,7 +257,7 @@ it('lets leaders and non-leaders change structured test case percentages', funct
         ->and($teamReport->fresh()->content_json['sections'][0]['items'][0]['issue_percent'])->toBe(5);
 });
 
-it('marks every report as editable for a signed-in member', function () {
+it('marks only their own reports as editable for a member', function () {
     $member = User::factory()->create(['name' => 'Own Reporter']);
     $other = User::factory()->create(['name' => 'Other Reporter']);
     $this->actingAs($member);
@@ -269,7 +270,7 @@ it('marks every report as editable for a signed-in member', function () {
         ->assertJsonPath('data.canEdit', true);
     $this->getJson(route('admin.api.reports.show', $otherReport))
         ->assertOk()
-        ->assertJsonPath('data.canEdit', true);
+        ->assertJsonPath('data.canEdit', false);
 });
 
 it('lets a member change a report filed for them under their name', function () {
@@ -329,11 +330,22 @@ describe('send to Telegram', function () {
             && str_contains($request['text'], 'Fixed login &lt;b&gt;bug&lt;/b&gt;'));
     });
 
-    it('lets a member who is not a leader send a report that is not theirs', function () {
+    it('forbids a member who is not a leader from sending a report that is not theirs', function () {
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
         $report = CtoReport::factory()->authoredBy(User::factory()->create())->create();
 
         $this->actingAs(User::factory()->create())
+            ->postJson(route('admin.api.reports.telegram', $report))
+            ->assertForbidden();
+
+        Http::assertNothingSent();
+    });
+
+    it('lets a leader send any report', function () {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+        $report = CtoReport::factory()->authoredBy(User::factory()->create())->create();
+
+        $this->actingAs(User::factory()->leader()->create())
             ->postJson(route('admin.api.reports.telegram', $report))
             ->assertOk();
 

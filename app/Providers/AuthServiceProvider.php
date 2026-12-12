@@ -53,15 +53,17 @@ class AuthServiceProvider extends ServiceProvider
                 return false;
             }
 
-            if (! $user->hasWorkspaceRole()) {
+            // Reports are open to every member (see update-report); everything else needs planning rights or a task/share of their own.
+            if ($record instanceof CtoReport) {
+                return ! $user->hasWorkspaceRole() || $user->canAssignTasks() || $this->hasUpdateAccess($user, $record);
+            }
+
+            // Tasks are open to every member without an assigned role; a role limits them to its own rights and shares.
+            if ($record instanceof ProjectTask && ! $user->hasWorkspaceRole()) {
                 return true;
             }
 
-            if ($user->hasWorkspacePermission(WorkspacePermission::RecordsManageAll)) {
-                return true;
-            }
-
-            return $this->hasUpdateAccess($user, $record);
+            return $user->canAssignTasks() || $this->hasUpdateAccess($user, $record);
         });
 
         // Reports are personal records: leaders manage all of them, while other
