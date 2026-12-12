@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class DailyPlan extends Model
 {
@@ -22,8 +23,6 @@ class DailyPlan extends Model
     public const SCOPE_ALL = 'all';
 
     public const SCOPE_PLANS = 'plans';
-
-    public const SCOPE_TASKS = 'tasks';
 
     /**
      * The whole day written as one report: grouped by department, then by person.
@@ -59,11 +58,12 @@ class DailyPlan extends Model
     ];
 
     /**
-     * The tasks assigned in this plan, in the order the leader arranged them.
+     * The plans written in this day's Daily Plan, in the order they were arranged. Rows that point at a product task
+     * (saved before the plan was limited to stand-alone plans) are kept in the database but never listed or sent.
      */
     public function items(): HasMany
     {
-        return $this->hasMany(DailyPlanItem::class)->orderBy('sort_order')->orderBy('id');
+        return $this->hasMany(DailyPlanItem::class)->whereNull('project_task_id')->orderBy('sort_order')->orderBy('id');
     }
 
     /**
@@ -77,78 +77,53 @@ class DailyPlan extends Model
     /**
      * The same message as plain text (no HTML tags), for pasting into any Telegram chat by hand.
      */
-    public function toPlainTelegramText(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
+    public function toPlainTelegramText(string $scope = self::SCOPE_ALL, ?int $itemId = null, ?array $itemIds = null): string
     {
-        return html_entity_decode(strip_tags($this->toTelegramMessage($scope, $itemId)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return html_entity_decode(strip_tags($this->toTelegramMessage($scope, $itemId, $itemIds)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /**
      * The plan as a Telegram HTML message, grouped by product and kept within Telegram's length limit.
-     * The scope picks what is listed: everything, only the plans that live in the Daily Plan, or only the tasks.
-     * With an item id, only that one plan or task is listed.
+     * With an item id, only that one plan is listed; with a list of item ids (the plans ticked in the Team tab), only those.
+     *
+     * @param  list<int>|null  $itemIds
      */
-    public function toTelegramMessage(string $scope = self::SCOPE_ALL, ?int $itemId = null): string
+    public function toTelegramMessage(string $scope = self::SCOPE_ALL, ?int $itemId = null, ?array $itemIds = null): string
     {
-        $this->loadMissing(['items.assignee.departmentRecord', 'items.assignedBy', 'items.product', 'items.task.assignedBy', 'items.task.module.project']);
+        $this->loadMissing(['items.assignee.departmentRecord', 'items.assignedBy', 'items.product', 'items.tasks']);
+
+        $chosen = $itemIds === null ? $this->items : $this->items->whereIn('id', $itemIds)->values();
 
         if ($scope === self::SCOPE_REPORT && $itemId === null) {
-            return $this->toReportMessage();
-        }
-
-        // One row on its own: only that plan or task is listed, whatever list it was sent from.
-        if ($itemId !== null) {
-            $scope = $this->items->firstWhere('id', $itemId)?->isStandalone() ? self::SCOPE_PLANS : self::SCOPE_TASKS;
+            return $this->toReportMessage($chosen);
         }
 
         // Who assigned each task differs from row to row, so every row names its own assigner instead of the header.
         $header = ['<b>Daily Plan — '.$this->plan_date->format('D j M Y').'</b>'];
 
-        $plansOnly = $scope === self::SCOPE_PLANS;
-        $items = match ($scope) {
-            self::SCOPE_PLANS => $this->items->filter(fn (DailyPlanItem $item): bool => $item->isStandalone())->values(),
-            self::SCOPE_TASKS => $this->items->reject(fn (DailyPlanItem $item): bool => $item->isStandalone())->values(),
-            default => $this->items,
-        };
+        $items = $chosen;
         if ($itemId !== null) {
             $items = $items->where('id', $itemId)->values();
         }
 
         $peopleCount = $items->pluck('user_id')->filter()->unique()->count();
-        $footer = 'Total: '.$this->countLabel($items->count(), $plansOnly ? 'plan' : 'task').' · '.$this->countLabel($peopleCount, 'person', 'people');
+        $footer = 'Total: '.$this->countLabel($items->count(), 'plan').' · '.$this->countLabel($peopleCount, 'person', 'people');
 
         /** @var list<array{text: string, isTask: bool}> $lines */
         $lines = [];
-        $number = 0;
-        [$standaloneItems, $taskItems] = $items->partition(fn (DailyPlanItem $item): bool => $item->isStandalone());
 
-        foreach ($taskItems->groupBy(fn (DailyPlanItem $item): int => (int) $item->task->module_id) as $moduleItems) {
-            $module = $moduleItems->first()->task->module;
-            $projectName = $module->project?->name;
+        if ($items->isNotEmpty()) {
             $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = [
-                'text' => '<b>'.$this->escape($module->name).'</b>'.($projectName ? ' ('.$this->escape($projectName).')' : ''),
-                'isTask' => false,
-            ];
+            $lines[] = ['text' => '<b>Plans</b>', 'isTask' => false];
 
-            foreach ($moduleItems as $item) {
-                $number++;
-                $lines[] = ['text' => $this->itemLine($number, $item), 'isTask' => true];
-            }
-        }
-
-        if ($standaloneItems->isNotEmpty()) {
-            $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = ['text' => $plansOnly ? '<b>Plans</b>' : '<b>Other plans</b>', 'isTask' => false];
-
-            foreach ($standaloneItems as $item) {
-                $number++;
-                $lines[] = ['text' => $this->itemLine($number, $item), 'isTask' => true];
+            foreach ($items->values() as $index => $item) {
+                $lines[] = ['text' => $this->itemLine($index + 1, $item), 'isTask' => true];
             }
         }
 
         if ($lines === []) {
             $lines[] = ['text' => '', 'isTask' => false];
-            $lines[] = ['text' => $plansOnly ? 'No plans planned.' : 'No tasks planned.', 'isTask' => false];
+            $lines[] = ['text' => 'No plans planned.', 'isTask' => false];
         }
 
         $hiddenTasks = 0;
@@ -167,14 +142,14 @@ class DailyPlan extends Model
      * The whole day as one report: a greeting, then each department's people with their products, plans and sub tasks.
      * A plan written in the Daily Plan may name its own department; otherwise the person's department is used.
      */
-    private function toReportMessage(): string
+    private function toReportMessage(Collection $items): string
     {
         $greeting = self::REPORT_GREETING;
         $date = $this->plan_date->format('d-M-Y');
 
         /** @var array<string, array<string, list<string>>> $departments department => person => lines */
         $departments = [];
-        foreach ($this->items as $item) {
+        foreach ($items as $item) {
             $department = $this->reportDepartment($item);
             $person = $item->assignee?->name ?? 'Unassigned';
 
@@ -234,93 +209,59 @@ class DailyPlan extends Model
     }
 
     /**
-     * The report lines of one row: "• Product : name", then its details. A task carries the same details as when it is sent on its own
-     * (who assigned it, priority, due date and description); a plan written in the Daily Plan lists its sub tasks.
+     * The report lines of one plan: "• Product : name", then its sub tasks.
      *
      * @return list<string>
      */
     private function reportLines(DailyPlanItem $item): array
     {
-        $task = $item->task;
-        $product = $task !== null ? $task->module?->name : $item->product?->name;
-        $name = trim((string) ($task?->name ?? $item->title));
-        $lines = ['• '.(filled($product) ? $product.' : ' : '').$name];
+        $product = $item->product?->name;
+        $lines = ['• '.(filled($product) ? $product.' : ' : '').trim((string) $item->title)];
 
-        if ($task === null) {
-            foreach ($this->otherTasks($item) as $subTask) {
-                $lines[] = '  - '.$subTask;
+        foreach ($this->otherTasks($item) as $subTask) {
+            $lines[] = '  - '.$subTask;
+        }
+
+        foreach ($item->tasks as $task) {
+            $lines[] = '  - '.$task->name;
+            foreach ($item->taskSubTasks($task) as $subTask) {
+                $lines[] = '    - '.$subTask;
             }
-
-            return $lines;
-        }
-
-        $lines[] = '  - Assigned by: '.($task->assignedBy?->name ?? 'Not recorded');
-        $lines[] = '  - Priority: '.$task->priority->value;
-
-        if ($task->deadline !== null) {
-            $lines[] = '  - Due: '.$task->deadline->format('j M');
-        }
-
-        $descriptionLines = collect(preg_split('/\R/u', (string) $task->description) ?: [])
-            ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($line))))
-            ->filter()->values()->all();
-
-        foreach ($descriptionLines as $index => $descriptionLine) {
-            $lines[] = '  - '.($index === 0 ? 'Description: ' : '').$descriptionLine;
         }
 
         return $lines;
     }
 
     /**
-     * One numbered task line with its assignee, metadata, and description.
+     * One numbered plan line with its assigner, assignee, due date and sub tasks.
      */
     private function itemLine(int $number, DailyPlanItem $item): string
     {
-        $task = $item->task;
-
         // A plan written out by hand is posted as typed (as plain text), instead of the generated line.
-        if ($item->isStandalone() && filled($item->telegram_message)) {
+        if (filled($item->telegram_message)) {
             $rawLines = array_map(fn (string $line): string => $this->escape(rtrim($line)), preg_split('/\R/', trim((string) $item->telegram_message)) ?: []);
 
             return '  '.$number.'. '.implode("\n      ", $rawLines);
         }
 
         $indent = '      ';
-        $line = '  '.$number.'. '.$this->escape($task?->name ?? (string) $item->title);
-        $assigner = $task !== null ? $task->assignedBy : $item->assignedBy;
-        $line .= "\n".$indent.'- Assigned by: '.$this->escape($assigner?->name ?? 'Not recorded');
+        $line = '  '.$number.'. '.$this->escape((string) $item->title);
+        $line .= "\n".$indent.'- Assigned by: '.$this->escape($item->assignedBy?->name ?? 'Not recorded');
         $line .= "\n".$indent.'- Assignee: '.$this->escape($item->assignee?->name ?? 'Unassigned');
 
-        if ($task !== null) {
-            $line .= "\n".$indent.'- Priority: '.$task->priority->value;
-        }
-
-        $deadline = $task?->deadline ?? $item->deadline;
-        if ($deadline !== null) {
-            $line .= "\n".$indent.'- Due: '.$deadline->format('j M');
-        }
-
-        if ($task !== null && filled($task->description)) {
-            $descriptionLines = array_values(array_filter(
-                array_map(
-                    fn (string $descriptionLine): string => trim((string) preg_replace('/^[*\-•]\s*/u', '', trim($descriptionLine))),
-                    preg_split('/\R/u', trim($task->description)) ?: [],
-                ),
-                fn (string $descriptionLine): bool => $descriptionLine !== '',
-            ));
-
-            if ($descriptionLines !== []) {
-                $line .= "\n".$indent.'- Description: '.$this->escape(array_shift($descriptionLines));
-
-                foreach ($descriptionLines as $descriptionLine) {
-                    $line .= "\n".$indent.'- '.$this->escape($descriptionLine);
-                }
-            }
+        if ($item->deadline !== null) {
+            $line .= "\n".$indent.'- Due: '.$item->deadline->format('j M');
         }
 
         foreach ($this->otherTasks($item) as $otherTask) {
             $line .= "\n".$indent.'- '.$this->escape($otherTask);
+        }
+
+        foreach ($item->tasks as $task) {
+            $line .= "\n".$indent.'- '.$this->escape($task->name);
+            foreach ($item->taskSubTasks($task) as $subTask) {
+                $line .= "\n".$indent.'  - '.$this->escape($subTask);
+            }
         }
 
         return $line;
@@ -334,10 +275,6 @@ class DailyPlan extends Model
      */
     private function otherTasks(DailyPlanItem $item): array
     {
-        if (! $item->isStandalone()) {
-            return [];
-        }
-
         $lines = collect(preg_split('/\R/', (string) $item->description) ?: [])
             ->map(fn (string $line): string => trim((string) preg_replace('/^[*\-]\s*/', '', trim($line))))
             ->filter()

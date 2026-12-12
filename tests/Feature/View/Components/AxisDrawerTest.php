@@ -87,7 +87,7 @@ it('renders every workspace drawer on the shared component', function () {
         'drawer-main-task-create', 'drawer-main-task-edit', 'drawer-main-task-view',
         'modal-create-task', 'drawer-task-edit', 'drawer-task-import',
         'dev-issue-drawer', 'modal-report', 'modal-report-view',
-        'modal-daily-plan-add', 'modal-daily-plan-add-task', 'modal-daily-plan-other-tasks',
+        'modal-daily-plan-add', 'modal-team-plan-add', 'modal-meeting-note', 'modal-daily-plan-other-tasks',
         'modal-team-member', 'drawer-team-member-view', 'drawer-team-member-edit', 'drawer-team-member-password',
         'drawer-department-edit', 'drawer-position-edit', 'axis-confirm-drawer',
     ];

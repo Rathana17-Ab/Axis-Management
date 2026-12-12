@@ -1,12 +1,10 @@
 <?php
 
-use App\Enums\TaskPriority;
 use App\Enums\TelegramDeliveryStatus;
 use App\Jobs\SendDailyPlanToTelegram;
 use App\Models\DailyPlan;
 use App\Models\DailyPlanItem;
 use App\Models\Module;
-use App\Models\Project;
 use App\Models\ProjectTask;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
@@ -22,25 +20,22 @@ beforeEach(function () {
 });
 
 /**
- * A plan for 2 Dec 2026 with one task, saved by Sopheak and assigned to Dara.
+ * A plan for 2 Dec 2026 with one plan, saved by Sopheak and assigned to Dara.
  */
 function plannedDay(array $planAttributes = []): DailyPlan
 {
-    $module = Module::factory()->for(Project::factory()->create(['name' => 'EOT Axis']))->create(['name' => 'Axis <Sales>']);
     $leader = User::factory()->leader()->create(['name' => 'Sopheak']);
-    $task = ProjectTask::factory()->for($module)->create([
-        'name' => 'Fix TL 04 filter',
-        'priority' => TaskPriority::Medium,
-        'deadline' => '2026-12-03',
-        'assigned_by_id' => $leader->id,
-    ]);
     $plan = DailyPlan::factory()->create([
         'plan_date' => '2026-12-02',
         'created_by_id' => $leader->id,
         ...$planAttributes,
     ]);
     DailyPlanItem::factory()->for($plan)->create([
-        'project_task_id' => $task->id,
+        'product_id' => Module::factory()->create(['name' => 'Axis <Sales>'])->id,
+        'title' => 'Fix TL 04 filter',
+        'description' => '*Sub-task',
+        'assigned_by_id' => $leader->id,
+        'deadline' => '2026-12-03',
         'user_id' => User::factory()->create(['name' => 'Dara'])->id,
     ]);
 
@@ -58,16 +53,14 @@ it('posts the plan to the group and remembers the message', function () {
         && $request['text'] === implode("\n", [
             '<b>Daily Plan — Wed 2 Dec 2026</b>',
             '',
-            '<b>Axis &lt;Sales&gt;</b> (EOT Axis)',
+            '<b>Plans</b>',
             '  1. Fix TL 04 filter',
             '      - Assigned by: Sopheak',
             '      - Assignee: Dara',
-            '      - Priority: Medium',
             '      - Due: 3 Dec',
-            '      - Description: Primary scope',
             '      - Sub-task',
             '',
-            'Total: 1 task · 1 person',
+            'Total: 1 plan · 1 person',
         ]));
     expect($plan->fresh())
         ->telegram_status->toBe(TelegramDeliveryStatus::Sent)
@@ -121,31 +114,33 @@ it('does not reveal the bot token when Telegram cannot be reached', function () 
 
 it('keeps a long plan within the Telegram message limit', function () {
     $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-02']);
-    $module = Module::factory()->create();
-    ProjectTask::factory()->for($module)->count(60)->create(['name' => str_repeat('Long task name ', 6)])
-        ->each(fn (ProjectTask $task, int $index) => DailyPlanItem::factory()->for($plan)->create([
-            'project_task_id' => $task->id,
-            'sort_order' => $index + 1,
-        ]));
+    DailyPlanItem::factory()->for($plan)->count(60)->sequence(fn ($sequence) => ['sort_order' => $sequence->index + 1])
+        ->create(['title' => str_repeat('Long plan name ', 6)]);
 
     $message = $plan->toTelegramMessage();
 
     expect(mb_strlen($message))->toBeLessThanOrEqual(DailyPlan::TELEGRAM_MESSAGE_LIMIT)
         ->and($message)->toMatch('/…and \d+ more tasks in AXIS\./')
-        ->and($message)->toEndWith('Total: 60 tasks · 60 people');
+        ->and($message)->toEndWith('Total: 60 plans · 60 people');
 });
 
-it('names who assigned each task on its own row, not once for the whole plan', function () {
+it('never sends a row saved against a product task', function () {
     $plan = plannedDay();
-    $module = $plan->items->first()->task->module;
-    $otherTask = ProjectTask::factory()->for($module)->create([
-        'name' => 'Second task',
-        'priority' => TaskPriority::High,
+    DailyPlanItem::factory()->for($plan)->forTask(ProjectTask::factory()->create(['name' => 'Old task row']))->create();
+
+    expect($plan->fresh()->toPlainTelegramText())
+        ->toContain('Fix TL 04 filter')
+        ->not->toContain('Old task row')
+        ->toContain('Total: 1 plan');
+});
+
+it('names who assigned each plan on its own row, not once for the whole plan', function () {
+    $plan = plannedDay();
+    DailyPlanItem::factory()->for($plan)->create([
+        'title' => 'Second plan',
         'assigned_by_id' => User::factory()->leader()->create(['name' => 'Maco'])->id,
     ]);
-    $unrecordedTask = ProjectTask::factory()->for($module)->create(['name' => 'Third task', 'assigned_by_id' => null]);
-    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $otherTask->id]);
-    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $unrecordedTask->id]);
+    DailyPlanItem::factory()->for($plan)->create(['title' => 'Third plan', 'assigned_by_id' => null]);
 
     $text = $plan->fresh()->toPlainTelegramText();
 
@@ -155,7 +150,7 @@ Assigned by')
         ->toContain('Fix TL 04 filter
       - Assigned by: Sopheak
       - Assignee: Dara')
-        ->toContain('Second task')
+        ->toContain('Second plan')
         ->toContain('- Assigned by: Maco')
         ->toContain('- Assigned by: Not recorded');
 });
@@ -163,20 +158,16 @@ Assigned by')
 it('writes the report format grouped by department and person', function () {
     $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-09']);
     $module = Module::factory()->create(['name' => 'Axis Hotel PMS']);
-    $leader = User::factory()->leader()->create(['name' => 'Sopheak']);
-    $task = ProjectTask::factory()->for($module)->create([
-        'name' => 'Production Testing',
-        'description' => "* Departure and checkout\n* Reporting",
-        'priority' => TaskPriority::Medium,
-        'deadline' => '2026-12-12',
-        'assigned_by_id' => $leader->id,
-    ]);
     $thida = User::factory()->create(['name' => 'Thida', 'department' => 'ERP & Website']);
     $sales = User::factory()->create(['name' => 'Dara', 'department' => 'Sales']);
 
-    DailyPlanItem::factory()->for($plan)->create(['project_task_id' => $task->id, 'user_id' => $thida->id]);
     DailyPlanItem::factory()->for($plan)->create([
-        'project_task_id' => null,
+        'product_id' => $module->id,
+        'title' => 'Production Testing',
+        'description' => "*Departure and checkout\n*Reporting",
+        'user_id' => $thida->id,
+    ]);
+    DailyPlanItem::factory()->for($plan)->create([
         'user_id' => $sales->id,
         'title' => 'Follow up leads',
         'description' => '*Call the hotels',
@@ -186,7 +177,7 @@ it('writes the report format grouped by department and person', function () {
     $text = $plan->fresh()->toPlainTelegramText(DailyPlan::SCOPE_REPORT);
 
     expect($text)->toStartWith("Dear Madam please check:\nERP & Website team on")
-        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n  - Assigned by: Sopheak\n  - Priority: Medium\n  - Due: 12 Dec\n  - Description: Departure and checkout\n  - Reporting")
+        ->toContain("ERP & Website team on 09-Dec-2026\n\n1. Thida\n• Axis Hotel PMS : Production Testing\n  - Departure and checkout\n  - Reporting")
         ->toContain("Marketing team on 09-Dec-2026\n\n1. Dara\n• Follow up leads\n  - Call the hotels")
         ->toEndWith('Thank you');
 });
@@ -196,7 +187,6 @@ it('takes the department of a hand-written plan from its "team on" line', functi
     $dara = User::factory()->create(['name' => 'Dara', 'department' => 'Sales']);
 
     DailyPlanItem::factory()->for($plan)->create([
-        'project_task_id' => null,
         'user_id' => $dara->id,
         'title' => 'Production Testing',
         'description' => '*Reporting',

@@ -24,6 +24,8 @@ it('opens the workspace on the page matching each admin route', function (string
     'dashboard' => ['admin.dashboard', 'dashboard'],
     'setup' => ['admin.setup.index', 'setup'],
     'daily plan' => ['admin.daily-plan.index', 'daily-plan'],
+    'team plan' => ['admin.team-plan.index', 'team-plan'],
+    'meeting notes' => ['admin.meeting-notes.index', 'meeting-notes'],
     'profile' => ['admin.profile', 'profile'],
     'projects' => ['admin.projects.index', 'projects'],
     'modules' => ['admin.modules.index', 'modules'],
@@ -68,7 +70,7 @@ it('replaces standalone project menus with Set Up and Daily Plan', function () {
         ->assertDontSee('id="nav-task-detail"', false);
 });
 
-it('shows the selected-date task schedule on Daily Plan', function () {
+it('shows the date picker and the plan filters on Daily Plan', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.daily-plan.index'))
@@ -76,8 +78,8 @@ it('shows the selected-date task schedule on Daily Plan', function () {
         ->assertSee('id="daily-plan-date"', false)
         ->assertSee('id="daily-plan-filter-bar"', false)
         ->assertSee('id="dp-flt-search"', false)
-        ->assertSee('id="dp-flt-assignee"', false)
-        ->assertSee('id="daily-plan-tasks-tbody"', false);
+        ->assertSee('id="dp-flt-plan-name"', false)
+        ->assertSee('id="daily-plan-plans-tbody"', false);
 });
 
 it('offers a people dropdown, product and a Telegram preview in the Add new plan drawer (no assigned by)', function () {
@@ -93,13 +95,36 @@ it('offers a people dropdown, product and a Telegram preview in the Add new plan
         ->assertDontSee('Or add existing tasks');
 });
 
-it('keeps adding existing tasks to the Daily Plan in its own Add task drawer', function () {
+it('lists only plans on the Daily Plan page, with no Tasks tab and no Add task drawer', function () {
     $this->actingAs(User::factory()->leader()->create())
         ->get(route('admin.daily-plan.index'))
         ->assertOk()
-        ->assertSee('id="daily-plan-add-task-btn"', false)
-        ->assertSee('id="modal-daily-plan-add-task"', false)
-        ->assertSee('id="dp-add-list"', false);
+        ->assertSee('id="daily-plan-add-btn"', false)
+        ->assertSee('id="daily-plan-plans-tbody"', false)
+        ->assertDontSee('id="daily-plan-tasks-tbody"', false)
+        ->assertDontSee('id="dp-view-tasks"', false)
+        ->assertDontSee('id="daily-plan-add-task-btn"', false)
+        ->assertDontSee('id="modal-daily-plan-add-task"', false);
+});
+
+it('keeps the Daily Plan to saving plans and puts sending on a separate Team Plan page', function () {
+    $leader = User::factory()->leader()->create();
+
+    $this->actingAs($leader)
+        ->get(route('admin.daily-plan.index'))
+        ->assertOk()
+        ->assertDontSee('id="nav-team-plan"', false)
+        ->assertSee("switchPage('team-plan')", false)
+        ->assertSee('id="daily-plan-save-label">Save plan', false)
+        ->assertSee('id="dp-new-task-pick"', false);
+
+    $this->actingAs($leader)
+        ->get(route('admin.team-plan.index'))
+        ->assertOk()
+        ->assertSee('id="team-plan-date"', false)
+        ->assertSee('id="dp-team-list"', false)
+        ->assertSee('Send to group')
+        ->assertSee('Add new plan');
 });
 
 it('shows Project as project cards only; the products open on the Products page', function () {
@@ -110,17 +135,6 @@ it('shows Project as project cards only; the products open on the Products page'
         ->assertDontSee('id="dash-project-view"', false)
         ->assertDontSee('id="dash-modules-cards"', false)
         ->assertDontSee('id="dash-product-select"', false);
-});
-
-it('splits the Daily Plan into a Plans list and a Tasks list with a switch', function () {
-    $this->actingAs(User::factory()->leader()->create())
-        ->get(route('admin.daily-plan.index'))
-        ->assertOk()
-        ->assertSee('id="dp-view-plans"', false)
-        ->assertSee('id="dp-view-tasks"', false)
-        ->assertSee('id="daily-plan-plans-tbody"', false)
-        ->assertSee('id="daily-plan-tasks-tbody"', false)
-        ->assertSee('Assigned by');
 });
 
 it('gives leaders and members the Daily Plan editor and tells the page whether Telegram is set up', function (bool $isLeader) {

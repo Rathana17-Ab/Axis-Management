@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FeatureUpgradeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MainTaskController;
+use App\Http\Controllers\MeetingNoteController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
@@ -60,6 +61,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AxisWorkspaceController::class, 'index'])->name('dashboard');
     Route::get('/setup', [AxisWorkspaceController::class, 'index'])->name('setup.index');
     Route::get('/daily-plan', [AxisWorkspaceController::class, 'index'])->name('daily-plan.index');
+    Route::get('/meeting-notes', [AxisWorkspaceController::class, 'index'])->name('meeting-notes.index');
+    Route::get('/team-plan', [AxisWorkspaceController::class, 'index'])->name('team-plan.index');
     Route::get('/profile', [AxisWorkspaceController::class, 'index'])->name('profile');
     Route::post('/profile/photo', [ProfilePhotoController::class, 'store'])->name('profile.photo.store');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
@@ -114,6 +117,12 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::put('/daily-plans/{date}', [DailyPlanController::class, 'update'])->name('daily-plans.update');
         Route::get('/daily-plans/{date}/text', [DailyPlanController::class, 'copyText'])->name('daily-plans.text');
         Route::post('/daily-plans/{date}/send', [DailyPlanController::class, 'send'])->name('daily-plans.send');
+
+        Route::get('/meeting-notes', [MeetingNoteController::class, 'index'])->name('meeting-notes.list');
+        Route::post('/meeting-notes', [MeetingNoteController::class, 'store'])->name('meeting-notes.store');
+        Route::patch('/meeting-notes/{meetingNote}', [MeetingNoteController::class, 'update'])->name('meeting-notes.update');
+        Route::delete('/meeting-notes/{meetingNote}', [MeetingNoteController::class, 'destroy'])->name('meeting-notes.destroy');
+        Route::post('/meeting-notes/{meetingNote}/read', [MeetingNoteController::class, 'read'])->name('meeting-notes.read');
 
         Route::post('/cto-reports', [CtoReportController::class, 'store'])->name('reports.store');
         Route::get('/cto-reports/{report}', [CtoReportController::class, 'show'])->name('reports.show');

@@ -6,6 +6,7 @@ use Database\Factories\DailyPlanItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class DailyPlanItem extends Model
 {
@@ -78,6 +79,28 @@ class DailyPlanItem extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(ProjectTask::class, 'project_task_id');
+    }
+
+    /**
+     * The real tasks (from Main task) added to this plan.
+     *
+     * @return BelongsToMany<ProjectTask, $this>
+     */
+    public function tasks(): BelongsToMany
+    {
+        return $this->belongsToMany(ProjectTask::class, 'daily_plan_item_task')->withPivot('sub_tasks')->withTimestamps();
+    }
+
+    /**
+     * The sub tasks written under one of this plan's tasks, one per line.
+     *
+     * @return list<string>
+     */
+    public function taskSubTasks(ProjectTask $task): array
+    {
+        $lines = preg_split('/\R/', (string) ($task->pivot?->sub_tasks ?? '')) ?: [];
+
+        return array_values(array_filter(array_map('trim', $lines), fn (string $line): bool => $line !== ''));
     }
 
     /**

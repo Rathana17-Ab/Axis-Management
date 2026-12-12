@@ -73,14 +73,14 @@ it('tells the other leaders when a report is filed', function () {
     Notification::assertNotSentTo($this->leader, ReportFiled::class);
 });
 
-it('sends through the bell and email, and Telegram only when linked', function () {
+it('sends through the bell, never by email, and Telegram only when linked', function () {
     $task = ProjectTask::factory()->create();
     $linked = User::factory()->create(['telegram_chat_id' => '123']);
     $unlinked = User::factory()->create(['telegram_chat_id' => null]);
     $notification = new TaskDeadlineReminder($task, TaskDeadlineReminder::WHEN_TODAY);
 
-    expect($notification->via($linked))->toContain('database', 'mail', TelegramChannel::class)
-        ->and($notification->via($unlinked))->not->toContain(TelegramChannel::class);
+    expect($notification->via($linked))->toBe(['database', TelegramChannel::class])
+        ->and($notification->via($unlinked))->toBe(['database']);
 });
 
 it('posts to Telegram and unlinks a chat that blocked the bot', function () {

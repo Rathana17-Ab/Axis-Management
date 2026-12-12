@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\DailyPlan;
 use App\Models\DailyPlanItem;
+use App\Models\ProjectTask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -31,12 +32,19 @@ class DailyPlanResource extends JsonResource
             ],
             'items' => $this->items->map(fn (DailyPlanItem $item): array => [
                 'id' => $item->id,
-                'taskId' => $item->project_task_id,
                 'productId' => $item->product_id,
                 'productName' => $item->product?->name,
                 'userId' => $item->user_id,
                 'assignee' => $item->assignee?->name,
-                'plan' => $item->isStandalone() ? [
+                'tasks' => $item->tasks->map(fn (ProjectTask $task): array => [
+                    'id' => $task->id,
+                    'name' => $task->name,
+                    'productName' => $task->module?->name,
+                    'status' => $task->status->value,
+                    'progress' => $task->progress,
+                    'subTasks' => $item->taskSubTasks($task),
+                ])->values(),
+                'plan' => [
                     'title' => $item->title,
                     'description' => $item->description,
                     'telegramMessage' => $item->telegram_message,
@@ -44,7 +52,7 @@ class DailyPlanResource extends JsonResource
                     'startDate' => $item->start_date?->toDateString(),
                     'deadline' => $item->deadline?->toDateString(),
                     'estHours' => $item->est_hours,
-                ] : null,
+                ],
             ])->values(),
         ];
     }

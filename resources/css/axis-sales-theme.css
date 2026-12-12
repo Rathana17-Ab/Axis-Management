@@ -2442,6 +2442,13 @@ html[data-theme="midnight"] .axis-product-chip { border-color: rgba(168, 85, 247
 .axis-team-pop ul { margin: 0; padding: 0; list-style: none; }
 .axis-team-pop li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 6px; border-radius: 8px; font-size: 13px; }
 .axis-team-pop li:hover { background: rgba(148, 163, 184, 0.12); }
+.axis-prompt-pop { width: min(24rem, calc(100vw - 20px)); max-width: none; padding: 14px; }
+.axis-prompt-pop__title { margin-bottom: 10px; font-size: 14px; font-weight: 600; color: var(--sales-text); }
+.axis-prompt-pop__fields { display: flex; gap: 10px; }
+.axis-prompt-pop__field { display: block; min-width: 0; flex: 1 1 auto; }
+.axis-prompt-pop__field--narrow { flex: 0 0 5.5rem; }
+.axis-prompt-pop__label { display: block; margin-bottom: 5px; font-size: 12px; color: #94a3b8; }
+.axis-prompt-pop__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* Main task card, second pass: a flat progress line and one aligned list of people (replaces the boxed ring and avatar grid). */
 .axis-maintask__progress-flat { display: grid; gap: 7px; }
@@ -2589,3 +2596,28 @@ html[data-theme="midnight"] .axis-team-icon { background: rgba(161, 161, 170, 0.
 }
 .axis-topbar .axis-notification-badge.hidden { display: none; }
 html:not(.dark) .axis-topbar .axis-notification-badge { border-color: #ffffff; }
+
+/* Daily Plan ↔ Team Plan: a pill that glides under the labels, and the list that eases in from the side of the page you moved to. */
+.axis-view-switch--plan { position: relative; }
+.axis-plan-pill {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: 10px;
+    background: var(--sales-primary);
+    pointer-events: none;
+}
+html[data-theme="midnight"] .axis-plan-pill { background: #A855F7; }
+.axis-view-switch--plan .axis-plan-pill.is-gliding { transition: left .34s cubic-bezier(.22, .61, .36, 1), width .34s cubic-bezier(.22, .61, .36, 1); }
+.axis-view-switch--plan .axis-view-switch__btn { position: relative; z-index: 1; }
+.axis-view-switch--plan .axis-view-switch__btn.is-active { background: transparent !important; }
+@keyframes axis-plan-slide-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes axis-plan-slide-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.axis-plan-slide-right { animation: axis-plan-slide-from-right .36s cubic-bezier(.22, .61, .36, 1) both; }
+.axis-plan-slide-left { animation: axis-plan-slide-from-left .36s cubic-bezier(.22, .61, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+    .axis-plan-slide-right, .axis-plan-slide-left { animation: none; }
+    .axis-view-switch--plan .axis-plan-pill.is-gliding { transition: none; }
+}

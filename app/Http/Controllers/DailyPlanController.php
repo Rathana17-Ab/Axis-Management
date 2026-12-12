@@ -9,8 +9,6 @@ use App\Http\Resources\DailyPlanResource;
 use App\Jobs\SendDailyPlanToTelegram;
 use App\Models\DailyPlan;
 use App\Models\DailyPlanItem;
-use App\Models\ProjectTask;
-use App\Models\RecordShare;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,7 +21,7 @@ class DailyPlanController extends Controller
      *
      * @var list<string>
      */
-    private const RELATIONS = ['createdBy', 'items.assignee', 'items.task', 'items.product'];
+    private const RELATIONS = ['createdBy', 'items.assignee', 'items.product', 'items.tasks.module'];
 
     /**
      * The saved plan for a date, or `data: null` when none has been saved yet.
@@ -43,8 +41,8 @@ class DailyPlanController extends Controller
     }
 
     /**
-     * Save the day's assignments and post or update the plan in Telegram.
-     * Planners replace the whole plan; other members add, change and remove only their own rows.
+     * Save the day's plans. Planners replace the whole plan and may post it to Telegram; other members add, change and
+     * remove only their own rows and never post (the team plan is sent from the Team tab by a planner).
      */
     public function update(SaveDailyPlanRequest $request, string $date): DailyPlanResource
     {
@@ -74,24 +72,28 @@ class DailyPlanController extends Controller
                 $plan->items()->where('user_id', $actor->id)->delete();
                 $offset = (int) $plan->items()->max('sort_order');
             }
-            $plan->items()->createMany(collect($items)->values()->map(fn (array $item, int $index): array => [
-                'project_task_id' => $item['task_id'] ?? null,
-                'product_id' => isset($item['task_id']) ? null : ($item['product_id'] ?? null),
-                'user_id' => $item['user_id'] ?? null,
-                'title' => isset($item['task_id']) ? null : $item['title'],
-                'description' => isset($item['task_id']) ? null : ($item['description'] ?? null),
-                'telegram_message' => isset($item['task_id']) ? null : ($item['telegram_message'] ?? null),
-                'assigned_by_id' => isset($item['task_id']) ? null : ($item['assigned_by_id'] ?? null),
-                'start_date' => isset($item['task_id']) ? null : ($item['start_date'] ?? null),
-                'deadline' => isset($item['task_id']) ? null : ($item['deadline'] ?? null),
-                'est_hours' => isset($item['task_id']) ? null : ($item['est_hours'] ?? null),
-                'sort_order' => $offset + $index + 1,
-            ])->all());
+            foreach (collect($items)->values() as $index => $item) {
+                $created = $plan->items()->create([
+                    'product_id' => $item['product_id'] ?? null,
+                    'user_id' => $item['user_id'] ?? null,
+                    'title' => $item['title'],
+                    'description' => $item['description'] ?? null,
+                    'telegram_message' => $item['telegram_message'] ?? null,
+                    'assigned_by_id' => $item['assigned_by_id'] ?? null,
+                    'start_date' => $item['start_date'] ?? null,
+                    'deadline' => $item['deadline'] ?? null,
+                    'est_hours' => $item['est_hours'] ?? null,
+                    'sort_order' => $offset + $index + 1,
+                ]);
+                $created->tasks()->sync(collect($item['tasks'] ?? [])->mapWithKeys(fn (array $task): array => [
+                    $task['id'] => ['sub_tasks' => $this->joinSubTasks($task['sub_tasks'] ?? [])],
+                ])->all());
+            }
 
             return $plan;
         });
 
-        if (! $request->boolean('save_only')) {
+        if ($planner && ! $request->boolean('save_only')) {
             $this->queueTelegramDelivery($plan, $this->telegramScope($request), null, $request->validated('message'));
         }
 
@@ -99,24 +101,38 @@ class DailyPlanController extends Controller
     }
 
     /**
-     * Send the saved plan to Telegram again, e.g. after a failed delivery.
+     * The sub tasks of a linked task, stored one per line.
+     *
+     * @param  list<string|null>  $subTasks
+     */
+    private function joinSubTasks(array $subTasks): ?string
+    {
+        $lines = array_values(array_filter(array_map(fn (?string $line): string => trim(preg_replace('/\s+/', ' ', (string) $line) ?? ''), $subTasks)));
+
+        return $lines === [] ? null : implode("\n", $lines);
+    }
+
+    /**
+     * Send the saved plan, or the plans ticked in the Team tab, to the Telegram group. Planners only.
      */
     public function send(Request $request, string $date): DailyPlanResource
     {
         $actor = $this->actingMember() ?? abort(403);
+        abort_unless($actor->canAssignTasks(), 403);
 
         $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
 
         $validated = $request->validate([
             'item_id' => ['nullable', 'integer'],
+            'item_ids' => ['nullable', 'array', 'min:1', 'max:200'],
+            'item_ids.*' => ['integer', 'distinct'],
             'message' => ['nullable', 'string', 'max:'.DailyPlan::TELEGRAM_MESSAGE_LIMIT],
         ]);
         $itemId = $validated['item_id'] ?? null;
         abort_if($itemId !== null && ! $plan->items()->whereKey($itemId)->exists(), 404);
-        // Members can post a whole day, or one of their own rows.
-        abort_if($itemId !== null && ! $actor->canAssignTasks() && ! $plan->items()->whereKey($itemId)->where('user_id', $actor->id)->exists(), 403);
+        $itemIds = $this->planItemIds($plan, $validated['item_ids'] ?? null);
 
-        $this->queueTelegramDelivery($plan, $this->telegramScope($request), $itemId, $validated['message'] ?? null);
+        $this->queueTelegramDelivery($plan, $this->telegramScope($request), $itemId, $validated['message'] ?? null, $itemIds);
 
         return DailyPlanResource::make($plan->fresh(self::RELATIONS));
     }
@@ -128,26 +144,50 @@ class DailyPlanController extends Controller
     {
         $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
 
-        $itemId = $request->validate(['item_id' => ['nullable', 'integer']])['item_id'] ?? null;
+        $validated = $request->validate([
+            'item_id' => ['nullable', 'integer'],
+            'item_ids' => ['nullable', 'array', 'min:1', 'max:200'],
+            'item_ids.*' => ['integer', 'distinct'],
+        ]);
+        $itemId = $validated['item_id'] ?? null;
         abort_if($itemId !== null && ! $plan->items()->whereKey($itemId)->exists(), 404);
+        $itemIds = $this->planItemIds($plan, $validated['item_ids'] ?? null);
 
-        return response()->json(['text' => $plan->toPlainTelegramText($this->telegramScope($request), $itemId)]);
+        return response()->json(['text' => $plan->toPlainTelegramText($this->telegramScope($request), $itemId, $itemIds)]);
     }
 
     /**
-     * What the Telegram message lists: the plans, the tasks, or everything. It follows the list the leader sends from.
+     * The plans ticked in the Team tab: every id has to be a plan of this day, otherwise the request is a 404.
+     *
+     * @param  list<int>|null  $itemIds
+     * @return list<int>|null
+     */
+    private function planItemIds(DailyPlan $plan, ?array $itemIds): ?array
+    {
+        if ($itemIds === null) {
+            return null;
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $itemIds)));
+        abort_if($plan->items()->whereIn('id', $ids)->count() !== count($ids), 404);
+
+        return $ids;
+    }
+
+    /**
+     * What the Telegram message lists: the plans as a list, or the whole day as one report.
      */
     private function telegramScope(Request $request): string
     {
         $scope = $request->input('scope');
 
-        return in_array($scope, [DailyPlan::SCOPE_PLANS, DailyPlan::SCOPE_TASKS, DailyPlan::SCOPE_REPORT], true) ? $scope : DailyPlan::SCOPE_ALL;
+        return in_array($scope, [DailyPlan::SCOPE_PLANS, DailyPlan::SCOPE_REPORT], true) ? $scope : DailyPlan::SCOPE_ALL;
     }
 
     /**
      * Queue the Telegram post, or record right away that the bot is not set up.
      */
-    private function queueTelegramDelivery(DailyPlan $plan, string $scope = DailyPlan::SCOPE_ALL, ?int $itemId = null, ?string $customText = null): void
+    private function queueTelegramDelivery(DailyPlan $plan, string $scope = DailyPlan::SCOPE_ALL, ?int $itemId = null, ?string $customText = null, ?array $itemIds = null): void
     {
         if (! SendDailyPlanToTelegram::isConfigured()) {
             $plan->forceFill([
@@ -160,11 +200,11 @@ class DailyPlanController extends Controller
 
         $plan->forceFill(['telegram_status' => TelegramDeliveryStatus::Sending, 'telegram_error' => null])->save();
 
-        SendDailyPlanToTelegram::dispatch($plan, $scope, $itemId, $customText);
+        SendDailyPlanToTelegram::dispatch($plan, $scope, $itemId, $customText, $itemIds);
     }
 
     /**
-     * Members limited to their own and shared records only see those tasks in the plan.
+     * Members limited to their own records only see the plans they are in or gave out.
      */
     private function withVisibleItems(DailyPlan $plan): DailyPlan
     {
@@ -174,12 +214,8 @@ class DailyPlanController extends Controller
             return $plan;
         }
 
-        $sharedTaskIds = RecordShare::idsByTypeFor($user)[(new ProjectTask)->getMorphClass()] ?? [];
-
         return $plan->setRelation('items', $plan->items->filter(fn (DailyPlanItem $item): bool => $item->user_id === $user->id
-            || $item->assigned_by_id === $user->id
-            || $item->task?->emp_id === $user->id
-            || in_array($item->project_task_id, $sharedTaskIds, true))->values());
+            || $item->assigned_by_id === $user->id)->values());
     }
 
     /**

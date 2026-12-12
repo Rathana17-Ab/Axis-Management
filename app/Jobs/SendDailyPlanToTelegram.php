@@ -48,7 +48,7 @@ class SendDailyPlanToTelegram implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public DailyPlan $dailyPlan, public string $scope = DailyPlan::SCOPE_ALL, public ?int $itemId = null, public ?string $customText = null) {}
+    public function __construct(public DailyPlan $dailyPlan, public string $scope = DailyPlan::SCOPE_ALL, public ?int $itemId = null, public ?string $customText = null, public ?array $itemIds = null) {}
 
     /**
      * Whether the bot token and group chat id are set.
@@ -87,12 +87,18 @@ class SendDailyPlanToTelegram implements ShouldQueue
             return;
         }
 
+        if ($this->itemIds !== null && ! $this->dailyPlan->items()->whereIn('id', $this->itemIds)->exists()) {
+            $this->fail(new RuntimeException('Those plans were changed before they were sent. Send them again.'));
+
+            return;
+        }
+
         $payload = [
             'chat_id' => config('services.telegram.daily_plan_chat_id'),
             // A message edited in the preview is posted as typed (plain text, so it is escaped for HTML mode).
             'text' => filled($this->customText)
                 ? htmlspecialchars(mb_substr(trim($this->customText), 0, DailyPlan::TELEGRAM_MESSAGE_LIMIT), ENT_QUOTES | ENT_HTML5, 'UTF-8')
-                : $this->dailyPlan->toTelegramMessage($this->scope, $this->itemId),
+                : $this->dailyPlan->toTelegramMessage($this->scope, $this->itemId, $this->itemIds),
             'parse_mode' => 'HTML',
             'link_preview_options' => ['is_disabled' => true],
         ];
@@ -118,6 +124,10 @@ class SendDailyPlanToTelegram implements ShouldQueue
     private function notifyAssignees(): void
     {
         $items = $this->dailyPlan->items()->get();
+
+        if ($this->itemIds !== null) {
+            $items = $items->whereIn('id', $this->itemIds)->values();
+        }
 
         User::query()->whereIn('id', $items->pluck('user_id')->filter()->unique())->get()
             ->each(fn (User $person) => $person->notify(
