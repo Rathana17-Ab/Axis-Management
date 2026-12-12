@@ -33,6 +33,7 @@ class DailyPlanItem extends Model
         'issue_encountered',
         'issue_resolution',
         'sort_order',
+        'in_team',
     ];
 
     /**
@@ -46,6 +47,7 @@ class DailyPlanItem extends Model
             'start_date' => 'date',
             'deadline' => 'date',
             'est_hours' => 'float',
+            'in_team' => 'boolean',
         ];
     }
 

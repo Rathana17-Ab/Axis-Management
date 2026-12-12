@@ -65,6 +65,10 @@ class DailyPlanController extends Controller
             }
             $plan->save();
 
+            $teamKeys = $plan->items()->where('in_team', true)
+                ->when(! $planner, fn ($query) => $query->where('user_id', $actor->id))
+                ->get()->map(fn (DailyPlanItem $old): string => $this->teamKey($old->user_id, $old->title, $old->product_id))->all();
+
             $offset = 0;
             if ($planner) {
                 $plan->items()->delete();
@@ -74,6 +78,7 @@ class DailyPlanController extends Controller
             }
             foreach (collect($items)->values() as $index => $item) {
                 $created = $plan->items()->create([
+                    'in_team' => in_array($this->teamKey($item['user_id'] ?? null, $item['title'], $item['product_id'] ?? null), $teamKeys, true),
                     'product_id' => $item['product_id'] ?? null,
                     'user_id' => $item['user_id'] ?? null,
                     'title' => $item['title'],
@@ -96,6 +101,50 @@ class DailyPlanController extends Controller
         if ($planner && ! $request->boolean('save_only')) {
             $this->queueTelegramDelivery($plan, $this->telegramScope($request), null, $request->validated('message'));
         }
+
+        return DailyPlanResource::make($plan->fresh(self::RELATIONS));
+    }
+
+    /**
+     * Identifies a plan across a re-save, which recreates the rows, so a plan keeps its place in the team list.
+     */
+    private function teamKey(?int $userId, string $title, ?int $productId): string
+    {
+        return $userId.'|'.$productId.'|'.mb_strtolower(trim($title));
+    }
+
+    /**
+     * Add saved plans of the day to the Team Plan list. Planners only.
+     */
+    public function addToTeam(Request $request, string $date): DailyPlanResource
+    {
+        $actor = $this->actingMember() ?? abort(403);
+        abort_unless($actor->canAssignTasks(), 403);
+
+        $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
+        $validated = $request->validate([
+            'item_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'item_ids.*' => ['integer', 'distinct'],
+        ]);
+        $ids = $this->planItemIds($plan, $validated['item_ids']);
+
+        $plan->items()->whereIn('id', $ids)->update(['in_team' => true]);
+
+        return DailyPlanResource::make($plan->fresh(self::RELATIONS));
+    }
+
+    /**
+     * Take one plan off the Team Plan list. The plan itself stays in the individual plan. Planners only.
+     */
+    public function removeFromTeam(string $date, int $item): DailyPlanResource
+    {
+        $actor = $this->actingMember() ?? abort(403);
+        abort_unless($actor->canAssignTasks(), 403);
+
+        $plan = DailyPlan::query()->whereDate('plan_date', $this->planDate($date))->firstOrFail();
+        abort_unless($plan->items()->whereKey($item)->exists(), 404);
+
+        $plan->items()->whereKey($item)->update(['in_team' => false]);
 
         return DailyPlanResource::make($plan->fresh(self::RELATIONS));
     }

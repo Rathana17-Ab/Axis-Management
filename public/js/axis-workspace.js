@@ -326,6 +326,7 @@ window.AxisAPI = {
     url(name, id) {
         const tpl = this.routes[name];
         if (!tpl) throw new Error(`Unknown Axis route: ${name}`);
+        if (Array.isArray(id)) return id.reduce((url, part) => url.replace('__ID__', encodeURIComponent(part)), tpl);
         return id === undefined ? tpl : tpl.replace('__ID__', encodeURIComponent(id));
     },
 
@@ -1631,6 +1632,8 @@ function renderSetupPage() {
 
 let meetingNotes = [];
 let meetingNotesSearch = '';
+let meetingNotesRead = 'all';
+let meetingNotesPeriod = 'all';
 let meetingNotesLoaded = false;
 let meetingNoteEditingId = null;
 
@@ -1650,17 +1653,53 @@ window.setMeetingNotesSearch = function(value) {
     renderMeetingNotes();
 };
 
+window.setMeetingNotesReadFilter = function(value) {
+    meetingNotesRead = value || 'all';
+    renderMeetingNotes();
+};
+
+window.setMeetingNotesPeriod = function(value) {
+    meetingNotesPeriod = value || 'all';
+    renderMeetingNotes();
+};
+
+/** Whether a meeting date (YYYY-MM-DD) is in this week (Monday to Sunday) or this month. */
+function meetingDateInPeriod(date, period) {
+    if (period === 'all') return true;
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    if (period === 'month') return date.slice(0, 7) === `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    return date >= iso(monday) && date <= iso(sunday);
+}
+
+window.clearMeetingNotesFilters = function() {
+    meetingNotesSearch = '';
+    meetingNotesRead = 'all';
+    meetingNotesPeriod = 'all';
+    document.getElementById('meeting-notes-period-filter').value = 'all';
+    document.getElementById('meeting-notes-search').value = '';
+    document.getElementById('meeting-notes-read-filter').value = 'all';
+    renderMeetingNotes();
+};
+
 function renderMeetingNotes() {
     const list = document.getElementById('meeting-notes-list');
     if (!list) return;
     document.getElementById('meeting-notes-add-btn')?.classList.toggle('hidden', !canManageTasks);
     document.getElementById('meeting-notes-add-btn')?.classList.toggle('inline-flex', canManageTasks);
 
-    const shown = meetingNotes.filter(note => !meetingNotesSearch
-        || [note.title, note.body, note.createdBy, note.meetingDate].some(value => String(value || '').toLowerCase().includes(meetingNotesSearch)));
+    const filtering = Boolean(meetingNotesSearch) || meetingNotesRead !== 'all' || meetingNotesPeriod !== 'all';
+    document.getElementById('meeting-notes-clear')?.classList.toggle('hidden', !filtering);
+    const shown = meetingNotes.filter(note => (!meetingNotesSearch
+        || [note.title, note.body, note.createdBy, note.meetingDate].some(value => String(value || '').toLowerCase().includes(meetingNotesSearch)))
+        && (meetingNotesRead === 'all' || (meetingNotesRead === 'read') === note.read)
+        && meetingDateInPeriod(note.meetingDate, meetingNotesPeriod));
     list.innerHTML = !meetingNotesLoaded ? '<p class="text-sm text-slate-400">Loading…</p>'
         : !meetingNotes.length ? `<div class="ent-card px-5 py-8 text-center text-sm text-slate-400">No meeting notes yet.${canManageTasks ? ' Use Write a note to add the first one.' : ''}</div>`
-        : !shown.length ? '<div class="ent-card px-5 py-8 text-center text-sm text-slate-400">No notes match the search.</div>'
+        : !shown.length ? '<div class="ent-card px-5 py-8 text-center text-sm text-slate-400">No notes match the filters.</div>'
         : shown.map(meetingNoteCardHtml).join('');
 
     if (activePageId === 'meeting-notes') {
@@ -1671,34 +1710,45 @@ function renderMeetingNotes() {
 
 function meetingNoteCardHtml(note) {
     const readers = note.readers;
-    const readers_html = readers
+    const readersHtml = readers
         ? `<details class="text-xs text-slate-400">
                 <summary class="cursor-pointer select-none hover:text-slate-200">Read by ${readers.length}</summary>
                 <p class="mt-1.5 max-w-md leading-relaxed">${readers.length ? readers.map(r => escapeHtml(r.name)).join(', ') : 'Nobody yet.'}</p>
             </details>`
         : '';
     const actions = canManageTasks
-        ? `<div class="flex items-center gap-1">
-                <button type="button" onclick="openMeetingNoteDrawer(${note.id})" class="p-1.5 rounded-lg text-amber-400 hover:text-amber-200 text-xs transition-colors" title="Edit" aria-label="Edit ${escapeHtml(note.title)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
-                <button type="button" onclick="deleteMeetingNote(${note.id})" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors" title="Delete" aria-label="Delete ${escapeHtml(note.title)}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+        ? `<div class="flex shrink-0 items-center gap-1">
+                <button type="button" onclick="openMeetingNoteDrawer(${note.id})" class="p-2 rounded-lg text-amber-400 hover:text-amber-200 hover:bg-white/[0.05] text-xs transition-colors" title="Edit" aria-label="Edit ${escapeHtml(note.title)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                <button type="button" onclick="deleteMeetingNote(${note.id})" class="p-2 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-white/[0.05] text-xs transition-colors" title="Delete" aria-label="Delete ${escapeHtml(note.title)}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
             </div>`
         : '';
+    const status = note.read
+        ? '<span class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border text-emerald-300 bg-emerald-500/10 border-emerald-400/25">Read</span>'
+        : '<span class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium border text-amber-300 bg-amber-500/10 border-amber-400/25">Unread</span>';
     const readButton = note.read
         ? '<span class="inline-flex items-center gap-1.5 text-xs text-emerald-300"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>You have read this</span>'
-        : `<button type="button" onclick="markMeetingNoteRead(${note.id})" class="btn-primary-glass px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-regular fa-circle-check" aria-hidden="true"></i>I have read this</button>`;
+        : `<button type="button" onclick="markMeetingNoteRead(${note.id})" class="btn-primary-glass h-9 px-3.5 text-xs font-semibold inline-flex items-center gap-2"><i class="fa-regular fa-circle-check" aria-hidden="true"></i>I have read this</button>`;
     return `
-        <article class="ent-card">
-            <header class="px-5 py-4 border-b border-sky-400/15 flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-sm font-bold text-white">${escapeHtml(note.title)}${note.read ? '' : ' <span class="ml-2 align-middle text-[11px] font-semibold text-amber-300">Unread</span>'}</h2>
-                    <p class="text-xs text-slate-400 mt-1">${escapeHtml(shortDate(note.meetingDate))}${note.createdBy ? ' · ' + escapeHtml(note.createdBy) : ''}</p>
+        <article class="ent-card axis-profile-card">
+            <header class="flex items-start gap-4 px-6 py-5">
+                ${personAvatarHtml(note.createdBy, note.createdById, 'w-12 h-12')}
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="truncate text-base font-bold text-white">${escapeHtml(note.title)}</h2>
+                        ${status}
+                    </div>
+                    <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                        <span class="inline-flex items-center gap-1.5"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${escapeHtml(shortDate(note.meetingDate))}</span>
+                        ${note.createdBy ? `<span class="inline-flex items-center gap-1.5"><i class="fa-regular fa-user" aria-hidden="true"></i>${escapeHtml(note.createdBy)}</span>` : ''}
+                    </p>
                 </div>
                 ${actions}
             </header>
-            <div class="px-5 py-4 text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(note.body)}</div>
-            <footer class="px-5 py-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+            <div class="mx-6 border-t border-white/[0.06]"></div>
+            <div class="px-6 py-5 text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(note.body)}</div>
+            <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-6 py-3.5">
                 ${readButton}
-                ${readers_html}
+                ${readersHtml}
             </footer>
         </article>`;
 }
@@ -1995,10 +2045,6 @@ async function loadDailyPlan(date) {
         if (dailyPlanState.date === date) {
             dailyPlanState.loading = false;
             renderDailyPlanTable();
-            if (dailyPlanTeam.pendingPick) {
-                applyTeamPlanSelection(dailyPlanTeam.pendingPick);
-                dailyPlanTeam.pendingPick = null;
-            }
         }
     }
 }
@@ -2215,7 +2261,7 @@ function syncDailyPlanTaskRows() {
 /** The department a plan names for itself: a "Department:" line or the "X team on <date>" line of its message. */
 function dailyPlanPlanDepartment(item) {
     const message = item?.plan?.telegramMessage || '';
-    return ((message.match(/^Department:\s*(.+)$/mi) || message.match(/^(.+?)\s+team on\s+\S.*$/mi) || [])[1] || '').trim();
+    return ((message.match(/^Department:[ \t]*(.+)$/mi) || message.match(/^(.+?)[ \t]+team on[ \t]+\S.*$/mi) || [])[1] || '').trim();
 }
 
 function dailyPlanPlanRowHtml({ key, product, task, userId, item }) {
@@ -2307,7 +2353,7 @@ function renderDailyPlanTable() {
 
 /** The Team Plan page: its summary, the Telegram status and the list of saved plans. */
 function renderDailyPlanTeamPage() {
-    const items = dailyPlanTeamItems();
+    const items = dailyPlanTeamVisibleItems();
     const people = new Set(items.map(item => item.userId)).size;
     const summary = document.getElementById('team-plan-summary');
     if (summary) {
@@ -2486,6 +2532,9 @@ function fillDailyPlanDrawer(row) {
     document.getElementById('dp-new-task-picker')?.classList.add('hidden');
     dailyPlanDrawerTasks = (plan.tasks || []).map(task => ({ ...task }));
     renderDailyPlanDrawerTasks();
+    dailyPlanExtraPlans = [];
+    renderDailyPlanExtraPlans();
+    document.getElementById('dp-more-plans-wrap')?.classList.toggle('hidden', row !== null);
     setDailyPlanDrawerField('dp-new-product', plan.productId ?? '');
     setDailyPlanDrawerField('dp-new-date', plan.startDate || dailyPlanState.date || todayIsoDate());
 
@@ -2508,7 +2557,7 @@ function fillDailyPlanDrawer(row) {
         departmentSelect.innerHTML = '<option value="">No department</option>'
             + departments.filter(department => department.isActive !== false)
                 .map(department => `<option value="${escapeHtml(department.name)}">${escapeHtml(department.name)}</option>`).join('');
-        const savedDepartment = ((plan.telegramMessage || '').match(/^Department: (.+)$/m) || (plan.telegramMessage || '').match(/^(.+?)\s+team on\s+\S.*$/mi) || [])[1]?.trim();
+        const savedDepartment = ((plan.telegramMessage || '').match(/^Department: (.+)$/m) || (plan.telegramMessage || '').match(/^(.+?)[ \t]+team on[ \t]+\S.*$/mi) || [])[1]?.trim();
         const wantedDepartment = row ? (savedDepartment || '') : (currentUser?.departmentName || currentUser?.department || '');
         departmentSelect.value = wantedDepartment;
         if (departmentSelect.value !== wantedDepartment) departmentSelect.value = '';
@@ -2522,6 +2571,8 @@ window.syncDailyPlanOtherTask = function() {
     const addButton = document.getElementById('dp-new-other-toggle');
     if (!addButton) return;
     addButton.disabled = document.getElementById('dp-new-title')?.value.trim() === '';
+    const addPlan = document.getElementById('dp-add-plan-btn');
+    if (addPlan) addPlan.disabled = addButton.disabled;
     renumberDailyPlanOtherTasks();
 };
 
@@ -2690,18 +2741,72 @@ function formatDailyPlanReportDate(iso) {
  * The Telegram message written from the form, laid out like the report: greeting, "Department team on date",
  * then the person, "• Product : Plan name" and the sub tasks as "- ".
  */
-function buildDailyPlanTelegramMessage() {
-    const title = document.getElementById('dp-new-title').value.trim();
+function buildDailyPlanTelegramMessage(onlyPlan = null) {
     const product = dailyPlanSelectedLabel('dp-new-product').replace(/\s*\([^)]*\)\s*$/, '');
     const department = dailyPlanSelectedLabel('dp-new-department');
     const person = dailyPlanSelectedLabel('dp-new-user');
     const date = formatDailyPlanReportDate(document.getElementById('dp-new-date')?.value || dailyPlanState.date);
     const recipient = document.getElementById('dp-new-recipient')?.value.trim() || '';
-    const subTasks = [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean);
     const header = [recipient, [department ? department + ' team' : 'Team', date && 'on ' + date].filter(Boolean).join(' ')].filter(Boolean);
-    const body = [person && `1. ${person}`, (title || product) && `• ${product ? product + ' : ' : ''}${title}`, ...subTasks.map(task => `  - ${task}`), ...dailyPlanDrawerTasks.flatMap(task => [`  - ${task.name}`, ...(task.subTasks || []).map(text => text.trim()).filter(Boolean).map(text => `    - ${text}`)])].filter(Boolean);
+    const plans = onlyPlan ? [onlyPlan] : dailyPlanDrawerPlans();
+    const lines = plans.flatMap((plan, index) => [
+        (plan.title || product) && `• ${product ? product + ' : ' : ''}${plan.title}`,
+        ...plan.subTasks.map(task => `  - ${task}`),
+        ...(index === 0 ? dailyPlanDrawerTasks.flatMap(task => [`  - ${task.name}`, ...(task.subTasks || []).map(text => text.trim()).filter(Boolean).map(text => `    - ${text}`)]) : []),
+    ]);
+    const body = [person && `1. ${person}`, ...lines].filter(Boolean);
     return [header.join('\n'), body.join('\n')].filter(Boolean).join('\n\n');
 }
+
+/** Every plan in the drawer: the first (name + sub tasks) then the extra ones: [{ title, subTasks[] }]. */
+function dailyPlanDrawerPlans() {
+    const first = {
+        title: document.getElementById('dp-new-title')?.value.trim() || '',
+        subTasks: [...document.querySelectorAll('#dp-new-other-body input')].map(input => input.value.trim()).filter(Boolean),
+    };
+    const extra = dailyPlanExtraPlans.map(plan => ({
+        title: plan.title.trim(),
+        subTasks: plan.subTasks.split('\n').map(line => line.trim().replace(/^[*\-]\s*/, '')).filter(Boolean),
+    })).filter(plan => plan.title);
+    return [first, ...extra];
+}
+
+/** Further plans of the same person, added under the first: { title, subTasks (one per line) }. */
+let dailyPlanExtraPlans = [];
+
+function renderDailyPlanExtraPlans() {
+    const box = document.getElementById('dp-more-plans');
+    if (!box) return;
+    box.innerHTML = dailyPlanExtraPlans.map((plan, index) => `
+        <div class="rounded-xl border border-white/[0.08] p-3 space-y-2">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-400 shrink-0">Plan ${index + 2}</span>
+                <input type="text" maxlength="255" placeholder="Plan name" aria-label="Plan ${index + 2} name" value="${escapeHtml(plan.title)}" class="axis-input min-w-0 flex-1" style="height:36px"
+                       oninput="setDailyPlanExtraPlan(${index}, 'title', this.value)">
+                <button type="button" class="shrink-0 text-slate-500 hover:text-rose-300" title="Remove this plan" aria-label="Remove plan ${index + 2}" onclick="removeDailyPlanExtraPlan(${index})"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <textarea rows="3" maxlength="2000" placeholder="Sub tasks, one per line (optional)" aria-label="Sub tasks of plan ${index + 2}" class="axis-input w-full text-sm"
+                      oninput="setDailyPlanExtraPlan(${index}, 'subTasks', this.value)">${escapeHtml(plan.subTasks)}</textarea>
+        </div>`).join('');
+}
+
+window.addDailyPlanExtraPlan = function() {
+    dailyPlanExtraPlans.push({ title: '', subTasks: '' });
+    renderDailyPlanExtraPlans();
+    const inputs = document.querySelectorAll('#dp-more-plans input');
+    inputs[inputs.length - 1]?.focus();
+};
+
+window.setDailyPlanExtraPlan = function(index, field, value) {
+    if (dailyPlanExtraPlans[index]) dailyPlanExtraPlans[index][field] = value;
+    syncDailyPlanTelegram();
+};
+
+window.removeDailyPlanExtraPlan = function(index) {
+    dailyPlanExtraPlans.splice(index, 1);
+    renderDailyPlanExtraPlans();
+    syncDailyPlanTelegram();
+};
 
 /**
  * Keep the Telegram message in step with the form until it is edited by hand.
@@ -2825,13 +2930,6 @@ window.setTeamPlanDate = async function(date) {
     }
 };
 
-/** Make the Team list tick exactly the given plans. */
-function applyTeamPlanSelection(ids) {
-    const chosen = new Set(ids);
-    dailyPlanTeam.unticked = new Set(dailyPlanTeamItems().map(item => item.id).filter(id => !chosen.has(id)));
-    renderDailyPlanTeam();
-}
-
 /** Preview: the group message for the chosen people's plans on the drawer's date, editable and sendable in the preview drawer. */
 window.previewTeamPlan = async function() {
     if (!canManageTasks) return;
@@ -2851,24 +2949,26 @@ window.previewTeamPlan = async function() {
     setTimeout(fitDailyPlanPreview, 320);
 };
 
-/**
- * Save: show that date on the Team Plan page with only the chosen people's plans ticked. Nothing is sent.
- * Another date has to be loaded first, so the ticks are applied when it has loaded.
- */
-window.saveTeamPlan = function() {
+/** Save: add the chosen people's saved plans to the team list of the drawer's date, then show that date on the Team Plan page. */
+window.saveTeamPlan = async function() {
     if (!canManageTasks) return;
     const items = teamPlanChosenItems();
     if (!items) return;
-    const ids = items.map(item => item.id);
+    const date = teamPlanDrawer.date;
+    try {
+        await AxisAPI.request(AxisAPI.url('daily-plans.team.add', date), 'POST', { item_ids: items.map(item => item.id) });
+    } catch (err) {
+        showToast(err.message || 'Could not add them to the team list.');
+        return;
+    }
     closeModal('modal-team-plan-add');
-    if (teamPlanDrawer.date === dailyPlanState.date) {
-        applyTeamPlanSelection(ids);
+    showToast(`Added ${items.length} plan${items.length === 1 ? '' : 's'} to the team list`);
+    if (date === dailyPlanState.date) {
+        loadDailyPlan(date);
     } else {
-        dailyPlanTeam.pendingPick = ids;
-        pendingDailyPlanDate = teamPlanDrawer.date;
+        pendingDailyPlanDate = date;
         renderDailyPlan();
     }
-    showToast(`Selected ${items.length} plan${items.length === 1 ? '' : 's'} for the group`);
 };
 
 /** Send to Telegram: after a confirmation, post the chosen people's plans of the drawer's date to the group. */
@@ -2889,7 +2989,6 @@ window.sendTeamPlan = async function() {
         const body = await AxisAPI.request(AxisAPI.url('daily-plans.send', date), 'POST', { scope: 'report', item_ids: items.map(item => item.id) });
         if (dailyPlanState.date === date) {
             applySavedDailyPlan(body.data);
-            applyTeamPlanSelection(items.map(item => item.id));
             renderDailyPlanTable();
         }
         closeModal('modal-team-plan-add');
@@ -2910,6 +3009,40 @@ window.openTeamPlanAdd = function() {
     setTeamPlanDate(dateField?.value);
     ['team-plan-preview-btn', 'team-plan-save-btn', 'team-plan-send-btn'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !canManageTasks));
     openModal('modal-team-plan-add');
+};
+
+/**
+ * A plan's department lives in its Telegram message ("<Department> team on <date>"). When the message was edited by hand
+ * or saved earlier, changing the department rewrites just that line so the list and the group message follow it.
+ */
+window.changeDailyPlanDepartment = function() {
+    const box = document.getElementById('dp-new-tg');
+    if (!box) return;
+    if (box.dataset.manual !== '1') {
+        syncDailyPlanTelegram();
+        return;
+    }
+    const department = dailyPlanSelectedLabel('dp-new-department');
+    const label = department ? `${department} team` : 'Team';
+    let found = false;
+    const lines = box.value.split('\n').map(line => {
+        if (/^Department:/i.test(line)) {
+            found = true;
+            return `Department: ${department}`;
+        }
+        const match = line.match(/^(?:.+?[ \t]+)?team on[ \t]+(\S.*)$/i);
+        if (match) {
+            found = true;
+            return `${label} on ${match[1]}`;
+        }
+        return line;
+    });
+    if (found) {
+        box.value = lines.join('\n');
+    } else {
+        box.dataset.manual = '';
+        syncDailyPlanTelegram();
+    }
 };
 
 /** Choosing a person fills in their department (still changeable), then refreshes what depends on the person. */
@@ -3019,6 +3152,13 @@ window.submitDailyPlanAdd = function(e) {
         tasks: dailyPlanDrawerTasks.map(task => ({ ...task, subTasks: (task.subTasks || []).map(text => text.trim()).filter(Boolean) })),
     };
 
+    // More than one plan: the first keeps the drawer's tasks, each further plan is its own row with its own message.
+    const morePlans = dailyPlanEditingKey ? [] : dailyPlanDrawerPlans().slice(1);
+    if (morePlans.length) {
+        const manual = document.getElementById('dp-new-tg').dataset.manual === '1';
+        plan.telegramMessage = manual ? plan.telegramMessage : buildDailyPlanTelegramMessage(dailyPlanDrawerPlans()[0]);
+    }
+
     AxisDrawer.submit('modal-daily-plan-add', async () => {
         const editingKey = dailyPlanEditingKey;
         await persistDailyPlanChange(items => {
@@ -3028,12 +3168,24 @@ window.submitDailyPlanAdd = function(e) {
                 existing.userId = userId;
             } else {
                 items.push({ taskId: null, key: newDailyPlanKey(), userId, plan });
+                morePlans.forEach(extra => items.push({
+                    taskId: null,
+                    key: newDailyPlanKey(),
+                    userId,
+                    plan: {
+                        ...plan,
+                        title: extra.title.slice(0, 255),
+                        description: extra.subTasks.map(task => `*${task}`).join('\n'),
+                        telegramMessage: buildDailyPlanTelegramMessage(extra),
+                        tasks: [],
+                    },
+                }));
             }
         });
         dailyPlanEditingKey = null;
         closeModal('modal-daily-plan-add');
         refreshWorkspaceAfterChange();
-        showToast(editingKey ? 'Plan updated' : 'Plan added');
+        showToast(editingKey ? 'Plan updated' : morePlans.length ? `${morePlans.length + 1} plans added` : 'Plan added');
     });
 };
 
@@ -3075,25 +3227,55 @@ window.fitDailyPlanPreview = function() {
 };
 
 /** Saved plans ticked on the Team Plan page. Everything starts ticked; `teamUnticked` holds the ones switched off. */
-const dailyPlanTeam = { unticked: new Set(), people: [], pendingPick: null };
+const dailyPlanTeam = { unticked: new Set(), department: 'all' };
 
+/** The plans on the Team Plan list: the saved plans that were added through Add plan. */
 function dailyPlanTeamItems() {
-    return dailyPlanState.saved?.items || [];
+    return (dailyPlanState.saved?.items || []).filter(item => item.inTeam);
 }
 
+/** The department a saved plan belongs to: the one it names itself, else its person's. */
+function dailyPlanTeamDepartmentOf(item) {
+    const member = teamMembers.find(m => m.id === Number(item.userId));
+    return dailyPlanPlanDepartment(item) || member?.departmentName || 'Other';
+}
+
+/** The saved plans the Team Plan page shows: all of them, or only the chosen department's. */
+function dailyPlanTeamVisibleItems() {
+    const items = dailyPlanTeamItems();
+    return dailyPlanTeam.department === 'all' ? items : items.filter(item => dailyPlanTeamDepartmentOf(item) === dailyPlanTeam.department);
+}
+
+/** Ticked plans among the ones shown, so a department filter sends only that department. */
 function dailyPlanTeamPickedIds() {
-    return dailyPlanTeamItems().map(item => item.id).filter(id => !dailyPlanTeam.unticked.has(id));
+    return dailyPlanTeamVisibleItems().map(item => item.id).filter(id => !dailyPlanTeam.unticked.has(id));
+}
+
+window.setDailyPlanTeamDepartment = function(value) {
+    dailyPlanTeam.department = value || 'all';
+    renderDailyPlanTeamPage();
+};
+
+/** Fill the department filter from the saved plans; keeps the choice while it is still on offer. */
+function renderDailyPlanTeamFilter() {
+    const select = document.getElementById('team-plan-department');
+    if (!select) return;
+    const names = [...new Set(dailyPlanTeamItems().map(dailyPlanTeamDepartmentOf))].sort((a, b) => a.localeCompare(b));
+    if (dailyPlanTeam.department !== 'all' && !names.includes(dailyPlanTeam.department)) dailyPlanTeam.department = 'all';
+    select.innerHTML = '<option value="all">All departments</option>' + names.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    select.value = dailyPlanTeam.department;
 }
 
 /** Team Plan page: everyone's saved plans, department then person, each with a tick box. Nothing here edits a plan. */
 function renderDailyPlanTeam() {
     const list = document.getElementById('dp-team-list');
     if (!list) return;
-    const items = dailyPlanTeamItems();
+    renderDailyPlanTeamFilter();
+    const items = dailyPlanTeamVisibleItems();
     const departments = new Map();
     items.forEach(item => {
         const member = teamMembers.find(m => m.id === Number(item.userId));
-        const department = dailyPlanPlanDepartment(item) || member?.departmentName || 'Other';
+        const department = dailyPlanTeamDepartmentOf(item);
         const person = item.assignee || member?.name || 'Unassigned';
         if (!departments.has(department)) departments.set(department, new Map());
         const people = departments.get(department);
@@ -3102,49 +3284,36 @@ function renderDailyPlanTeam() {
         people.get(key).items.push(item);
     });
 
-    dailyPlanTeam.people = [];
     const canSend = canManageTasks;
     const tick = (checked, onchange, label) => canSend
         ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="${onchange}" class="h-4 w-4 shrink-0 rounded border-slate-500 bg-transparent accent-sky-400" aria-label="${escapeHtml(label)}">`
         : '';
+    const dash = '<span class="text-slate-500">—</span>';
+    const rows = [...departments].flatMap(([department, people]) => [...people.values()].flatMap(person => person.items.map(item => ({ department, person: person.name, item }))));
 
     list.innerHTML = dailyPlanState.loading
         ? '<p class="text-sm text-slate-400">Loading…</p>'
-        : !items.length
-            ? `<p class="text-sm text-slate-400">No saved plans for ${escapeHtml(shortDate(dailyPlanState.date))}. Use Add new plan, or save plans on the Individual page, and they appear here.</p>`
-            : [...departments].map(([department, people]) => `
-                <section>
-                    <h3 class="text-sm font-semibold text-white mb-2">${escapeHtml(department)} <span class="ml-1 text-xs font-normal text-slate-400">${[...people.values()].reduce((n, p) => n + p.items.length, 0)}</span></h3>
-                    <div class="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08]">
-                        ${[...people.values()].map(person => {
-                            const index = dailyPlanTeam.people.push(person.items.map(item => item.id)) - 1;
-                            const allOn = person.items.every(item => !dailyPlanTeam.unticked.has(item.id));
-                            return `
-                            <div class="px-4 py-3" data-plan-row>
-                                <label class="flex items-center gap-3 text-sm font-semibold text-slate-100">
-                                    ${tick(allOn, `toggleDailyPlanTeamPerson(${index}, this.checked)`, `All plans of ${person.name}`)}
-                                    <span>${escapeHtml(person.name)}</span>
-                                </label>
-                                <ul class="mt-2 space-y-1.5 ${canSend ? 'pl-7' : ''}">
-                                    ${person.items.map(item => {
-                                        const subs = dailyPlanOtherTasks({ name: item.plan.title, description: item.plan.description });
-                                        return `
-                                    <li class="text-sm text-slate-200">
-                                        <label class="flex items-start gap-3">
-                                            ${tick(!dailyPlanTeam.unticked.has(item.id), `toggleDailyPlanTeamItem(${item.id}, this.checked)`, item.plan.title)}
-                                            <span class="min-w-0">
-                                                <span class="block">${item.productName ? `<span class="text-slate-400">${escapeHtml(item.productName)} : </span>` : ''}${escapeHtml(item.plan.title)}</span>
-                                                ${(item.tasks || []).map(t => `<span class="block text-xs text-sky-300"><i class="fa-solid fa-list-check mr-1 text-[9px]" aria-hidden="true"></i>${escapeHtml(t.name)}</span>${(t.subTasks || []).map(text => `<span class="block pl-4 text-xs text-slate-400">- ${escapeHtml(text)}</span>`).join('')}`).join('')}
-                                                ${subs.map(line => `<span class="block text-xs text-slate-400">- ${escapeHtml(line)}</span>`).join('')}
-                                            </span>
-                                        </label>
-                                    </li>`;
-                                    }).join('')}
-                                </ul>
-                            </div>`;
-                        }).join('')}
-                    </div>
-                </section>`).join('');
+        : !rows.length
+            ? `<p class="text-sm text-slate-400">Nothing on the team list for ${escapeHtml(shortDate(dailyPlanState.date))}. Use Add new plan to choose people and add their saved plans.</p>`
+            : `<div class="overflow-x-auto"><table class="w-full min-w-[820px] ent-table text-left border-collapse">
+                <thead><tr>
+                    ${canSend ? '<th class="py-3 px-3 w-10"><span class="sr-only">Include</span></th>' : ''}
+                    <th class="py-3 px-3">Person</th><th class="py-3 px-3">Department</th><th class="py-3 px-3">Plan</th><th class="py-3 px-3">Tasks</th><th class="py-3 px-3">Sub tasks</th>
+                    ${canSend ? '<th class="py-3 px-3 text-right"><span class="sr-only">Remove</span></th>' : ''}
+                </tr></thead>
+                <tbody>${rows.map(({ department, person, item }) => {
+                    const subs = dailyPlanOtherTasks({ name: item.plan.title, description: item.plan.description });
+                    const tasks = item.tasks || [];
+                    return `<tr data-plan-row class="align-top">
+                        ${canSend ? `<td class="py-3 px-3">${tick(!dailyPlanTeam.unticked.has(item.id), `toggleDailyPlanTeamItem(${item.id}, this.checked)`, item.plan.title)}</td>` : ''}
+                        <td class="py-3 px-3 text-sm font-semibold text-slate-100">${escapeHtml(person)}</td>
+                        <td class="py-3 px-3 text-sm text-slate-300">${escapeHtml(department)}</td>
+                        <td class="py-3 px-3 text-sm text-slate-200">${item.productName ? `<span class="block text-[11px] text-slate-400">${escapeHtml(item.productName)}</span>` : ''}${escapeHtml(item.plan.title)}</td>
+                        <td class="py-3 px-3 text-sm">${tasks.length ? tasks.map(t => `<span class="block text-sky-300">${escapeHtml(t.name)}</span>${(t.subTasks || []).map(text => `<span class="block pl-3 text-xs text-slate-400">- ${escapeHtml(text)}</span>`).join('')}`).join('') : dash}</td>
+                        <td class="py-3 px-3 text-sm text-slate-400">${subs.length ? subs.map(line => `<span class="block">- ${escapeHtml(line)}</span>`).join('') : dash}</td>
+                        ${canSend ? `<td class="py-3 px-3 text-right"><button type="button" onclick="removeFromTeamPlan(${item.id})" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 text-xs transition-colors" title="Take off the team list" aria-label="Take ${escapeHtml(item.plan.title)} off the team list"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></td>` : ''}
+                    </tr>`;
+                }).join('')}</tbody></table></div>`;
 
     const picked = dailyPlanTeamPickedIds().length;
     const banner = document.getElementById('dp-team-banner');
@@ -3172,11 +3341,19 @@ window.toggleDailyPlanTeamItem = function(id, checked) {
     renderDailyPlanTeam();
 };
 
-window.toggleDailyPlanTeamPerson = function(index, checked) {
-    (dailyPlanTeam.people[index] || []).forEach(id => {
-        if (checked) dailyPlanTeam.unticked.delete(id); else dailyPlanTeam.unticked.add(id);
-    });
-    renderDailyPlanTeam();
+/** Take a plan off the team list. The plan stays in the individual plan. */
+window.removeFromTeamPlan = async function(id) {
+    if (!canManageTasks) return;
+    const date = dailyPlanState.date;
+    try {
+        const body = await AxisAPI.request(AxisAPI.url('daily-plans.team.remove', [date, id]), 'DELETE');
+        if (dailyPlanState.date === date) {
+            applySavedDailyPlan(body.data, { statusCheck: true });
+            renderDailyPlanTable();
+        }
+    } catch (err) {
+        showToast(err.message || 'Could not take it off the list.');
+    }
 };
 
 /** The server writes the group message from the saved plans that are ticked, so it matches what is posted. */
@@ -7097,7 +7274,7 @@ async function openNotification(id) {
         AxisAPI.request(AxisAPI.url('notifications.read', id), 'POST').catch(() => {});
     }
     if (item.page === 'task' && item.module_id) jumpToProduct(String(item.module_id));
-    else if (item.page === 'reports' || item.page === 'daily-plan') switchPage(item.page);
+    else if (item.page === 'reports' || item.page === 'daily-plan' || item.page === 'meeting-notes') switchPage(item.page);
 }
 
 document.addEventListener('click', e => {

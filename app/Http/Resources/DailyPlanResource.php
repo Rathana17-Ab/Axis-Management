@@ -36,6 +36,7 @@ class DailyPlanResource extends JsonResource
                 'productName' => $item->product?->name,
                 'userId' => $item->user_id,
                 'assignee' => $item->assignee?->name,
+                'inTeam' => $item->in_team,
                 'tasks' => $item->tasks->map(fn (ProjectTask $task): array => [
                     'id' => $task->id,
                     'name' => $task->name,

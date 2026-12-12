@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EmployeeStatus;
 use App\Http\Requests\SaveMeetingNoteRequest;
 use App\Http\Resources\MeetingNoteResource;
 use App\Models\MeetingNote;
+use App\Models\User;
+use App\Notifications\MeetingNoteAdded;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -28,7 +31,7 @@ class MeetingNoteController extends Controller
     }
 
     /**
-     * Write a note. Leaders and planners only.
+     * Write a note and tell every other active member, so everyone sees it. Leaders and planners only.
      */
     public function store(SaveMeetingNoteRequest $request): JsonResponse
     {
@@ -38,6 +41,9 @@ class MeetingNoteController extends Controller
             ...$request->validated(),
             'created_by_id' => $this->actingMember()?->id,
         ]);
+
+        User::query()->where('status', EmployeeStatus::Active)->whereKeyNot($note->created_by_id ?? 0)->get()
+            ->each(fn (User $member) => $member->notify(new MeetingNoteAdded($note)));
 
         return MeetingNoteResource::make($note->load(self::RELATIONS))->response()->setStatusCode(201);
     }

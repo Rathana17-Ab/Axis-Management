@@ -134,6 +134,8 @@ class AxisWorkspaceController extends Controller
         'daily-plans.update',
         'daily-plans.send',
         'daily-plans.text',
+        'daily-plans.team.add',
+        'daily-plans.team.remove',
         'meeting-notes.list',
         'meeting-notes.store',
         'meeting-notes.update',

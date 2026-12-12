@@ -21,7 +21,7 @@
             </select>
         </x-axis.drawer.field>
         <x-axis.drawer.field label="Department" for="dp-new-department" name="department">
-            <select id="dp-new-department" class="axis-input" onchange="syncDailyPlanTelegram()">
+            <select id="dp-new-department" class="axis-input" onchange="changeDailyPlanDepartment()">
                 <option value="">No department</option>
             </select>
         </x-axis.drawer.field>
@@ -64,6 +64,13 @@
                 </button>
             </div>
         </div>
+        <div id="dp-more-plans-wrap" class="col-span-full">
+            <div id="dp-more-plans" class="space-y-3"></div>
+            <button type="button" id="dp-add-plan-btn" onclick="addDailyPlanExtraPlan()" disabled
+                    class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-400/30 px-3 text-xs font-medium text-sky-300 hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-40">
+                <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>Add another plan
+            </button>
+        </div>
     </x-axis.drawer.section>
 
     <x-axis.drawer.section title="Tasks">
@@ -77,9 +84,9 @@
             </div>
             <div id="dp-new-task-picker" class="mt-3 hidden">
                 <label for="dp-new-task-main" class="text-xs font-medium text-slate-300">Main task</label>
-                <select id="dp-new-task-main" class="axis-input mt-1.5 w-full" data-searchable onchange="refreshDailyPlanTaskPicker(true)"></select>
+                <select id="dp-new-task-main" class="axis-input mt-1.5 w-full" onchange="refreshDailyPlanTaskPicker(true)"></select>
                 <label for="dp-new-task-pick" class="mt-3 block text-xs font-medium text-slate-300">Task</label>
-                <select id="dp-new-task-pick" class="axis-input mt-1.5 w-full" data-searchable onchange="pickDailyPlanTask(this.value)"></select>
+                <select id="dp-new-task-pick" class="axis-input mt-1.5 w-full" onchange="pickDailyPlanTask(this.value)"></select>
             </div>
             <div id="dp-new-tasks-list" class="mt-3 space-y-3"></div>
         </div>

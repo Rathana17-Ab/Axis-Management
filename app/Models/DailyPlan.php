@@ -198,9 +198,9 @@ class DailyPlan extends Model
     private function reportDepartment(DailyPlanItem $item): string
     {
         $name = null;
-        if ($item->isStandalone() && preg_match('/^Department:\s*(.+)$/mi', (string) $item->telegram_message, $match)) {
+        if ($item->isStandalone() && preg_match('/^Department:[ \t]*(.+)$/mi', (string) $item->telegram_message, $match)) {
             $name = trim($match[1]);
-        } elseif ($item->isStandalone() && preg_match('/^(.+?)\s+team on\s+\S.*$/mi', (string) $item->telegram_message, $match)) {
+        } elseif ($item->isStandalone() && preg_match('/^(.+?)[ \t]+team on[ \t]+\S.*$/mi', (string) $item->telegram_message, $match)) {
             $name = trim($match[1]);
         }
         $name ??= $item->assignee?->departmentRecord?->name ?? $item->assignee?->department;

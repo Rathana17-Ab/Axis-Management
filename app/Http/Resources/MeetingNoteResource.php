@@ -28,6 +28,7 @@ class MeetingNoteResource extends JsonResource
             'meetingDate' => $this->meeting_date->toDateString(),
             'body' => $this->body,
             'createdBy' => $this->createdBy?->name,
+            'createdById' => $this->created_by_id,
             'createdAt' => $this->created_at?->toIso8601String(),
             'updatedAt' => $this->updated_at?->toIso8601String(),
             'read' => $viewer !== null && $this->readers->contains('id', $viewer->id),

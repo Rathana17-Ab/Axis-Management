@@ -522,3 +522,61 @@ describe('tasks added to a plan', function () {
             ->assertJsonValidationErrors('items.0.tasks.0.id');
     });
 });
+
+it('does not mistake the greeting for a department when a plan names none', function () {
+    $leader = User::factory()->leader()->create(['name' => 'Dara']);
+    $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-12']);
+    DailyPlanItem::factory()->for($plan)->create([
+        'user_id' => $leader->id,
+        'title' => 'POS work',
+        'telegram_message' => "Dear Bong please check activity plan:\nTeam on 12-Dec-2026\n\n1. Dara\n• POS work",
+    ]);
+
+    $this->actingAs($leader)
+        ->getJson(route('admin.api.daily-plans.text', '2026-12-12').'?scope=report')
+        ->assertOk()
+        ->assertJsonPath('text', fn (string $text): bool => ! str_contains($text, 'Dear Bong please check activity plan: team on'));
+});
+
+describe('team list', function () {
+    it('lets a planner add a saved plan to the team list and take it off again', function () {
+        $leader = User::factory()->leader()->create();
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-12']);
+        $item = DailyPlanItem::factory()->for($plan)->create(['user_id' => $leader->id]);
+        $other = DailyPlanItem::factory()->for($plan)->create();
+
+        $this->actingAs($leader)
+            ->postJson(route('admin.api.daily-plans.team.add', '2026-12-12'), ['item_ids' => [$item->id]])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.inTeam', true)
+            ->assertJsonPath('data.items.1.inTeam', false);
+
+        $this->deleteJson(route('admin.api.daily-plans.team.remove', ['2026-12-12', $item->id]))
+            ->assertOk()
+            ->assertJsonPath('data.items.0.inTeam', false);
+
+        expect($other->fresh()->in_team)->toBeFalse();
+    });
+
+    it('keeps a plan on the team list when the day is saved again', function () {
+        $leader = User::factory()->leader()->create();
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-12']);
+        DailyPlanItem::factory()->for($plan)->create(['user_id' => $leader->id, 'title' => 'POS work', 'in_team' => true]);
+
+        $this->actingAs($leader)
+            ->putJson(route('admin.api.daily-plans.update', '2026-12-12'), [
+                'save_only' => true,
+                'items' => [['title' => 'POS work', 'user_id' => $leader->id]],
+            ])
+            ->assertJsonPath('data.items.0.inTeam', true);
+    });
+
+    it('does not let a member change the team list', function () {
+        $plan = DailyPlan::factory()->create(['plan_date' => '2026-12-12']);
+        $item = DailyPlanItem::factory()->for($plan)->create();
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('admin.api.daily-plans.team.add', '2026-12-12'), ['item_ids' => [$item->id]])
+            ->assertForbidden();
+    });
+});

@@ -34,6 +34,13 @@
             <div id="team-plan-telegram-status" class="text-xs text-right" aria-live="polite"></div>
         </div>
 
+        <div class="axis-command-bar px-5 py-3 border-b border-white/[0.06]">
+            <label for="team-plan-department" class="sr-only">Filter by department</label>
+            <select id="team-plan-department" onchange="setDailyPlanTeamDepartment(this.value)" class="ent-input axis-select-control w-full sm:w-72" aria-label="Filter by department">
+                <option value="all">All departments</option>
+            </select>
+        </div>
+
         <div id="dp-team-panel">
             <div id="dp-team-banner" class="hidden px-5 py-3 text-xs text-amber-300 border-b border-white/[0.06]"></div>
             <div id="dp-team-list" class="px-5 py-4 space-y-5"></div>

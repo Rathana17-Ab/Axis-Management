@@ -116,6 +116,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/daily-plans/{date}', [DailyPlanController::class, 'show'])->name('daily-plans.show');
         Route::put('/daily-plans/{date}', [DailyPlanController::class, 'update'])->name('daily-plans.update');
         Route::get('/daily-plans/{date}/text', [DailyPlanController::class, 'copyText'])->name('daily-plans.text');
+        Route::post('/daily-plans/{date}/team-items', [DailyPlanController::class, 'addToTeam'])->name('daily-plans.team.add');
+        Route::delete('/daily-plans/{date}/team-items/{item}', [DailyPlanController::class, 'removeFromTeam'])->name('daily-plans.team.remove');
         Route::post('/daily-plans/{date}/send', [DailyPlanController::class, 'send'])->name('daily-plans.send');
 
         Route::get('/meeting-notes', [MeetingNoteController::class, 'index'])->name('meeting-notes.list');

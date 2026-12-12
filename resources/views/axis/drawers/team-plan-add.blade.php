@@ -22,7 +22,7 @@
             </div>
             <div id="team-plan-people-picker" class="mt-3 hidden">
                 <label for="team-plan-people-pick" class="sr-only">Choose a person</label>
-                <select id="team-plan-people-pick" class="axis-input w-full" data-searchable onchange="pickTeamPlanPerson(this.value)"></select>
+                <select id="team-plan-people-pick" class="axis-input w-full" onchange="pickTeamPlanPerson(this.value)"></select>
             </div>
             <ul id="team-plan-people-list" class="mt-3 hidden divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] text-sm"></ul>
         </div>

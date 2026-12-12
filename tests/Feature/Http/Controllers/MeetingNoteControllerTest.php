@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\EmployeeStatus;
 use App\Models\MeetingNote;
 use App\Models\User;
+use App\Notifications\MeetingNoteAdded;
+use Illuminate\Support\Facades\Notification;
 
 describe('index', function () {
     it('lists the notes newest meeting first for any member', function () {
@@ -76,5 +79,34 @@ describe('read confirmation', function () {
             ->getJson(route('admin.api.meeting-notes.list'))
             ->assertJsonPath('data.0.read', false)
             ->assertJsonPath('data.0.readers.0.name', 'Dara');
+    });
+});
+
+describe('notification', function () {
+    it('tells every other active member when a note is published', function () {
+        Notification::fake();
+        $leader = User::factory()->leader()->create();
+        $member = User::factory()->create();
+        $inactive = User::factory()->create(['status' => EmployeeStatus::Inactive]);
+
+        $this->actingAs($leader)->postJson(route('admin.api.meeting-notes.store'), [
+            'title' => 'Meeting note',
+            'meeting_date' => '2026-12-12',
+            'body' => 'Update V2',
+        ])->assertCreated();
+
+        Notification::assertSentTo($member, MeetingNoteAdded::class);
+        Notification::assertNotSentTo([$leader, $inactive], MeetingNoteAdded::class);
+    });
+
+    it('does not notify anyone when a note is edited', function () {
+        Notification::fake();
+        $note = MeetingNote::factory()->create();
+
+        $this->actingAs(User::factory()->leader()->create())
+            ->patchJson(route('admin.api.meeting-notes.update', $note), ['title' => 'x', 'meeting_date' => '2026-12-12', 'body' => 'x'])
+            ->assertOk();
+
+        Notification::assertNothingSent();
     });
 });
